@@ -3,6 +3,8 @@
 namespace Xepress\Theme;
 
 use Xepress\Content\Menu;
+use Xepress\Plugin\Components;
+use Xepress\Plugin\Registry;
 use Xepress\Http\Request;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaRepository;
@@ -34,7 +36,14 @@ final class SiteTheme
         private readonly MediaRepository $media,
         private readonly ArticleRepository $articles,
         private readonly ?Menu $menu = null,
+        private readonly ?Registry $plugins = null,
     ) {}
+
+    /** Draws plugin components with a theme's build (for blocks and for components in articles and pages). */
+    public function Components(Theme $theme, Request $request): ?Components
+    {
+        return $this->plugins === null ? null : new Components($this->plugins, $this->themes->BuildDirectory($theme->slug), $request);
+    }
 
     private ?array $menuLinks = null;
 
@@ -213,16 +222,17 @@ final class SiteTheme
             'slug' => $theme->slug,
             'version' => $theme->version,
             'assets' => $request->Url("/theme/$theme->slug/" . $this->themes->AssetVersion($theme->slug)),
-            'style' => View::Html($this->Style($theme, $values)),
+            'style' => View::Html($this->Style($theme, $values) . $this->PluginHead()),
         ];
 
         $layout = [];
+        $components = $this->Components($theme, $request);
         foreach ($this->Layout($theme) as $region => $blocks)
         {
             $layout[$region] = [];
             foreach ($blocks as $block)
                 if (Blocks::ShowsOn($block, $page))
-                    $layout[$region][] = $this->Prepare($block, $request);
+                    $layout[$region][] = $this->Prepare($block, $request, $components);
         }
 
         return ['theme' => $vars, 'layout' => $layout, 'page' => $page, 'menu' => $this->MenuLinks($request)];
@@ -254,14 +264,33 @@ final class SiteTheme
         return "<style>\n" . str_ireplace('</style', '<\\/style', $css) . "\n</style>";
     }
 
+    /**
+     * What enabled plugins add to every page's <head> (their site styles and scripts, and the "head" filter). It
+     * rides along in {theme[style]}, which every theme prints in its <head>.
+     */
+    private function PluginHead(): string
+    {
+        if ($this->plugins === null)
+            return '';
+        return "\n" . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');
+    }
+
     /** A block with every key a template might read, so templates never hit a missing value. */
-    private function Prepare(array $block, Request $request): array
+    private function Prepare(array $block, Request $request, ?Components $components = null): array
     {
         $prepared = [
             'id' => $block['id'], 'type' => $block['type'], 'title' => $block['title'] ?? '', 'html' => '', 'text' => '',
             'items' => [], 'image' => null, 'caption' => '', 'link' => '', 'label' => '', 'url' => '', 'wide' => false,
-            'style' => '', 'dates' => false,
+            'style' => '', 'dates' => false, 'plugin' => false,
         ];
+        $type = Blocks::Types()[$block['type']] ?? null;
+        if (isset($type['component']))
+        {
+            $prepared['plugin'] = true;
+            $prepared['title'] = '';
+            $prepared['html'] = View::Html($components?->Render($type['component'], $block) ?? '');
+            return $prepared;
+        }
         if ($block['type'] === 'menu')
         {
             $prepared['items'] = $this->MenuLinks($request);

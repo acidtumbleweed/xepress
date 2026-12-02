@@ -50,6 +50,28 @@ final class CodeGate
             $this->Log($request, 'code.refused', $what, 'Theme code changes are switched off on this server.');
             return ['reason' => self::OFF, 'message' => 'Changing theme code from the admin is switched off on this server (\'theme_code\' => false in storage/config.php).'];
         }
+        return $this->Confirmation($request);
+    }
+
+    /** True when plugins (PHP) can be installed and switched on from the admin on this server. */
+    public function PluginsAllowed(): bool
+    {
+        return $this->config->PluginCode();
+    }
+
+    /** Like Check(), for installing or enabling plugins: 'plugin_code' => false switches it off. */
+    public function CheckPlugin(Request $request, string $what): ?array
+    {
+        if (!$this->PluginsAllowed())
+        {
+            $this->Log($request, 'code.refused', $what, 'Plugin code is switched off on this server.');
+            return ['reason' => self::OFF, 'message' => 'Installing and switching on plugins is switched off on this server (\'plugin_code\' => false in storage/config.php).'];
+        }
+        return $this->Confirmation($request);
+    }
+
+    private function Confirmation(Request $request): ?array
+    {
         if ($this->auth->Confirmed())
             return null;
         $password = (string)($request->post['password'] ?? '');

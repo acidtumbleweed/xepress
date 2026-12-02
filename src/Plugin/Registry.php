@@ -1,0 +1,69 @@
+<?php
+
+namespace Xepress\Plugin;
+
+/**
+ * Everything the enabled plugins added during this request (they register on every request): components, admin
+ * pages, public routes, settings, scripts and styles, content filters.
+ */
+final class Registry
+{
+    /** @var array<string, array> "slug/name" => component (see Api::Component) */
+    public array $components = [];
+    /** @var array<string, array<string, array>> slug => page => [title, view, handler] */
+    public array $adminPages = [];
+    /** @var array<int, array{method: string, slug: string, path: string, handler: callable}> */
+    public array $routes = [];
+    /** @var array<string, array<int, array>> slug => settings fields */
+    public array $settings = [];
+    /** @var array{site: array<int, array>, editor: array<int, array>} [type css|js, url] */
+    public array $assets = ['site' => [], 'editor' => []];
+    /** @var array<string, array<int, callable>> filter name => callables */
+    public array $filters = [];
+    /** @var array<string, PluginInfo> the plugins that registered */
+    public array $plugins = [];
+
+    /** @return array{key: string, slug: string, name: string, template: string, label: string, description: string, icon: string, fields: array, data: ?callable}|null */
+    public function Component(string $key): ?array
+    {
+        return $this->components[$key] ?? null;
+    }
+
+    /** Runs a filter: each plugin's callable gets the value (and $context) and returns it changed. */
+    public function Filter(string $name, mixed $value, array $context = []): mixed
+    {
+        foreach ($this->filters[$name] ?? [] as $filter)
+        {
+            try
+            {
+                $value = $filter($value, $context);
+            }
+            catch (\Throwable $e)
+            {
+                error_log("xepress: a plugin's \"$name\" filter failed: " . $e->getMessage());
+            }
+        }
+        return $value;
+    }
+
+    /** The <link>/<script> tags of one place's assets ('site' or 'editor'). */
+    public function AssetTags(string $where): string
+    {
+        $tags = '';
+        foreach ($this->assets[$where] as [$type, $url])
+        {
+            $url = htmlspecialchars($url, ENT_QUOTES);
+            $tags .= $type === 'css' ? "<link rel=\"stylesheet\" href=\"$url\">\n" : "<script src=\"$url\" defer></script>\n";
+        }
+        return $tags;
+    }
+
+    /** What the editors need to insert components: key, label, icon, description, fields. */
+    public function EditorComponents(): array
+    {
+        return array_values(array_map(fn(array $c) => [
+            'key' => $c['key'], 'label' => $c['label'], 'icon' => $c['icon'], 'description' => $c['description'],
+            'plugin' => $this->plugins[$c['slug']]->name ?? $c['slug'], 'fields' => $c['fields'],
+        ], $this->components));
+    }
+}

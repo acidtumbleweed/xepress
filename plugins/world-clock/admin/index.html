@@ -1,0 +1,17 @@
+<admin-layout title="World Clock">
+    <slot name="head"><link rel="stylesheet" href="{plugin[assets]}/clock.css"></slot>
+    <div class="page-head">
+        <bulma-title size="3">🕑 World Clock</bulma-title>
+        <a class="button is-small" href="{plugin[settingsUrl]}">Settings</a>
+    </div>
+    <p class="mb-5 has-text-grey">Put a clock in any article or page with the editor's <strong>Component</strong> button (🧩), or in your theme's sidebar or footer under Appearance → Layout. Each clock has its own time zone, from {zoneCount} zones.</p>
+
+    <div class="wc-admin-grid">
+        <foreach collection="{clocks}" as="clock">
+            <div class="box"><world-clock-clock id="{clock[id]}" zone="{clock[zone]}" style="{clock[style]}" seconds="{clock[seconds]}" show_date="{clock[show_date]}" city="{clock[city]}" time="{clock[time]}" date="{clock[date]}" offset="{clock[offset]}" iso="{clock[iso]}" hour12="{clock[hour12]}" hourAngle="{clock[hourAngle]}" minuteAngle="{clock[minuteAngle]}" secondAngle="{clock[secondAngle]}" /></div>
+        <else />
+            <div class="box"><p class="has-text-grey">No clocks yet: add time zones under Settings.</p></div>
+        </foreach>
+    </div>
+    <slot name="scripts"><script src="{plugin[assets]}/clock.js" defer></script></slot>
+</admin-layout>

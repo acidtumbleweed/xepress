@@ -38,7 +38,7 @@ final class Html
         $config = (new HtmlSanitizerConfig())
             ->allowSafeElements()
             ->allowElement('iframe', ['src', 'width', 'height', 'allowfullscreen', 'title', 'frameborder', 'allow'])
-            ->allowElement('figure', ['class'])
+            ->allowElement('figure', ['class', 'data-embed', 'data-config'])   // data-*: a plugin component's place in the text (Content\Embeds)
             ->allowElement('figcaption', ['class'])
             ->allowAttribute('class', '*')
             ->allowAttribute('style', '*')

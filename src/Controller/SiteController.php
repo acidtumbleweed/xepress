@@ -4,6 +4,8 @@ namespace Xepress\Controller;
 
 use Xepress\Http\Request;
 use Xepress\Http\Response;
+use Xepress\Content\Embeds;
+use Xepress\Plugin\Registry;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
@@ -25,7 +27,50 @@ final class SiteController
         private readonly SiteTheme $theme,
         private readonly bool $signedIn = false,
         private readonly ?PageRepository $pages = null,
+        private readonly ?Registry $plugins = null,
     ) {}
+
+    /**
+     * An article's or page's HTML ready to show: plugin components drawn in place of their placeholders, then the
+     * plugins' "content" filters.
+     */
+    private function Body(Request $request, string $html, string $type, int $id, string $url): string
+    {
+        if ($this->plugins === null)
+            return $html;
+        $components = $this->theme->Components($this->Theme($request), $request);
+        if ($components !== null)
+            $html = Embeds::Render($html, fn(string $key, array $values) => $components->Render($key, $values));
+        return (string)$this->plugins->Filter('content', $html, ['type' => $type, 'id' => $id, 'url' => $url]);
+    }
+
+    /** A plugin's public address: /p/<slug>/<path>. */
+    public function PluginRoute(Request $request, string $slug, string $path): Response
+    {
+        $router = new \Xepress\Http\Router();
+        foreach ($this->plugins?->routes ?? [] as $route)
+            if ($route['slug'] === $slug)
+                $router->Add($route['method'], $route['path'], $route['handler']);
+        $match = $router->Match($request->method, '/' . trim($path, '/'));
+        if ($match === null)
+            return $router->Exists('/' . trim($path, '/')) ? Response::Text('Method not allowed', 405) : $this->NotFound($request);
+        try
+        {
+            $result = $match[0]($request, $match[1]);
+        }
+        catch (\Throwable $e)
+        {
+            error_log("xepress plugin $slug: " . $e);
+            return Response::Text('The plugin couldn\'t answer this request. The error has been logged.', 500);
+        }
+        return match (true)
+        {
+            $result instanceof Response => $result,
+            is_array($result) => Response::Json($result),
+            is_string($result) => Response::Html($result),
+            default => $this->NotFound($request),
+        };
+    }
 
     /**
      * Renders a site page with the theme's build and variables. $kind is what blocks' "show on" rules see (a page
@@ -77,6 +122,7 @@ final class SiteController
         if ($row === null)
             return $this->NotFound($request);
 
+        $row['body_html'] = $this->Body($request, $row['body_html'], 'article', (int)$row['id'], $request->Url('/article/' . rawurlencode($row['slug'])));
         $neighbours = $this->articles->Neighbours($row);
         $link = fn(?array $n) => $n === null ? null : ['title' => $n['title'], 'url' => $request->Url('/article/' . rawurlencode($n['slug']))];
 
@@ -101,6 +147,7 @@ final class SiteController
 
     private function ShowPage(Request $request, array $page, bool $front): Response
     {
+        $page['body_html'] = $this->Body($request, $page['body_html'], 'page', (int)$page['id'], $front ? $request->Url('/') : $request->Url('/' . rawurlencode($page['slug'])));
         $content = Present::Page($page, $request, $front);
         $variables = ['content' => $content, 'hasNeighbours' => false];
         if ($content['feed'])

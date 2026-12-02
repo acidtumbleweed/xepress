@@ -168,11 +168,22 @@ final class Themes
                 $configuration->DiscoverComponents("$theme->directory/components", false, 'theme-');
             if (is_dir("$theme->directory/overrides"))
                 $configuration->DiscoverComponents("$theme->directory/overrides");
+            // Enabled plugins' components, so owners can place them in articles, pages and regions with any theme.
+            $pluginComponents = [];
+            foreach ((new \Xepress\Plugin\Plugins($this->config))->ComponentDirectories() as $directory => $prefix)
+            {
+                $configuration->DiscoverComponents($directory, false, $prefix);
+                foreach (glob("$directory/*.html") ?: [] as $file)
+                    $pluginComponents[] = $prefix . basename($file, '.html');
+            }
 
             $temporary = "$themesBuild/.$theme->slug-" . bin2hex(random_bytes(4));
             try
             {
-                $built = (new Compiler($configuration))->Build("$root/views/site", $temporary);
+                $compiler = new Compiler($configuration);
+                foreach ($pluginComponents as $component)   // compiled even when no page uses them yet
+                    $compiler->CompileComponent($component);
+                $built = $compiler->Build("$root/views/site", $temporary);
             }
             catch (\Throwable $e)
             {

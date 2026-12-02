@@ -15,7 +15,9 @@ final class AdminLog
         'file.save' => 'Saved a theme file', 'file.new' => 'Added a theme file', 'file.delete' => 'Deleted a theme file',
         'theme.submit' => 'Submitted a theme', 'theme.copy' => 'Copied a theme', 'theme.delete' => 'Deleted a theme',
         'theme.activate' => 'Activated a theme', 'confirm.ok' => 'Confirmed their password', 'confirm.failed' => 'Wrong password when confirming',
-        'code.refused' => 'Theme code change refused',
+        'code.refused' => 'Code change refused',
+        'plugin.install' => 'Installed a plugin', 'plugin.enable' => 'Switched a plugin on', 'plugin.disable' => 'Switched a plugin off',
+        'plugin.delete' => 'Deleted a plugin', 'plugin.settings' => 'Changed a plugin\'s settings',
     ];
 
     public function __construct(private readonly Database $db) {}

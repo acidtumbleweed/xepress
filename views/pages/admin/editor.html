@@ -1,5 +1,5 @@
 <admin-layout title="Editor">
-    <slot name="head"><link rel="stylesheet" href="{assets}/assets/vendor/jodit/jodit.min.css"><link rel="stylesheet" href="{assets}/assets/jodit-theme.css"></slot>
+    <slot name="head"><link rel="stylesheet" href="{assets}/assets/vendor/jodit/jodit.min.css"><link rel="stylesheet" href="{assets}/assets/jodit-theme.css">{pluginEditor}</slot>
 
     <form method="post" action="{action}" id="editor" novalidate
           data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">

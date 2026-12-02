@@ -32,6 +32,12 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   drawn by themes via `components/page.html` (`{content}`) and the `menu` block / `{menu}`; views/site-components/
   theme-page.html is the fallback for themes without page.html. Setting `front_page` = a page id (published only).
 - **Media folders** are virtual (`media_folders`, `media.folder_id`): never move files on disk when filing them.
+- **Plugins** (`src/Plugin/`, docs/PLUGINS.md): folders with plugin.json + PHP; `Plugins` loads the enabled ones
+  (list in storage/plugins.json; safe mode = none) on every request into a `Registry` via `Api`. Everything a plugin
+  may do goes through `Api`: never hand plugins the Database, sessions, users' rows or Config. A failing Register()
+  switches the plugin off. Components: plugin `components/*.html` compiled into every theme build (Themes::Build) and
+  drawn by `Plugin\Components` (embeds in bodies via `Content\Embeds`, blocks "p-<slug>-<name>"); admin pages
+  compiled into build/plugins/<slug>. Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

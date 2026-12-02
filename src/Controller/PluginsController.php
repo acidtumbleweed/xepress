@@ -37,6 +37,7 @@ final class PluginsController
         $this->themes = $site->Themes();
     }
 
+    /** Admin → Plugins → Themes: the theme directory. */
     public function Index(Request $request): Response
     {
         if ($guard = $this->Guard($request))
@@ -65,13 +66,15 @@ final class PluginsController
             ];
         }, $this->plugins->All());
 
-        return $this->view->Render('admin/plugins', [
+        return $this->view->Render('admin/plugins-themes', [
             'themes' => $rows,
             'action' => $request->Url('/admin/plugins/themes'),
             'zip' => class_exists(\ZipArchive::class),
             'maxSize' => ini_get('upload_max_filesize'),
             'starterUrl' => $request->Url('/admin/plugins/themes/default/download'),
             'appearanceUrl' => $request->Url('/admin/appearance'),
+            'tabs' => PluginController::Tabs($request),
+            'tabCurrent' => $request->Url('/admin/plugins/themes'),
             'codeEnabled' => $this->gate->Enabled(),
             'confirmed' => $this->gate->Ready(),
         ]);
@@ -84,7 +87,7 @@ final class PluginsController
             return $guard;
 
         $file = $request->files[0] ?? null;
-        $back = Response::Redirect($request->Url('/admin/plugins'));
+        $back = Response::Redirect($request->Url('/admin/plugins/themes'));
         if ($file === null || (int)$file['error'] === UPLOAD_ERR_NO_FILE)
         {
             $this->session->Flash('warning', 'Choose a theme .zip to submit.');
@@ -138,7 +141,7 @@ final class PluginsController
         if ($theme === null)
         {
             $this->session->Flash('warning', 'That theme doesn\'t exist (anymore).');
-            return Response::Redirect($request->Url('/admin/plugins'));
+            return Response::Redirect($request->Url('/admin/plugins/themes'));
         }
         try
         {
@@ -147,7 +150,7 @@ final class PluginsController
         catch (ThemeException $e)
         {
             $this->session->Flash('danger', $e->getMessage());
-            return Response::Redirect($request->Url('/admin/plugins'));
+            return Response::Redirect($request->Url('/admin/plugins/themes'));
         }
         $zip = (string)file_get_contents($file);
         @unlink($file);

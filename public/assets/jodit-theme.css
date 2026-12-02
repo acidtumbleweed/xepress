@@ -96,3 +96,20 @@
 .jodit-toolbar-button_xp_publish .jodit-toolbar-button__button:hover, .jodit-toolbar-button_xp_save .jodit-toolbar-button__button:hover,
 .jodit-toolbar-button_xp_unpublish .jodit-toolbar-button__button:hover { filter: brightness(1.1); }
 .jodit-toolbar-button_xp_publish, .jodit-toolbar-button_xp_save, .jodit-toolbar-button_xp_unpublish, .jodit-toolbar-button_xp_draft { margin: 0 2px; }
+
+/* Plugin components in the text: a labelled box (the site shows the real component). */
+.jodit-wysiwyg figure.xp-embed { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; margin: .8em 0; padding: .7em 1em; cursor: pointer; user-select: none;
+    border: 2px dashed color-mix(in srgb, var(--bulma-link) 60%, transparent); border-radius: var(--bulma-radius); background: color-mix(in srgb, var(--bulma-link) 8%, var(--bulma-scheme-main));
+    color: var(--bulma-text-strong); font-size: .95rem; line-height: 1.3; }
+.jodit-wysiwyg figure.xp-embed:hover { border-style: solid; }
+.jodit-wysiwyg .xp-embed-icon { font-size: 1.3em; }
+.jodit-wysiwyg .xp-embed-summary { color: var(--bulma-text); }
+.jodit-wysiwyg .xp-embed-hint { margin-left: auto; font-size: .75em; color: var(--xp-muted); }
+.jodit-toolbar-button_xp_component svg { fill: var(--bulma-link) !important; stroke: none !important; }
+.xp-component-modal { z-index: 100020; }
+.xp-component-modal .modal-card { width: min(560px, 96vw); }
+.xp-component-list { display: grid; gap: .5rem; }
+.xp-component-choice { display: flex; gap: .8rem; align-items: center; width: 100%; text-align: left; margin: 0 !important; cursor: pointer; border: 1px solid var(--bulma-border); font: inherit; color: var(--bulma-text-strong); }
+.xp-component-choice:hover { border-color: var(--bulma-link); }
+.xp-component-icon { font-size: 1.8rem; }
+.xp-component-modal .modal-card-foot { justify-content: flex-end; gap: .5rem; }

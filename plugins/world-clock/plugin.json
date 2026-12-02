@@ -1,0 +1,9 @@
+{
+    "name": "World Clock",
+    "version": "1.0.0",
+    "author": "xepress",
+    "homepage": "https://github.com/acidtumbleweed/xepress",
+    "description": "Clocks for any time zone, as many as you like: in articles and pages (the editor's Component button) or in your theme's regions. Digital or analog, live in the browser.",
+    "main": "Xepress\\Plugins\\WorldClock\\WorldClock",
+    "autoload": { "Xepress\\Plugins\\WorldClock\\": "src/" }
+}

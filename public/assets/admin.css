@@ -285,3 +285,13 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
     background: var(--bulma-text-strong); color: var(--bulma-scheme-main); font-size: .85rem; box-shadow: 0 8px 24px rgb(0 0 0 / .3); }
 .explorer-toast.is-error { background: var(--xp-danger-text); color: #fff; }
 .explorer-search .icon { color: var(--xp-muted) !important; }
+
+/* Plugins */
+.plugin-row { display: flex; gap: 1rem; justify-content: space-between; align-items: flex-start; border-left: 4px solid var(--bulma-border); }
+.plugin-row.is-on { border-left-color: var(--bulma-success); }
+.plugin-main { flex: 1; min-width: 0; }
+.plugin-actions { display: flex; flex-direction: column; align-items: flex-end; gap: .4rem; }
+.plugin-actions form { margin: 0; }
+.plugin-enable { display: flex; gap: .4rem; }
+.plugin-enable .input { width: 10rem; }
+.plugin-change { display: block; font-family: var(--bulma-family-code); }

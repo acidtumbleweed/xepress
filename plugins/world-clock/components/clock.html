@@ -1,0 +1,20 @@
+<div class="wc-clock wc-{style}" id="{id}" data-zone="{zone}" data-hour12="{hour12}" data-seconds="{seconds}">
+    <if cond="{style}" eq="analog">
+        <svg class="wc-face" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="wc-rim" cx="50" cy="50" r="46" />
+            <g class="wc-ticks">
+                <line x1="50" y1="8" x2="50" y2="15" /><line x1="50" y1="85" x2="50" y2="92" />
+                <line x1="8" y1="50" x2="15" y2="50" /><line x1="85" y1="50" x2="92" y2="50" />
+            </g>
+            <line class="wc-hand wc-hour" x1="50" y1="52" x2="50" y2="28" style="transform: rotate({hourAngle}deg)" />
+            <line class="wc-hand wc-minute" x1="50" y1="54" x2="50" y2="16" style="transform: rotate({minuteAngle}deg)" />
+            <if cond="{seconds}"><line class="wc-hand wc-second" x1="50" y1="58" x2="50" y2="12" style="transform: rotate({secondAngle}deg)" /></if>
+            <circle class="wc-pin" cx="50" cy="50" r="2.6" />
+        </svg>
+    </if>
+    <div class="wc-text">
+        <span class="wc-city">{city}</span>
+        <time class="wc-time" datetime="{iso}">{time}</time>
+        <span class="wc-meta"><if cond="{show_date}"><span class="wc-date">{date}</span> · </if><span class="wc-offset">{offset}</span></span>
+    </div>
+</div>

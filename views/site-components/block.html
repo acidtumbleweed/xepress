@@ -46,5 +46,7 @@
     <elseif cond="{block[type]}" eq="button" />
         <if cond="{block[text]}"><p class="block-cta-text">{block[text]}</p></if>
         <a class="block-button" href="{block[url]}">{block[label]}</a>
+    <elseif cond="{block[plugin]}" />
+        {block[html]}
     </if>
 </section>

@@ -1,96 +1,112 @@
 <admin-layout title="Plugins">
     <div class="page-head">
         <bulma-title size="3">Plugins</bulma-title>
-        <a class="button is-small" href="{appearanceUrl}">Appearance →</a>
+        <a class="button is-small" href="{docsUrl}" target="_blank" rel="noopener">Making plugins ↗</a>
     </div>
-    <div class="tabs">
-        <ul>
-            <li class="is-active"><a>Themes</a></li>
-            <li><a class="has-text-grey-light" title="Coming later: features you can add to xepress the same way.">Plugins · coming soon</a></li>
-        </ul>
-    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <if cond="{safeMode}">
+        <article class="message is-warning"><div class="message-body"><strong>Safe mode is on:</strong> no plugin loads. Switch it off in <code>storage/config.php</code> (<code>'safe_mode' => true</code>) or the <code>XEPRESS_SAFE_MODE</code> setting on the server.</div></article>
+    </if>
 
     <div class="columns">
-        <div class="column is-5">
+        <div class="column">
+            <foreach collection="{plugins}" as="plugin">
+                <div class="box plugin-row" class:is-on="{plugin[enabled]}">
+                    <div class="plugin-main">
+                        <p class="title is-5 mb-1">{plugin[name]} <span class="has-text-grey is-size-6 has-text-weight-normal">{plugin[version]}</span></p>
+                        <p class="is-size-7 has-text-grey mb-2">
+                            <if cond="{plugin[author]}">by {plugin[author]} · </if>
+                            <if cond="{plugin[bundled]}">ships with xepress<else />installed {plugin[installed]}</if>
+                            <if cond="{plugin[php]}"> · runs PHP</if>
+                        </p>
+                        <p class="is-size-7">{plugin[description]}</p>
+                        <if cond="{plugin[components]}"><p class="is-size-7 mt-1"><strong>Components:</strong> {plugin[components]}</p></if>
+                        <if cond="{plugin[error]}">
+                            <div class="notification is-danger is-light is-size-7 mt-2 mb-0"><strong>Switched off because it failed:</strong> {plugin[error]}</div>
+                        </if>
+                        <if cond="{plugin[changed]}">
+                            <div class="notification is-warning is-light is-size-7 mt-2 mb-0">
+                                <strong>Its files changed since it was installed</strong> (by someone editing it, or something worse):
+                                <foreach collection="{plugin[changed]}" as="change"><span class="plugin-change">{change}</span></foreach>
+                            </div>
+                        </if>
+                    </div>
+                    <div class="plugin-actions">
+                        <if cond="{plugin[enabled]}">
+                            <span class="tag is-success">On</span>
+                            <if cond="{plugin[hasPage]}"><a class="button is-small is-primary" href="{plugin[pageUrl]}">Open</a></if>
+                            <if cond="{plugin[hasSettings]}"><a class="button is-small" href="{plugin[settingsUrl]}">Settings</a></if>
+                            <form method="post" action="{plugin[disableAction]}"><csrf-field /><button class="button is-small is-white" type="submit">Switch off</button></form>
+                        <else />
+                            <span class="tag is-light">Off</span>
+                            <if cond="{allowed}">
+                                <form method="post" action="{plugin[enableAction]}" class="plugin-enable">
+                                    <csrf-field />
+                                    <if cond="{confirmed}"><else /><input class="input is-small" type="password" name="password" placeholder="Your password" autocomplete="current-password" required></if>
+                                    <button class="button is-small is-primary" type="submit">Switch on</button>
+                                </form>
+                            </if>
+                            <if cond="{plugin[bundled]}"><else />
+                                <form method="post" action="{plugin[deleteAction]}" data-confirm="Delete {plugin[name]} and its files?"><csrf-field /><button class="button is-small is-white has-text-danger" type="submit">Delete</button></form>
+                            </if>
+                        </if>
+                    </div>
+                </div>
+            <else />
+                <div class="box"><p class="has-text-grey">No plugins yet.</p></div>
+            </foreach>
+
+            <if cond="{broken}">
+                <article class="message is-danger">
+                    <div class="message-header"><p>Folders that aren't working plugins</p></div>
+                    <div class="message-body"><foreach collection="{broken}" as="item"><p><strong>{item[slug]}</strong>: {item[error]}</p></foreach></div>
+                </article>
+            </if>
+        </div>
+
+        <div class="column is-4">
             <bulma-box>
-                <bulma-subtitle size="5">Submit a theme</bulma-subtitle>
-                <if cond="{codeEnabled}"><else />
-                    <article class="message is-warning"><div class="message-body">Adding themes is switched off on this server (<code>'theme_code' => false</code> in <code>storage/config.php</code>).</div></article>
-                </if>
-                <if cond="{zip}"><if cond="{codeEnabled}">
-                    <form method="post" action="{action}" enctype="multipart/form-data" data-confirm="">
+                <bulma-subtitle size="5">Install a plugin</bulma-subtitle>
+                <if cond="{allowed}"><if cond="{zip}">
+                    <form method="post" action="{uploadAction}" enctype="multipart/form-data" data-confirm="">
                         <csrf-field />
                         <div class="file has-name is-fullwidth mb-3" data-file-field>
                             <label class="file-label">
-                                <input class="file-input" type="file" name="theme" accept=".zip,application/zip" required data-file-input>
+                                <input class="file-input" type="file" name="plugin" accept=".zip,application/zip" required data-file-input>
                                 <span class="file-cta"><span class="file-label">Choose a .zip…</span></span>
                                 <span class="file-name" data-file-name>No file chosen</span>
                             </label>
                         </div>
-                        <bulma-field label="Notes (optional)" help="Where it came from, what changed in this version.">
-                            <textarea class="textarea is-small" name="notes" rows="2" maxlength="2000"></textarea>
+                        <bulma-field label="Notes (optional)">
+                            <textarea class="textarea is-small" name="notes" rows="2" maxlength="2000" placeholder="Where it came from"></textarea>
                         </bulma-field>
-                        <label class="checkbox mb-3 is-size-7"><input type="checkbox" name="replace" value="1"> Replace the installed theme with the same name (an update)</label>
+                        <label class="checkbox mb-3 is-size-7"><input type="checkbox" name="replace" value="1"> Replace the installed plugin with the same name (an update)</label>
                         <if cond="{confirmed}"><else />
-                            <bulma-field label="Your password" help="A theme's code runs in your visitors' browsers, so adding one asks for your password (once every 15 minutes).">
-                                <input class="input" type="password" name="password" autocomplete="current-password" required>
-                            </bulma-field>
+                            <bulma-field label="Your password"><input class="input" type="password" name="password" autocomplete="current-password" required></bulma-field>
                         </if>
-                        <div><button type="submit" class="button is-primary" data-busy="Checking…">Check and add the theme</button></div>
+                        <button type="submit" class="button is-primary" data-busy="Installing…">Install</button>
                     </form>
-                    <p class="help mt-3">At most 20 MB (and {maxSize} by this server's PHP settings). The theme is checked file by file and must build before it's added: nothing changes on your site until you activate it.</p>
+                    <p class="help mt-3">Installing doesn't run anything: the plugin is off until you switch it on.</p>
+                <else />
+                    <p class="help">This server's PHP has no zip support: install php-zip to install plugins.</p>
                 </if><else />
-                    <article class="message is-warning"><div class="message-body">This server's PHP has no zip support, which themes need. Install it (for example <code>sudo apt install php-zip</code>), restart the web server, and come back.</div></article>
+                    <article class="message is-warning"><div class="message-body is-size-7">Installing and switching on plugins is switched off on this server (<code>'plugin_code' => false</code> in <code>storage/config.php</code>).</div></article>
                 </if>
             </bulma-box>
-
             <bulma-box>
-                <bulma-subtitle size="6">What goes in a theme .zip</bulma-subtitle>
-                <div class="content is-small">
+                <bulma-subtitle size="6">Plugins run PHP</bulma-subtitle>
+                <div class="content is-size-7">
+                    <p>A plugin can do almost anything on your server, so <strong>only install plugins from people you trust</strong>, and read what they say they do.</p>
                     <ul>
-                        <li><code>theme.json</code>: its name, version, author, <strong>regions</strong> (where blocks go), default layout and <strong>settings</strong> (what owners can change in Customize).</li>
-                        <li><code>components/*.html</code>: the templates. <code>home</code>, <code>article</code> and <code>not-found</code> are required; the rest are yours, used as <code>&lt;theme-name /&gt;</code>.</li>
-                        <li><code>overrides/*.html</code> (optional): replace xepress's own <code>region</code> or <code>block</code> components.</li>
-                        <li><code>assets/</code>: CSS, scripts, images and fonts.</li>
+                        <li>Installing or switching one on asks for your password, and goes into the log (Tools).</li>
+                        <li>A plugin that fails is switched off, with the reason, instead of taking your site down.</li>
+                        <li>If one ever breaks the admin, switch every plugin off on the server: add <code>'safe_mode' => true,</code> to <code>storage/config.php</code>, or edit <code>storage/plugins.json</code>.</li>
+                        <li>If an installed plugin's files change, it says so here.</li>
                     </ul>
-                    <p>No PHP, ever: templates are compiled by phpxe, which doesn't allow it, and any other kind of file is refused. Templates and scripts do run in your visitors' browsers, so only add themes from people you trust.</p>
-                    <p><a href="{starterUrl}">Download the default theme</a> as a starting point (its README explains everything).</p>
                 </div>
             </bulma-box>
         </div>
-
-        <div class="column">
-            <bulma-box>
-                <bulma-subtitle size="5">Theme directory</bulma-subtitle>
-                <table class="table is-fullwidth plugin-table">
-                    <thead><tr><th>Theme</th><th>Source</th><th>Added</th><th></th></tr></thead>
-                    <tbody>
-                        <foreach collection="{themes}" as="theme">
-                            <tr class:is-removed="{theme[installed]} eq 0">
-                                <td>
-                                    <strong>{theme[name]}</strong> <span class="has-text-grey is-size-7">{theme[version]}</span>
-                                    <if cond="{theme[active]}"><span class="tag is-success is-light ml-1">Active</span></if>
-                                    <if cond="{theme[installed]}"><else /><span class="tag is-light ml-1">Removed</span></if>
-                                    <p class="is-size-7 has-text-grey"><if cond="{theme[author]}">by {theme[author]} · </if>{theme[description]}</p>
-                                    <if cond="{theme[notes]}"><p class="is-size-7 plugin-notes">“{theme[notes]}”</p></if>
-                                </td>
-                                <td><span class="tag is-light">{theme[source]}</span><if cond="{theme[size]}"><p class="is-size-7 has-text-grey">{theme[size]}</p></if></td>
-                                <td class="is-size-7"><span title="Updated {theme[updated]}">{theme[date]}</span><if cond="{theme[submitter]}"><br><span class="has-text-grey">by {theme[submitter]}</span></if></td>
-                                <td class="actions">
-                                    <if cond="{theme[installed]}">
-                                        <a class="button is-small" href="{theme[appearanceUrl]}">Open</a>
-                                        <a class="button is-small is-white" href="{theme[downloadUrl]}" title="Download as .zip">⬇ .zip</a>
-                                    </if>
-                                </td>
-                            </tr>
-                        <else />
-                            <tr><td colspan="4" class="has-text-grey">No themes yet.</td></tr>
-                        </foreach>
-                    </tbody>
-                </table>
-            </bulma-box>
-        </div>
     </div>
-
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
 </admin-layout>

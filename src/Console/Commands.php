@@ -107,6 +107,19 @@ final class Commands
             if (!str_starts_with($result, 'built'))
                 $failed++;
         }
+        $plugins = new \Xepress\Plugin\Plugins($this->config);
+        foreach ($plugins->Enabled() as $plugin)
+        {
+            try
+            {
+                $out("Plugin $plugin->slug: " . $plugins->BuildAdmin($plugin) . ' admin pages.');
+            }
+            catch (\Xepress\Plugin\PluginException $e)
+            {
+                $out("Plugin $plugin->slug: FAILED: " . $e->getMessage());
+                $failed++;
+            }
+        }
         if (function_exists('opcache_reset'))
             @opcache_reset();
         $out($failed === 0 ? 'Done.' : "Done, but $failed theme(s) didn't build: the site keeps using their last good build.");

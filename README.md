@@ -49,8 +49,11 @@ serves them as a clean, responsive blog.
     **Customize** its settings with a live preview, arrange its **Layout** (menus, sidebars, banners, calls to action,
     recent articles) by dragging blocks between regions, and **Edit files**: its templates and CSS, in the browser,
     compiled on save (a mistake never takes the site down: it keeps the last good build);
-  - **Plugins**: the site's plugin directory. For now, themes: submit a theme `.zip` (it's checked file by file and
-    built before it's added), see where each theme came from, and download any theme to share it;
+  - **Plugins**: PHP plugins that add components (placed in articles and pages with the editor's 🧩 button, or in
+    theme regions), admin pages, settings, public addresses and editor tools, and can talk to other services. Install
+    a `.zip`, switch plugins on and off; a plugin that fails is switched off instead of taking the site down. *World
+    Clock* ships as the example. Themes live here too: submit a theme `.zip` (checked file by file and built before
+    it's added) or download any theme to share it. [docs/PLUGINS.md](docs/PLUGINS.md) is the guide to making plugins;
   - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
     changes to theme code;
   - a theme editor with syntax highlighting (CodeMirror, bundled), phpxe's own syntax picked out, and compile errors
@@ -160,6 +163,11 @@ changing them is guarded more closely than writing articles:
   included, with the address they came from. Each theme's editor shows its own history.
 - A theme that doesn't compile never replaces the working one, and the compiler only writes inside `build/themes/`.
 
+Plugins are PHP, and get the same protection plus more: installing or switching one on needs your password, a
+server can forbid them (`'plugin_code' => false`), installed plugins whose files change are flagged, a failing plugin
+is switched off, and **safe mode** (`'safe_mode' => true` in `storage/config.php`) loads none.
+[docs/PLUGINS.md](docs/PLUGINS.md) explains the security model.
+
 ## How it's built
 
 ```
@@ -175,6 +183,8 @@ views/site/               the public pages: one line each, the theme draws them
 views/site-components/    what every theme can use: <region> and <block>
 themes/default/           the default theme; its README is the guide to making themes
 themes/broadsheet/        a newspaper-style theme
+plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
+src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
 public/uploads/           media library files, by year/month (PHP is disabled here)
 public/assets/            the admin's CSS and scripts; vendor/ = Jodit (article editor) and CodeMirror (theme editor), MIT
@@ -254,7 +264,8 @@ COMPOSER=composer.local.json composer install
 - MySQL support (the SQL is already portable; only the connection needs configuring)
 - Tags and categories, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
-- Plugins beyond themes (features installed the same way), and a shared directory to find themes and plugins
+- A Magic: The Gathering plugin (Scryfall cards, card links with hover previews), plugins' own database tables, and a
+  shared directory to find themes and plugins
 - Multiple authors and roles
 
 ## License

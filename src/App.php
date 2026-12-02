@@ -9,6 +9,7 @@ use Xepress\Controller\AppearanceController;
 use Xepress\Controller\InstallController;
 use Xepress\Controller\MediaController;
 use Xepress\Controller\PagesController;
+use Xepress\Controller\PluginController;
 use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
 use Xepress\Controller\ToolsController;
@@ -17,6 +18,11 @@ use Xepress\Database\Schema;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Http\Router;
+use Xepress\Plugin\Api as PluginApi;
+use Xepress\Plugin\PluginInfo;
+use Xepress\Plugin\Plugins;
+use Xepress\Plugin\Registry;
+use Xepress\Theme\Blocks;
 use Xepress\Repository\AdminLog;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaFolderRepository;
@@ -108,6 +114,17 @@ final class App
             ]);
         }
 
+        // Plugin assets, like theme assets, need no database or session.
+        if ($request->method === 'GET' && preg_match('#^/plugin/([a-z0-9-]+)/[a-z0-9]+/(.+)$#', $request->route, $m))
+        {
+            $asset = (new Plugins($this->config))->Asset($m[1], $m[2]);
+            return $asset === null ? Response::Text('Not found', 404) : new Response((string)file_get_contents($asset['file']), 200, [
+                'Content-Type' => $asset['type'],
+                'Cache-Control' => 'public, max-age=31536000, immutable',
+                'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+            ]);
+        }
+
         $db = $this->Database();
         $users = new UserRepository($db);
         $articles = new ArticleRepository($db);
@@ -129,10 +146,20 @@ final class App
 
         $media = new MediaRepository($db);
         $themes = new Themes($this->config);
+        // Plugins: every enabled one registers what it adds, on every request (docs/PLUGINS.md).
+        $pluginManager = new Plugins($this->config);
+        $registry = new Registry();
+        $pluginManager->Boot($registry, fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin))));
+        Blocks::SetPluginComponents($registry->components);
+        $view->Share('pluginEditor', View::Html(
+            '<script type="application/json" id="xp-components">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
+            . $registry->AssetTags('editor')));
+
         $pages = new PageRepository($db);
         $menu = new Menu($settings, $pages);
-        $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages);
+        $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages, $registry);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media);
         $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
@@ -142,7 +169,9 @@ final class App
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
-        $plugins = new PluginsController(new PluginRepository($db), $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
+        $pluginDirectory = new PluginRepository($db);
+        $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
+        $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -191,13 +220,28 @@ final class App
             ->Post('/admin/appearance/{slug}/editor/new', fn(array $p) => $appearance->NewFile($request, $p['slug']))
             ->Post('/admin/appearance/{slug}/editor/delete', fn(array $p) => $appearance->DeleteFile($request, $p['slug']))
             ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
-            ->Get('/admin/plugins', fn() => $plugins->Index($request))
+            ->Get('/admin/plugins', fn() => $pluginAdmin->Index($request))
+            ->Post('/admin/plugins/upload', fn() => $pluginAdmin->Upload($request))
+            ->Get('/admin/plugins/themes', fn() => $plugins->Index($request))
             ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))
             ->Get('/admin/plugins/themes/{slug}/download', fn(array $p) => $plugins->DownloadTheme($request, $p['slug']))
+            ->Post('/admin/plugins/{slug}/enable', fn(array $p) => $pluginAdmin->Enable($request, $p['slug']))
+            ->Post('/admin/plugins/{slug}/disable', fn(array $p) => $pluginAdmin->Disable($request, $p['slug']))
+            ->Post('/admin/plugins/{slug}/delete', fn(array $p) => $pluginAdmin->Delete($request, $p['slug']))
+            ->Get('/admin/plugins/{slug}/settings', fn(array $p) => $pluginAdmin->Settings($request, $p['slug']))
+            ->Post('/admin/plugins/{slug}/settings', fn(array $p) => $pluginAdmin->Settings($request, $p['slug']))
+            ->Get('/admin/plugins/{slug}', fn(array $p) => $pluginAdmin->Page($request, $p['slug']))
+            ->Post('/admin/plugins/{slug}', fn(array $p) => $pluginAdmin->Page($request, $p['slug']))
+            ->Get('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
+            ->Post('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
             ->Post('/admin/settings', fn() => $admin->SaveSettings($request))
+            ->Add('GET', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
+            ->Add('POST', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
+            ->Add('GET', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']))
+            ->Add('POST', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']))
             ->Get('/{slug}', fn(array $p) => $site->Page($request, $p['slug']));   // pages: keep this last
 
         $match = $router->Match($request->method, $request->route);

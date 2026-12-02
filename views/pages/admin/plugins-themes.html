@@ -1,0 +1,91 @@
+<admin-layout title="Themes · Plugins">
+    <div class="page-head">
+        <bulma-title size="3">Plugins</bulma-title>
+        <a class="button is-small" href="{appearanceUrl}">Appearance →</a>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <div class="columns">
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">Submit a theme</bulma-subtitle>
+                <if cond="{codeEnabled}"><else />
+                    <article class="message is-warning"><div class="message-body">Adding themes is switched off on this server (<code>'theme_code' => false</code> in <code>storage/config.php</code>).</div></article>
+                </if>
+                <if cond="{zip}"><if cond="{codeEnabled}">
+                    <form method="post" action="{action}" enctype="multipart/form-data" data-confirm="">
+                        <csrf-field />
+                        <div class="file has-name is-fullwidth mb-3" data-file-field>
+                            <label class="file-label">
+                                <input class="file-input" type="file" name="theme" accept=".zip,application/zip" required data-file-input>
+                                <span class="file-cta"><span class="file-label">Choose a .zip…</span></span>
+                                <span class="file-name" data-file-name>No file chosen</span>
+                            </label>
+                        </div>
+                        <bulma-field label="Notes (optional)" help="Where it came from, what changed in this version.">
+                            <textarea class="textarea is-small" name="notes" rows="2" maxlength="2000"></textarea>
+                        </bulma-field>
+                        <label class="checkbox mb-3 is-size-7"><input type="checkbox" name="replace" value="1"> Replace the installed theme with the same name (an update)</label>
+                        <if cond="{confirmed}"><else />
+                            <bulma-field label="Your password" help="A theme's code runs in your visitors' browsers, so adding one asks for your password (once every 15 minutes).">
+                                <input class="input" type="password" name="password" autocomplete="current-password" required>
+                            </bulma-field>
+                        </if>
+                        <div><button type="submit" class="button is-primary" data-busy="Checking…">Check and add the theme</button></div>
+                    </form>
+                    <p class="help mt-3">At most 20 MB (and {maxSize} by this server's PHP settings). The theme is checked file by file and must build before it's added: nothing changes on your site until you activate it.</p>
+                </if><else />
+                    <article class="message is-warning"><div class="message-body">This server's PHP has no zip support, which themes need. Install it (for example <code>sudo apt install php-zip</code>), restart the web server, and come back.</div></article>
+                </if>
+            </bulma-box>
+
+            <bulma-box>
+                <bulma-subtitle size="6">What goes in a theme .zip</bulma-subtitle>
+                <div class="content is-small">
+                    <ul>
+                        <li><code>theme.json</code>: its name, version, author, <strong>regions</strong> (where blocks go), default layout and <strong>settings</strong> (what owners can change in Customize).</li>
+                        <li><code>components/*.html</code>: the templates. <code>home</code>, <code>article</code> and <code>not-found</code> are required; the rest are yours, used as <code>&lt;theme-name /&gt;</code>.</li>
+                        <li><code>overrides/*.html</code> (optional): replace xepress's own <code>region</code> or <code>block</code> components.</li>
+                        <li><code>assets/</code>: CSS, scripts, images and fonts.</li>
+                    </ul>
+                    <p>No PHP, ever: templates are compiled by phpxe, which doesn't allow it, and any other kind of file is refused. Templates and scripts do run in your visitors' browsers, so only add themes from people you trust.</p>
+                    <p><a href="{starterUrl}">Download the default theme</a> as a starting point (its README explains everything).</p>
+                </div>
+            </bulma-box>
+        </div>
+
+        <div class="column">
+            <bulma-box>
+                <bulma-subtitle size="5">Theme directory</bulma-subtitle>
+                <table class="table is-fullwidth plugin-table">
+                    <thead><tr><th>Theme</th><th>Source</th><th>Added</th><th></th></tr></thead>
+                    <tbody>
+                        <foreach collection="{themes}" as="theme">
+                            <tr class:is-removed="{theme[installed]} eq 0">
+                                <td>
+                                    <strong>{theme[name]}</strong> <span class="has-text-grey is-size-7">{theme[version]}</span>
+                                    <if cond="{theme[active]}"><span class="tag is-success is-light ml-1">Active</span></if>
+                                    <if cond="{theme[installed]}"><else /><span class="tag is-light ml-1">Removed</span></if>
+                                    <p class="is-size-7 has-text-grey"><if cond="{theme[author]}">by {theme[author]} · </if>{theme[description]}</p>
+                                    <if cond="{theme[notes]}"><p class="is-size-7 plugin-notes">“{theme[notes]}”</p></if>
+                                </td>
+                                <td><span class="tag is-light">{theme[source]}</span><if cond="{theme[size]}"><p class="is-size-7 has-text-grey">{theme[size]}</p></if></td>
+                                <td class="is-size-7"><span title="Updated {theme[updated]}">{theme[date]}</span><if cond="{theme[submitter]}"><br><span class="has-text-grey">by {theme[submitter]}</span></if></td>
+                                <td class="actions">
+                                    <if cond="{theme[installed]}">
+                                        <a class="button is-small" href="{theme[appearanceUrl]}">Open</a>
+                                        <a class="button is-small is-white" href="{theme[downloadUrl]}" title="Download as .zip">⬇ .zip</a>
+                                    </if>
+                                </td>
+                            </tr>
+                        <else />
+                            <tr><td colspan="4" class="has-text-grey">No themes yet.</td></tr>
+                        </foreach>
+                    </tbody>
+                </table>
+            </bulma-box>
+        </div>
+    </div>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

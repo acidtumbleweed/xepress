@@ -13,8 +13,28 @@ final class Blocks
 {
     public const SHOW = ['everywhere' => 'Every page', 'home' => 'Front page only', 'article' => 'Articles only', 'page' => 'Pages only', 'not-home' => 'Every page but the front page'];
 
-    /** @return array<string, array{label: string, icon: string, description: string, fields: array<int, array>}> */
+    /** @var array<string, array> Block types from enabled plugins' components (set on every request by App). */
+    private static array $pluginTypes = [];
+
+    /** Turns the enabled plugins' components into block types, "p-<slug>-<name>". */
+    public static function SetPluginComponents(array $components): void
+    {
+        self::$pluginTypes = [];
+        foreach ($components as $component)
+            self::$pluginTypes['p-' . str_replace('/', '-', $component['key'])] = [
+                'label' => $component['label'], 'icon' => $component['icon'],
+                'description' => $component['description'] ?: 'From a plugin.', 'fields' => $component['fields'],
+                'component' => $component['key'],
+            ];
+    }
+
+    /** @return array<string, array{label: string, icon: string, description: string, fields: array<int, array>, component?: string}> */
     public static function Types(): array
+    {
+        return self::CoreTypes() + self::$pluginTypes;
+    }
+
+    private static function CoreTypes(): array
     {
         static $types = null;
         if ($types !== null)

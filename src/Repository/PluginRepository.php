@@ -49,6 +49,40 @@ final class PluginRepository
                 [...$values, $now, $existing['id']]);
     }
 
+    public const PLUGIN = 'plugin';
+
+    /** Records a plugin as installed (a new row, or the existing one updated). */
+    public function RecordPlugin(\Xepress\Plugin\PluginInfo $plugin, string $source, ?int $userId = null, string $checksum = '', int $size = 0, string $notes = ''): void
+    {
+        $now = Clock::Now();
+        $existing = $this->Find(self::PLUGIN, $plugin->slug);
+        $values = [$plugin->name, $plugin->version, $plugin->author, $plugin->homepage, $plugin->description, $source, $checksum, $size, mb_substr($notes, 0, 2000), $userId];
+        if ($existing === null)
+            $this->db->Run("INSERT INTO plugins (name, version, author, homepage, description, source, checksum, size, notes, submitted_by, kind, slug, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'installed', ?, ?)", [...$values, self::PLUGIN, $plugin->slug, $now, $now]);
+        else
+            $this->db->Run("UPDATE plugins SET name = ?, version = ?, author = ?, homepage = ?, description = ?, source = ?, checksum = ?, size = ?,
+                notes = ?, submitted_by = COALESCE(?, submitted_by), status = 'installed', updated_at = ? WHERE id = ?", [...$values, $now, $existing['id']]);
+    }
+
+    /** Keeps the plugin rows in step with the plugin folders. */
+    public function SyncPlugins(\Xepress\Plugin\Plugins $plugins): void
+    {
+        $onDisk = [];
+        foreach ($plugins->All() as $slug => $plugin)
+        {
+            if (!$plugin instanceof \Xepress\Plugin\PluginInfo)
+                continue;
+            $onDisk[$slug] = true;
+            $row = $this->Find(self::PLUGIN, $slug);
+            if ($row === null || $row['status'] !== 'installed' || $row['version'] !== $plugin->version)
+                $this->RecordPlugin($plugin, $row['source'] ?? ($plugin->bundled ? 'bundled' : 'upload'), null, $row['checksum'] ?? '', (int)($row['size'] ?? 0), $row['notes'] ?? '');
+        }
+        foreach ($this->db->All("SELECT slug FROM plugins WHERE kind = ? AND status = 'installed'", [self::PLUGIN]) as $row)
+            if (!isset($onDisk[$row['slug']]))
+                $this->MarkRemoved(self::PLUGIN, $row['slug']);
+    }
+
     public function MarkRemoved(string $kind, string $slug): void
     {
         $this->db->Run("UPDATE plugins SET status = 'removed', updated_at = ? WHERE kind = ? AND slug = ?", [Clock::Now(), $kind, $slug]);

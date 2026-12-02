@@ -196,6 +196,17 @@
 
     // region Editor
 
+    // Plugins' editor scripts (loaded with defer, so after this file) add toolbar buttons here before the editor starts:
+    //   window.xepressEditor.addButton({ name: 'mtg-card', icon: '<svg…>' or text: 'Card', tooltip: '…', exec: function (editor) { … } })
+    // and window.xepressEditor.onReady(function (editor) { … }) runs once it exists. editor is the Jodit instance.
+    var pluginButtons = [], readyCallbacks = [];
+    window.xepressEditor = {
+        addButton: function (button) { pluginButtons.push(button); },
+        onReady: function (callback) { if (window.xepressEditor.editor) callback(window.xepressEditor.editor); else readyCallbacks.push(callback); },
+        editor: null
+    };
+
+    var startEditor = function () {
     var textarea = document.querySelector('textarea[data-editor]');
     if (textarea && window.Jodit) {
         var dirty = false;
@@ -235,6 +246,93 @@
             };
         });
 
+        // Plugin components (Content\Embeds): a placeholder in the text, swapped for the component on the site.
+        var componentsData = document.getElementById('xp-components');
+        var components = componentsData ? JSON.parse(componentsData.textContent || '[]') : [];
+        window.Jodit.modules.Icon.set('xp-component', '<svg viewBox="0 0 24 24"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg>');
+        var componentButton = function () {
+            return components.length ? [{ name: 'xp-component', icon: 'xp-component', tooltip: 'Insert a component from a plugin (a clock, a card…)', exec: function (ed) { openComponent(ed, null); } }] : [];
+        };
+        var pluginToolbar = function () {
+            return pluginButtons.map(function (button) {
+                if (button.icon && button.icon.indexOf('<svg') === 0) { window.Jodit.modules.Icon.set('xp-plugin-' + button.name, button.icon); button = Object.assign({}, button, { icon: 'xp-plugin-' + button.name }); }
+                return button;
+            });
+        };
+        var componentLabel = function (component, values) {
+            var text = (values.label || values.title || values.zone || values.name || '').toString();
+            return '<span class="xp-embed-icon">' + escape(component.icon) + '</span><strong>' + escape(component.label) + '</strong>'
+                + (text ? ' <span class="xp-embed-summary">' + escape(text) + '</span>' : '') + '<span class="xp-embed-hint">double-click to change</span>';
+        };
+        var openComponent = function (ed, figure) {
+            var current = figure ? components.find(function (c) { return c.key === figure.dataset.embed; }) : null;
+            var values = {};
+            try { values = figure ? JSON.parse(figure.dataset.config || '{}') : {}; } catch (e) { values = {}; }
+            var modal = document.createElement('div');
+            modal.className = 'modal is-active xp-component-modal';
+            modal.innerHTML = '<div class="modal-background" data-close></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title"></p><button type="button" class="delete" data-close aria-label="Close"></button></header>'
+                + '<section class="modal-card-body"></section><footer class="modal-card-foot buttons"></footer></div>';
+            document.body.appendChild(modal);
+            var title = modal.querySelector('.modal-card-title'), body = modal.querySelector('.modal-card-body'), foot = modal.querySelector('.modal-card-foot');
+            var close = function () { modal.remove(); };
+            modal.querySelectorAll('[data-close]').forEach(function (el) { el.addEventListener('click', close); });
+            modal.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+
+            var showList = function () {
+                title.textContent = 'Insert a component';
+                body.innerHTML = '<div class="xp-component-list">' + components.map(function (c, i) {
+                    return '<button type="button" class="box xp-component-choice" data-i="' + i + '"><span class="xp-component-icon">' + escape(c.icon) + '</span><span><strong>' + escape(c.label)
+                        + '</strong><br><span class="help mt-0">' + escape(c.description || '') + ' · ' + escape(c.plugin) + '</span></span></button>';
+                }).join('') + '</div>';
+                foot.innerHTML = '';
+                body.querySelectorAll('[data-i]').forEach(function (b) { b.addEventListener('click', function () { showForm(components[Number(b.dataset.i)], {}); }); });
+            };
+            var showForm = function (component, values) {
+                title.textContent = component.icon + ' ' + component.label;
+                body.innerHTML = component.fields.map(function (f) {
+                    var v = values[f.key] !== undefined ? values[f.key] : f['default'];
+                    var name = 'xpf-' + f.key, help = f.help ? '<p class="help">' + escape(f.help) + '</p>' : '', control;
+                    if (f.type === 'toggle') return '<div class="field"><label class="checkbox"><input type="checkbox" data-key="' + f.key + '"' + (v ? ' checked' : '') + '> ' + escape(f.label) + '</label>' + help + '</div>';
+                    if (f.type === 'select' || f.type === 'font') control = '<div class="select is-fullwidth"><select data-key="' + f.key + '">' + f.options.map(function (o) { return '<option value="' + escape(o.value) + '"' + (String(o.value) === String(v) ? ' selected' : '') + '>' + escape(o.label) + '</option>'; }).join('') + '</select></div>';
+                    else if (f.type === 'textarea' || f.type === 'html' || f.type === 'links') control = '<textarea class="textarea" rows="3" data-key="' + f.key + '">' + escape(v || '') + '</textarea>';
+                    else if (f.type === 'number') control = '<input class="input" type="number" data-key="' + f.key + '" value="' + escape(v) + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '">';
+                    else if (f.type === 'color') control = '<input type="color" data-key="' + f.key + '" value="' + escape(v || '#000000') + '">';
+                    else if (f.type === 'image') control = '<input type="hidden" data-key="' + f.key + '" value="' + escape(v || '') + '"><button type="button" class="button is-small" data-pick="' + f.key + '">' + (v ? 'Change image' : 'Choose image') + '</button>';
+                    else control = '<input class="input" type="text" data-key="' + f.key + '" value="' + escape(v || '') + '" placeholder="' + escape(f.placeholder || '') + '">';
+                    return '<div class="field"><label class="label" for="' + name + '">' + escape(f.label) + '</label><div class="control">' + control + '</div>' + help + '</div>';
+                }).join('') || '<p class="has-text-grey">This component has nothing to set.</p>';
+                body.querySelectorAll('[data-pick]').forEach(function (b) {
+                    b.addEventListener('click', function () {
+                        window.xepress.openPicker(true, function (item) { body.querySelector('[data-key="' + b.dataset.pick + '"]').value = item.id; b.textContent = 'Change image'; });
+                    });
+                });
+                foot.innerHTML = (figure ? '<button type="button" class="button is-danger is-outlined" data-remove>Remove</button>' : '<button type="button" class="button" data-back>← Back</button>')
+                    + '<button type="button" class="button is-primary" data-insert>' + (figure ? 'Save' : 'Insert') + '</button>';
+                var back = foot.querySelector('[data-back]');
+                if (back) back.addEventListener('click', showList);
+                var remove = foot.querySelector('[data-remove]');
+                if (remove) remove.addEventListener('click', function () { figure.remove(); ed.synchronizeValues(); close(); });
+                foot.querySelector('[data-insert]').addEventListener('click', function () {
+                    var chosen = {};
+                    body.querySelectorAll('[data-key]').forEach(function (input) {
+                        chosen[input.dataset.key] = input.type === 'checkbox' ? input.checked : (input.type === 'number' ? Number(input.value) : input.value);
+                    });
+                    var html = componentLabel(component, chosen);
+                    if (figure) {
+                        figure.dataset.config = JSON.stringify(chosen);
+                        figure.innerHTML = html;
+                        ed.synchronizeValues();
+                    } else {
+                        ed.s.insertHTML('<figure class="xp-embed" contenteditable="false" data-embed="' + escape(component.key) + '" data-config="' + escape(JSON.stringify(chosen)) + '">' + html + '</figure><p><br></p>');
+                    }
+                    close();
+                });
+                var first = body.querySelector('input, select, textarea');
+                if (first) first.focus();
+            };
+            current ? showForm(current, values) : (components.length === 1 ? showForm(components[0], {}) : showList());
+        };
+
         var editor = window.Jodit.make(textarea, {
             height: 620,
             minHeight: 360,
@@ -257,7 +355,8 @@
                   exec: function (editor) { openPicker(false, function (item) { insertItem(editor, item); }); } },
                 'video', 'table', 'hr', 'symbols', '|',
                 'find', 'source', 'fullsize', 'preview'
-            ].concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
+            ].concat(componentButton(), pluginToolbar())
+             .concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
             table: {
                 // Cells marked by dragging across them: clearly highlighted, in the admin's colours.
                 selectionCellStyle: 'background-color: color-mix(in srgb, var(--bulma-link) 22%, transparent) !important; outline: 2px solid var(--bulma-link) !important; outline-offset: -2px;'
@@ -335,6 +434,17 @@
                 submitWith(keep);
             }
         });
+        // Placeholders of components: not editable as text; double-click to change.
+        var lockEmbeds = function () { editor.editor.querySelectorAll('figure.xp-embed').forEach(function (f) { f.setAttribute('contenteditable', 'false'); }); };
+        lockEmbeds();
+        editor.events.on('afterSetMode change', lockEmbeds);
+        editor.editor.addEventListener('dblclick', function (event) {
+            var figure = event.target.closest && event.target.closest('figure.xp-embed');
+            if (figure) { event.preventDefault(); openComponent(editor, figure); }
+        });
+        window.xepressEditor.editor = editor;
+        readyCallbacks.forEach(function (callback) { try { callback(editor); } catch (e) { console.error(e); } });
+
         editor.events.on('change', function () { dirty = true; });
         editorForm.addEventListener('input', function () { dirty = true; });
         editorForm.addEventListener('submit', function () {
@@ -361,6 +471,8 @@
             dirty = true;
         });
     }
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startEditor); else startEditor();
 
     // endregion
 

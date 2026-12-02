@@ -1,0 +1,17 @@
+/* World Clock: neutral, so it fits any theme; colours follow the text around it. */
+.wc-clock { display: inline-flex; align-items: center; gap: .9em; padding: .7em 1em; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); border-radius: 12px; line-height: 1.25; max-width: 100%; }
+.wc-face { width: 4.2em; height: 4.2em; flex: none; }
+.wc-rim { fill: none; stroke: currentColor; stroke-width: 2.5; opacity: .8; }
+.wc-ticks line { stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; opacity: .55; }
+.wc-hand { stroke: currentColor; stroke-linecap: round; transform-origin: 50px 50px; transform-box: view-box; }
+.wc-hour { stroke-width: 4.5; }
+.wc-minute { stroke-width: 3; }
+.wc-second { stroke: #e5484d; stroke-width: 1.4; }
+.wc-pin { fill: currentColor; }
+.wc-text { display: flex; flex-direction: column; min-width: 0; }
+.wc-city { font-size: .8em; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+.wc-time { font-size: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.wc-meta { font-size: .78em; opacity: .7; }
+.xp-component .wc-clock { margin: .4em 0; }
+.wc-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.wc-admin-grid .box { margin: 0; }

@@ -381,7 +381,7 @@ final class ThemeTest extends TestCase
         $this->assertSame(303, $response->status);
         $this->assertStringContainsString('Added Tiny 2.0.0', $this->session->TakeFlash()['text'] ?? '');
 
-        $plugins = $this->Get('/admin/plugins')->body;
+        $plugins = $this->Get('/admin/plugins/themes')->body;
         $this->assertStringContainsString('Tiny', $plugins);
         $this->assertStringContainsString('From a friend', $plugins);
         $this->assertSame('upload', $this->Database()->Value("SELECT source FROM plugins WHERE slug = 'tiny'"));

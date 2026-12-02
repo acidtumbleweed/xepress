@@ -45,6 +45,27 @@ final class Config
         return (bool)($this->installation['theme_code'] ?? true);
     }
 
+    /**
+     * Whether plugins (PHP code) can be installed and switched on from the admin. On unless storage/config.php says
+     * 'plugin_code' => false (or XEPRESS_PLUGIN_CODE=0). Like theme_code, deliberately not an admin setting.
+     */
+    public function PluginCode(): bool
+    {
+        $env = getenv('XEPRESS_PLUGIN_CODE');
+        if ($env !== false && $env !== '')
+            return !in_array(strtolower($env), ['0', 'false', 'off', 'no'], true);
+        return (bool)($this->installation['plugin_code'] ?? true);
+    }
+
+    /** True when no plugin loads at all: XEPRESS_SAFE_MODE=1 or 'safe_mode' => true in storage/config.php. */
+    public function SafeMode(): bool
+    {
+        $env = getenv('XEPRESS_SAFE_MODE');
+        if ($env !== false && $env !== '')
+            return in_array(strtolower($env), ['1', 'true', 'on', 'yes'], true);
+        return (bool)($this->installation['safe_mode'] ?? false);
+    }
+
     public function Build(): string
     {
         return "$this->root/build";
