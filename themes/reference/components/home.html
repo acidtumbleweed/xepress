@@ -1,6 +1,6 @@
 <theme-layout title="{site[tagline]}" description="{site[tagline]}">
     <slot name="hero">
-        <if cond="{pagination[current]}" eq="1">
+        <if cond="{pagination[current]}" eq="1"><if cond="{theme[show_hero]}">
             <section class="hero">
                 <div class="hero-inner">
                     <h1 class="hero-title"><if cond="{theme[hero_title]}">{theme[hero_title]}<else />{site[title]}</if></h1>
@@ -8,7 +8,7 @@
                     <if cond="{theme[start]}"><p><a class="button" href="{theme[start]}">{theme[start_label]}</a></p></if>
                 </div>
             </section>
-        </if>
+        </if></if>
     </slot>
 
     <div class="home">

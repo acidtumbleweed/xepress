@@ -22,7 +22,7 @@
             { "type": "contents", "title": "", "categories": [], "open": false }
         ],
         "home": [
-            { "type": "categories", "title": "Browse by topic", "counts": true, "empty": false }
+            { "type": "contents", "title": "Browse by topic", "categories": [], "open": true }
         ],
         "footer": [
             { "type": "text", "title": "", "body": "<p>Documentation published with xepress.</p>" }
@@ -52,6 +52,7 @@
         { "group": "Articles", "key": "callouts", "label": "Notes and warnings", "type": "toggle", "default": true, "help": "A quote that starts with Note:, Tip:, Important:, Warning: or Caution: becomes a coloured box." },
         { "group": "Articles", "key": "copy_code", "label": "Copy button on code", "type": "toggle", "default": true },
 
+        { "group": "Front page", "key": "show_hero", "label": "Show the banner", "type": "toggle", "default": true, "help": "The band with the title, the text and the button at the top of the front page." },
         { "group": "Front page", "key": "hero_title", "label": "Banner title", "type": "text", "placeholder": "The site's name" },
         { "group": "Front page", "key": "hero_text", "label": "Banner text", "type": "textarea", "placeholder": "The site's tagline" },
         { "group": "Front page", "key": "start", "label": "Get started link", "type": "url", "help": "A button in the banner, e.g. to your first article. Empty = none." },

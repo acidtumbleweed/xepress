@@ -183,18 +183,31 @@ a:hover { text-decoration: underline; }
 .doc-list p { margin: 2px 0 0; color: var(--muted); font-size: .94rem; }
 .doc-list-empty { color: var(--muted); }
 .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 20px; color: var(--muted); font-size: .9rem; }
-.topics .category-children, .home-blocks .block-categories { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
-.topics .category-children li, .home-blocks .block-categories > li { border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; background: var(--bg); }
-.topics .category-children li:hover, .home-blocks .block-categories > li:hover { border-color: var(--accent); }
-.topics .category-children a, .home-blocks .block-categories > li > a { font-weight: 600; font-size: 1.02rem; }
-.home-blocks .block-categories .block-submenu { list-style: none; margin: 8px 0 0; padding: 0; font-size: .9rem; }
-.home-blocks .block-categories .block-submenu li { padding: 2px 0; }
+.topics .category-children, .home-blocks ul.block-categories, .home-blocks .block-contents > .contents-tree { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+.topics .category-children li, .home-blocks ul.block-categories > li, .home-blocks .block-contents > .contents-tree > li { border: 1px solid var(--border); border-radius: 6px; padding: 16px 18px; background: var(--bg); transition: border-color .15s; }
+.topics .category-children li:hover, .home-blocks ul.block-categories > li:hover, .home-blocks .block-contents > .contents-tree > li:hover { border-color: var(--accent); }
+.topics .category-children a, .home-blocks ul.block-categories > li > a { font-weight: 600; font-size: 1.02rem; }
+.home-blocks ul.block-categories .block-submenu { list-style: none; margin: 8px 0 0; padding: 0; font-size: .9rem; }
+.home-blocks ul.block-categories .block-submenu li { padding: 2px 0; }
 .home-blocks .block-count { color: var(--muted); font-size: .85em; }
 .home-blocks .block-count::before { content: "· "; }
+/* A Contents tree on the front page: one card per branch, its articles as links. */
+.home-blocks .block-contents ul { list-style: none; margin: 0; padding: 0; }
+.home-blocks .block-contents > .contents-articles { margin-bottom: 16px; }
+.home-blocks .contents-branch > summary { list-style: none; pointer-events: none; margin-bottom: 8px; }
+.home-blocks .contents-branch > summary::-webkit-details-marker { display: none; }
+.home-blocks .contents-branch > summary::before { display: none; }
+.home-blocks .contents-branch > summary > a { padding: 0; pointer-events: auto; font-weight: 600; font-size: 1.05rem; color: var(--text); }
+.home-blocks .contents-branch > summary > a:hover { color: var(--accent); }
+.home-blocks .contents-branch .contents-articles li { padding: 3px 0; font-size: .92rem; line-height: 1.4; }
+.home-blocks .contents-branch .contents-articles li:nth-child(n+7) { display: none; }
+.home-blocks .contents-branch .contents-tree { margin-top: 6px; }
+.home-blocks .contents-branch .contents-tree .contents-branch > summary > a { font-size: .95rem; }
 
 /* Front page */
 .hero { background: var(--panel); border-bottom: 1px solid var(--border); }
-.hero-inner { max-width: 1100px; margin: 0 auto; padding: 56px 40px 48px; }
+.hero-inner { padding: 56px 40px 48px; }
+.has-contents .hero-inner { padding-left: calc(var(--contents) + 40px); }
 .hero-title { font-size: 2.6rem; line-height: 1.15; font-weight: 600; margin: 0 0 12px; letter-spacing: -.02em; }
 .hero-text { font-size: 1.2rem; color: var(--muted); max-width: 680px; margin: 0 0 20px; white-space: pre-line; }
 .page-home .main { max-width: 1180px; }
@@ -229,7 +242,7 @@ a:hover { text-decoration: underline; }
     .brand-section { display: none; }
     .topnav { overflow-x: auto; }
     .doc-title { font-size: 1.7rem; }
-    .hero-inner { padding: 36px 16px 30px; }
+    .hero-inner, .has-contents .hero-inner { padding: 36px 16px 30px; }
     .hero-title { font-size: 2rem; }
     .footer-inner { padding: 20px 16px; }
     .pager { grid-template-columns: 1fr; }
