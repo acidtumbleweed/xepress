@@ -1,6 +1,5 @@
 <p class="meta">
-    <if cond="{article[author]}"><span>{article[author]}</span><span class="dot">·</span></if>
+    <if cond="{theme[show_author]}"><if cond="{article[author]}"><span>{article[author]}</span><span class="dot">·</span></if></if>
     <time datetime="{article[datetime]}">{article[date]}</time>
-    <span class="dot">·</span>
-    <span>{article[minutes]} min read</span>
+    <if cond="{theme[show_reading_time]}"><span class="dot">·</span><span>{article[minutes]} min read</span></if>
 </p>

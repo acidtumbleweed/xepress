@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-scheme="{theme[scheme]}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,17 +7,15 @@
     <meta name="description" content="{description?}">
     <if cond="{image?}"><meta property="og:image" content="{image}"></if>
     <link rel="stylesheet" href="{theme[assets]}/theme.css">
-    <link rel="alternate" type="text/html" href="{base}/">
+    {theme[style]}
     <children slot="head" />
 </head>
-<body>
+<body class="page-{page} list-{theme[cards]} sidebar-{theme[sidebar_side]}" class:has-sidebar="{layout[sidebar]}">
     <header class="site-header">
         <div class="container header-inner">
-            <a class="brand" href="{base}/">
-                <span class="brand-mark">{site[title]}</span>
-            </a>
-            <nav class="nav">
-                <a class="nav-link" class:active="{path} eq {home}" href="{base}/">Home</a>
+            <a class="brand" href="{base}/"><span class="brand-mark">{site[title]}</span></a>
+            <nav class="nav" aria-label="Menu">
+                <region blocks="{layout[menu]}" />
                 <if cond="{user?}">
                     <a class="nav-link" href="{base}/admin">Dashboard</a>
                     <a class="nav-link nav-cta" href="{base}/admin/articles/new">Write</a>
@@ -28,14 +26,19 @@
 
     <children slot="hero" />
 
-    <main class="container page">
-        <children />
-    </main>
+    <div class="container page">
+        <main class="content">
+            <children />
+        </main>
+        <if cond="{layout[sidebar]}">
+            <aside class="sidebar"><region blocks="{layout[sidebar]}" /></aside>
+        </if>
+    </div>
 
     <footer class="site-footer">
         <div class="container footer-inner">
-            <p>© {year} {site[title]}</p>
-            <p class="muted">Powered by xepress · compiled with phpxe</p>
+            <div class="footer-blocks"><region blocks="{layout[footer]}" /></div>
+            <p class="muted">© {year} {site[title]}</p>
         </div>
     </footer>
 </body>

@@ -6,19 +6,47 @@ use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\SettingsRepository;
+use Xepress\Theme\SiteTheme;
+use Xepress\Theme\Theme;
 use Xepress\View\Present;
 use Xepress\View\View;
 
 /**
- * The public site. Its pages (views/pages/site/*) are one line each: the theme draws everything.
+ * The public site. Its pages (views/site/*) are one line each: the active theme draws everything, from its own build
+ * (build/themes/<slug>). A signed-in owner can look at another theme with ?preview=<slug>.
  */
 final class SiteController
 {
     public function __construct(
         private readonly ArticleRepository $articles,
         private readonly SettingsRepository $settings,
-        private readonly View $view
+        private readonly View $view,
+        private readonly SiteTheme $theme,
+        private readonly bool $signedIn = false,
     ) {}
+
+    /** Renders a site page with the theme's build and variables. */
+    private function Render(Request $request, string $page, array $variables, int $status = 200): Response
+    {
+        $theme = $this->Theme($request);
+        $view = $this->view->ForBuild($this->theme->Themes()->BuildDirectory($theme->slug));
+        foreach ($this->theme->Globals($theme, $page, $request) as $name => $value)
+            $view->Share($name, $value);
+        $view->Share('preview', $theme->slug !== $this->theme->Active()->slug ? $theme->name : null);
+        return $view->Render($page, $variables, $status);
+    }
+
+    private function Theme(Request $request): Theme
+    {
+        $preview = $request->Query('preview');
+        if ($this->signedIn && $preview !== '')
+        {
+            $theme = $this->theme->Themes()->Get($preview);
+            if ($theme !== null && $this->theme->Themes()->IsBuilt($theme->slug))
+                return $theme;
+        }
+        return $this->theme->Active();
+    }
 
     public function Home(Request $request): Response
     {
@@ -28,7 +56,7 @@ final class SiteController
         if ($page > 1 && ($page - 1) * $perPage >= $total)
             return $this->NotFound($request);
 
-        return $this->view->Render('site/home', [
+        return $this->Render($request, 'home', [
             'articles' => Present::Articles($this->articles->Published($page, $perPage), $request),
             'pagination' => Present::Pagination($page, $total, $perPage, $request->Url('/')),
         ]);
@@ -43,7 +71,7 @@ final class SiteController
         $neighbours = $this->articles->Neighbours($row);
         $link = fn(?array $n) => $n === null ? null : ['title' => $n['title'], 'url' => $request->Url('/article/' . rawurlencode($n['slug']))];
 
-        return $this->view->Render('site/article', [
+        return $this->Render($request, 'article', [
             'article' => Present::Article($row, $request),
             'newer' => $link($neighbours['newer']),
             'older' => $link($neighbours['older']),
@@ -53,6 +81,6 @@ final class SiteController
 
     public function NotFound(Request $request): Response
     {
-        return $this->view->Render('site/not-found', [], 404);
+        return $this->Render($request, 'not-found', [], 404);
     }
 }

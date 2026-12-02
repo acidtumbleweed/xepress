@@ -7,7 +7,7 @@ use Xepress\Controller\AdminController;
 use Xepress\Controller\InstallController;
 use Xepress\Controller\SiteController;
 use Xepress\Database\Database;
-use Xepress\Database\Migrations;
+use Xepress\Database\Schema;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Http\Router;
@@ -18,6 +18,8 @@ use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
+use Xepress\Theme\SiteTheme;
+use Xepress\Theme\Themes;
 use Xepress\View\View;
 
 /**
@@ -25,8 +27,6 @@ use Xepress\View\View;
  */
 final class App
 {
-    public const THEME = 'xepress-default';
-
     private ?Database $db = null;
 
     /**
@@ -42,7 +42,7 @@ final class App
     {
         try
         {
-            if (!is_file($this->config->Build() . '/site/home.php'))
+            if (!is_file($this->config->Build() . '/admin/dashboard.php') || !(new Themes($this->config))->IsBuilt(Themes::DEFAULT))
                 return Response::Text("xepress hasn't been built yet. Run `composer install` (or `php bin/xepress build`) in " . $this->config->root . '.', 503);
 
             $response = $this->Route($request);
@@ -73,7 +73,6 @@ final class App
             'flash' => $this->session->TakeFlash(),
             'year' => (int)gmdate('Y'),
             'version' => Config::VERSION,
-            'theme' => ['assets' => $request->assetBase . '/plugins/' . self::THEME],
             'bulma' => $request->assetBase . '/plugins/bulma/bulma.min.css',
         ]);
 
@@ -83,6 +82,18 @@ final class App
             return $request->IsPost() && $request->route === '/install'
                 ? $install->Install($request, $csrf)
                 : ($request->route === '/install' ? $install->Form($request) : Response::Redirect($request->Url('/install')));
+        }
+
+        // Theme assets need no database or session: answer them first.
+        if ($request->method === 'GET' && preg_match('#^/theme/([a-z0-9-]+)/[a-z0-9]+/(.+)$#', $request->route, $m))
+        {
+            $themes = new Themes($this->config);
+            $asset = $themes->Asset($m[1], $m[2]);
+            return $asset === null ? Response::Text('Not found', 404) : new Response((string)file_get_contents($asset['file']), 200, [
+                'Content-Type' => $asset['type'],
+                'Cache-Control' => 'public, max-age=31536000, immutable',
+                'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+            ]);
         }
 
         $db = $this->Database();
@@ -98,9 +109,12 @@ final class App
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings')],
         ]);
 
-        $site = new SiteController($articles, $settings, $view);
+        $media = new MediaRepository($db);
+        $themes = new Themes($this->config);
+        $siteTheme = new SiteTheme($themes, $settings, $media, $articles);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
-            new MediaRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
+            $media, new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -129,12 +143,42 @@ final class App
         return $router->Exists($request->route) ? Response::Text('Method not allowed', 405) : $site->NotFound($request);
     }
 
+    /**
+     * Brings the database up to date with database/ (see database/README.md), backing SQLite up to storage/backups/
+     * first. A lock keeps two requests from upgrading at once. Returns what was done (empty when nothing was needed).
+     *
+     * @return string[]
+     */
+    public static function Upgrade(Database $db, Config $config, ?callable $log = null): array
+    {
+        $pdo = $db->Pdo();
+        if (!Schema::NeedsUpgrade($pdo, $db->Driver()))
+            return [];
+
+        $lock = @fopen($config->storage . '/upgrade.lock', 'c');
+        if ($lock !== false)
+            flock($lock, LOCK_EX);
+        try
+        {
+            $file = $config->DatabaseFile();
+            return Schema::Upgrade($pdo, $db->Driver(), fn() => Schema::BackupSqlite($pdo, $file, $config->storage . '/backups'), $log)['steps'];
+        }
+        finally
+        {
+            if ($lock !== false)
+            {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
     private function Database(): Database
     {
         if ($this->db === null)
         {
             $this->db = Database::Sqlite($this->config->DatabaseFile());
-            Migrations::Run($this->db);   // cheap when up to date; upgrades apply themselves
+            self::Upgrade($this->db, $this->config);   // cheap when up to date; updates apply themselves
         }
         return $this->db;
     }

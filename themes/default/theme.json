@@ -1,0 +1,50 @@
+{
+    "name": "xepress Default",
+    "version": "1.1.0",
+    "author": "xepress",
+    "homepage": "https://github.com/acidtumbleweed/xepress",
+    "description": "A calm, readable blog: a warm palette, serif headings, an optional banner on the front page and an optional sidebar.",
+    "screenshot": "assets/screenshot.svg",
+
+    "regions": {
+        "menu": { "label": "Header menu", "help": "Beside the site name at the top of every page. Links blocks fit best here." },
+        "hero": { "label": "Front page top", "help": "Under the big heading on the front page." },
+        "sidebar": { "label": "Sidebar", "help": "A column beside the articles. Empty = one wide column." },
+        "footer": { "label": "Footer", "help": "At the bottom of every page." }
+    },
+
+    "layout": {
+        "menu": [
+            { "type": "links", "links": "Home | /", "style": "inline" }
+        ],
+        "footer": [
+            { "type": "text", "body": "<p>Powered by xepress · compiled with phpxe</p>" }
+        ]
+    },
+
+    "settings": [
+        { "group": "Colours", "key": "accent", "label": "Accent", "type": "color", "default": "#c2410c", "help": "Links, buttons and highlights." },
+        { "group": "Colours", "key": "background", "label": "Page background", "type": "color", "default": "#fbfaf7" },
+        { "group": "Colours", "key": "surface", "label": "Cards and header", "type": "color", "default": "#ffffff" },
+        { "group": "Colours", "key": "text", "label": "Text", "type": "color", "default": "#1d1b16" },
+        { "group": "Colours", "key": "scheme", "label": "Dark mode", "type": "select", "options": { "auto": "Follow the visitor's device", "light": "Always light", "dark": "Always dark" }, "help": "Dark mode uses its own dark colours with your accent." },
+
+        { "group": "Type", "key": "heading_font", "label": "Headings", "type": "font", "default": "transitional" },
+        { "group": "Type", "key": "body_font", "label": "Text", "type": "font", "default": "system" },
+        { "group": "Type", "key": "font_size", "label": "Text size", "type": "number", "min": 15, "max": 22, "step": 1, "unit": "px", "default": 17 },
+
+        { "group": "Layout", "key": "width", "label": "Content width", "type": "number", "min": 600, "max": 1200, "step": 20, "unit": "px", "default": 760, "help": "With a sidebar, the page grows by the sidebar's width." },
+        { "group": "Layout", "key": "sidebar_side", "label": "Sidebar on the", "type": "select", "options": { "right": "Right", "left": "Left" } },
+        { "group": "Layout", "key": "cards", "label": "Article list", "type": "select", "options": { "cards": "Cards", "list": "A simple list", "grid": "A grid of cards" } },
+
+        { "group": "Front page", "key": "show_hero", "label": "Big heading on the front page", "type": "toggle", "default": true },
+        { "group": "Front page", "key": "hero_title", "label": "Heading", "type": "text", "placeholder": "The site's title" },
+        { "group": "Front page", "key": "hero_text", "label": "Text under it", "type": "textarea", "placeholder": "The site's tagline" },
+        { "group": "Front page", "key": "banner", "label": "Banner image", "type": "image", "help": "A wide photo behind the heading." },
+        { "group": "Front page", "key": "banner_shade", "label": "Darken the banner", "type": "number", "min": 0, "max": 85, "step": 5, "unit": "%", "default": 45, "help": "Keeps white text readable on a bright photo." },
+
+        { "group": "Articles", "key": "show_author", "label": "Show the author", "type": "toggle", "default": true },
+        { "group": "Articles", "key": "show_reading_time", "label": "Show the reading time", "type": "toggle", "default": true },
+        { "group": "Articles", "key": "show_neighbours", "label": "Links to the older and newer article", "type": "toggle", "default": true }
+    ]
+}

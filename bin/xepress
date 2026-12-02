@@ -2,48 +2,45 @@
 <?php
 
 /*
- * xepress command line.
+ * xepress command line. The same commands are in Admin → Tools (except schema new/cut, which are for developers).
  *
- *   php bin/xepress build      Compile views and the theme into build/ (also runs on `composer install`)
- *   php bin/xepress check      Show whether the site is built and installed
+ *   php bin/xepress build                  Compile the admin and every theme into build/ (also runs on composer install)
+ *   php bin/xepress check                  Is everything built, installed and writable
+ *   php bin/xepress themes                 List the themes and whether each is built
+ *   php bin/xepress schema status          Where the database stands (changes nothing)
+ *   php bin/xepress schema upgrade         Apply pending database patches (backs SQLite up first)
+ *   php bin/xepress schema check           Check database/ in memory
+ *   php bin/xepress schema new "add tags"  Start the next patch in database/migrations/
+ *   php bin/xepress schema cut             Fold the patches into a new baseline (right before merging to main)
+ *
+ * On a server, run them as the web server's user so the files they write stay writable by it:
+ *   sudo -u www-data php bin/xepress schema upgrade
  */
 
-use Acidtumbleweed\Phpxe\Compiler\Compiler;
-use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
 use Xepress\Config;
+use Xepress\Console\Commands;
+
+if (PHP_SAPI !== 'cli')
+    exit("Command line only.\n");
 
 $root = dirname(__DIR__);
 require "$root/vendor/autoload.php";
 
-$command = $argv[1] ?? 'help';
-
-try
+$args = array_slice($argv, 1);
+$name = $args[0] ?? 'help';
+$rest = array_slice($args, 1);
+if ($name === 'schema')
 {
-    switch ($command)
-    {
-        case 'build':
-            $start = microtime(true);
-            $compiler = new Compiler(CompilerConfiguration::FromFile("$root/phpxe.json"));
-            $built = $compiler->Build("$root/views/pages", "$root/build");
-            printf("xepress: compiled %d pages and components in %d ms\n", count($built), (microtime(true) - $start) * 1000);
-            break;
-
-        case 'check':
-            $config = Config::Load($root);
-            echo 'Built:     ', is_file("$root/build/site/home.php") ? 'yes' : 'no (run: php bin/xepress build)', "\n";
-            echo 'Installed: ', $config->Installed() ? 'yes (' . $config->DatabaseFile() . ')' : 'no (open the site in a browser to install)', "\n";
-            echo 'Storage:   ', is_writable($config->storage) ? 'writable' : 'NOT writable: ' . $config->storage, "\n";
-            echo 'Uploads:   ', is_writable($config->Uploads()) ? 'writable' : 'NOT writable: ' . $config->Uploads(), "\n";
-            echo 'Max upload: ', ini_get('upload_max_filesize'), ' (web server settings may differ; see the Media page)', "\n";
-            break;
-
-        default:
-            echo "Usage: php bin/xepress build|check\n";
-            exit($command === 'help' ? 0 : 2);
-    }
+    $name = 'schema ' . ($args[1] ?? 'status');
+    $rest = array_slice($args, 2);
 }
-catch (Throwable $e)
+
+if (!isset(Commands::All()[$name]))
 {
-    fwrite(STDERR, 'xepress: ' . $e->getMessage() . "\n");
-    exit(1);
+    echo "Usage:\n";
+    foreach (Commands::All() as $command => $info)
+        printf("  %-44s %s\n", Commands::CommandLine($command), $info['title']);
+    exit($name === 'help' ? 0 : 2);
 }
+
+exit((new Commands(Config::Load($root)))->Run($name, $rest, fn(string $line) => print("$line\n")));

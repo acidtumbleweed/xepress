@@ -1,0 +1,37 @@
+<section class="block block-{block[type]}" class:block-wide="{block[wide]}" id="block-{block[id]}">
+    <if cond="{block[title]}"><h2 class="block-title">{block[title]}</h2></if>
+    <if cond="{block[type]}" eq="text">
+        <div class="block-text">{block[html]}</div>
+    <elseif cond="{block[type]}" eq="links" />
+        <ul class="block-links block-links-{block[style]}">
+            <foreach collection="{block[items]}" as="link">
+                <li><a href="{link[url]}" class:active="{link[active]}">{link[label]}</a></li>
+            </foreach>
+        </ul>
+    <elseif cond="{block[type]}" eq="recent" />
+        <ul class="block-recent">
+            <foreach collection="{block[items]}" as="item">
+                <li>
+                    <a href="{item[url]}" class:active="{item[active]}">{item[label]}</a>
+                    <if cond="{block[dates]}"><time datetime="{item[datetime]}">{item[date]}</time></if>
+                </li>
+            <else />
+                <li class="block-empty">Nothing published yet.</li>
+            </foreach>
+        </ul>
+    <elseif cond="{block[type]}" eq="image" />
+        <if cond="{block[image]}">
+            <figure class="block-figure">
+                <if cond="{block[link]}">
+                    <a href="{block[link]}"><img src="{block[image][url]}" alt="{block[image][alt]}" loading="lazy"></a>
+                <else />
+                    <img src="{block[image][url]}" alt="{block[image][alt]}" loading="lazy">
+                </if>
+                <if cond="{block[caption]}"><figcaption>{block[caption]}</figcaption></if>
+            </figure>
+        </if>
+    <elseif cond="{block[type]}" eq="button" />
+        <if cond="{block[text]}"><p class="block-cta-text">{block[text]}</p></if>
+        <a class="block-button" href="{block[url]}">{block[label]}</a>
+    </if>
+</section>

@@ -21,6 +21,12 @@ final class View
         private array $globals = []
     ) {}
 
+    /** The same view (and globals) rendering pages from another build folder: a theme's build/themes/<slug>. */
+    public function ForBuild(string $buildDirectory): self
+    {
+        return new self($buildDirectory, $this->globals);
+    }
+
     public function Share(string $name, mixed $value): self
     {
         $this->globals[$name] = $value;

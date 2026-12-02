@@ -2,8 +2,7 @@
     "componentDirectory": "views/components",
     "plugins": false,
     "pluginDirectories": {
-        "vendor/acidtumbleweed/phpxe/plugins/bulma": {},
-        "themes/default": { "prefix": "theme-" }
+        "vendor/acidtumbleweed/phpxe/plugins/bulma": {}
     },
     "publicDirectory": "public"
 }

@@ -1,0 +1,113 @@
+<?php
+
+namespace Xepress\Theme;
+
+/**
+ * The blocks a site owner arranges in a theme's regions (Admin → Appearance → Layout). Every block has a type, an id,
+ * where it shows (everywhere, the front page, articles) and the type's fields.
+ *
+ * Templates draw blocks with the core <region blocks="{layout[sidebar]}" /> component (views/site-components), which
+ * a theme can replace by shipping overrides/region.html or overrides/block.html.
+ */
+final class Blocks
+{
+    public const SHOW = ['everywhere' => 'Every page', 'home' => 'Front page only', 'article' => 'Article pages only', 'not-home' => 'Every page but the front page'];
+
+    /** @return array<string, array{label: string, icon: string, description: string, fields: array<int, array>}> */
+    public static function Types(): array
+    {
+        static $types = null;
+        if ($types !== null)
+            return $types;
+
+        $title = ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'help' => 'Optional heading above the block.'];
+        $raw = [
+            'text' => ['Text', '¶', 'A heading and some text: an introduction, an "about me", a notice.', [
+                $title,
+                ['key' => 'body', 'label' => 'Text', 'type' => 'html', 'help' => 'HTML is allowed (links, bold, lists...); it is cleaned like articles.'],
+            ]],
+            'links' => ['Links', '☰', 'A menu: links to pages, profiles or other sites.', [
+                $title,
+                ['key' => 'links', 'label' => 'Links', 'type' => 'links', 'default' => "Home | /", 'help' => 'One per line: Label | URL. Use /path for pages on this site.'],
+                ['key' => 'style', 'label' => 'Show as', 'type' => 'select', 'options' => ['list' => 'A list', 'inline' => 'A row', 'buttons' => 'Buttons']],
+            ]],
+            'recent' => ['Recent articles', '🕑', 'The newest published articles.', [
+                ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'default' => 'Recent articles'],
+                ['key' => 'count', 'label' => 'How many', 'type' => 'number', 'min' => 1, 'max' => 10, 'default' => 5],
+                ['key' => 'dates', 'label' => 'Show dates', 'type' => 'toggle', 'default' => true],
+            ]],
+            'image' => ['Image', '🖼', 'A picture or banner from the media library, with an optional link.', [
+                ['key' => 'image', 'label' => 'Image', 'type' => 'image'],
+                ['key' => 'caption', 'label' => 'Caption', 'type' => 'text'],
+                ['key' => 'link', 'label' => 'Link', 'type' => 'url', 'help' => 'Optional: where a click on the image goes.'],
+                ['key' => 'wide', 'label' => 'Full width', 'type' => 'toggle', 'help' => 'Stretch across the region.'],
+            ]],
+            'button' => ['Call to action', '➜', 'A short pitch with a button: subscribe, contact, buy the book.', [
+                $title,
+                ['key' => 'text', 'label' => 'Text', 'type' => 'textarea'],
+                ['key' => 'label', 'label' => 'Button label', 'type' => 'text', 'default' => 'Learn more'],
+                ['key' => 'url', 'label' => 'Button link', 'type' => 'url', 'default' => '/'],
+            ]],
+        ];
+
+        $types = [];
+        foreach ($raw as $type => [$label, $icon, $description, $fields])
+        {
+            $types[$type] = [
+                'label' => $label,
+                'icon' => $icon,
+                'description' => $description,
+                'fields' => array_map(fn(array $f) => Fields::Define($f, "block $type"), $fields),
+            ];
+        }
+        return $types;
+    }
+
+    /**
+     * Checks a layout ({region: [block, ...]}) against the regions a theme has, cleaning every field.
+     * Unknown regions and block types are dropped.
+     *
+     * @param array<string, mixed> $layout
+     * @param array<string, array> $regions The theme's regions.
+     * @return array<string, array<int, array>>
+     */
+    public static function CleanLayout(mixed $layout, array $regions): array
+    {
+        $clean = array_fill_keys(array_keys($regions), []);
+        if (!is_array($layout))
+            return $clean;
+        $types = self::Types();
+        $ids = [];
+        foreach ($layout as $region => $blocks)
+        {
+            if (!isset($clean[$region]) || !is_array($blocks))
+                continue;
+            foreach (array_slice(array_values($blocks), 0, 40) as $block)
+            {
+                if (!is_array($block) || !isset($types[$block['type'] ?? '']))
+                    continue;
+                $type = $block['type'];
+                $id = is_string($block['id'] ?? null) && preg_match('/^[a-z0-9]{4,16}$/', $block['id']) && !isset($ids[$block['id']])
+                    ? $block['id'] : bin2hex(random_bytes(4));
+                $ids[$id] = true;
+                $out = ['id' => $id, 'type' => $type, 'show' => isset(self::SHOW[$block['show'] ?? '']) ? $block['show'] : 'everywhere'];
+                foreach ($types[$type]['fields'] as $field)
+                    $out[$field['key']] = Fields::Clean($field, $block[$field['key']] ?? null);
+                $clean[$region][] = $out;
+            }
+        }
+        return $clean;
+    }
+
+    /** Whether a block shows on a page ('home', 'article' or 'not-found'). */
+    public static function ShowsOn(array $block, string $page): bool
+    {
+        return match ($block['show'] ?? 'everywhere')
+        {
+            'home' => $page === 'home',
+            'article' => $page === 'article',
+            'not-home' => $page !== 'home',
+            default => true,
+        };
+    }
+}

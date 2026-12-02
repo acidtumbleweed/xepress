@@ -4,7 +4,7 @@ namespace Xepress\Controller;
 
 use Xepress\Config;
 use Xepress\Database\Database;
-use Xepress\Database\Migrations;
+use Xepress\Database\Schema;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\SettingsRepository;
@@ -70,7 +70,7 @@ final class InstallController
         // A random file name keeps the database from being guessed, even if storage/ were ever exposed.
         $database = 'xepress-' . bin2hex(random_bytes(8)) . '.sqlite';
         $db = Database::Sqlite($this->config->storage . '/' . $database);
-        Migrations::Run($db);
+        Schema::Upgrade($db->Pdo(), $db->Driver());
         $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password);
         (new SettingsRepository($db))->Save(['title' => $old['title'], 'tagline' => $old['tagline'] ?: SettingsRepository::DEFAULTS['tagline']]);
 

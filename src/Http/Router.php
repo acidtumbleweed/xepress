@@ -3,7 +3,7 @@
 namespace Xepress\Http;
 
 /**
- * Maps "METHOD /path/{param}" to handlers. Parameters match one path segment.
+ * Maps "METHOD /path/{param}" to handlers. Parameters match one path segment; {param*} matches the rest of the path.
  */
 final class Router
 {
@@ -22,7 +22,9 @@ final class Router
 
     public function Add(string $method, string $pattern, callable $handler): self
     {
-        $regex = '#^' . preg_replace('#\\\\\{(\w+)\\\\\}#', '(?P<$1>[^/]+)', preg_quote($pattern, '#')) . '$#';
+        $regex = preg_quote($pattern, '#');
+        $regex = preg_replace('#\\\\\{(\w+)\\\\\*\\\\\}#', '(?P<$1>.+)', $regex);   // {path*}: the rest of the path
+        $regex = '#^' . preg_replace('#\\\\\{(\w+)\\\\\}#', '(?P<$1>[^/]+)', $regex) . '$#';
         $this->routes[] = ['method' => $method, 'regex' => $regex, 'handler' => $handler];
         return $this;
     }
