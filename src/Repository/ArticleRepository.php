@@ -1,0 +1,137 @@
+<?php
+
+namespace Xepress\Repository;
+
+use Xepress\Content\Markdown;
+use Xepress\Content\Slug;
+use Xepress\Database\Clock;
+use Xepress\Database\Database;
+
+/**
+ * Articles. Markdown is rendered to HTML when an article is saved, so displaying one never re-renders it.
+ */
+final class ArticleRepository
+{
+    public const DRAFT = 'draft';
+    public const PUBLISHED = 'published';
+
+    private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_markdown, a.body_html, a.words, a.status,
+        a.published_at, a.created_at, a.updated_at, a.author_id, u.name AS author_name';
+
+    public function __construct(
+        private readonly Database $db,
+        private readonly Markdown $markdown = new Markdown()
+    ) {}
+
+    // region Reading
+
+    /** Published articles, newest first. Articles scheduled for the future are not live yet. */
+    public function Published(int $page, int $perPage): array
+    {
+        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM articles a LEFT JOIN users u ON u.id = a.author_id
+            WHERE a.status = ? AND a.published_at <= ? ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?',
+            [self::PUBLISHED, Clock::Now(), $perPage, max(0, $page - 1) * $perPage]);
+    }
+
+    public function CountPublished(): int
+    {
+        return (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at <= ?', [self::PUBLISHED, Clock::Now()]);
+    }
+
+    public function FindPublished(string $slug): ?array
+    {
+        return $this->db->One('SELECT ' . self::COLUMNS . ' FROM articles a LEFT JOIN users u ON u.id = a.author_id
+            WHERE a.slug = ? AND a.status = ? AND a.published_at <= ?', [$slug, self::PUBLISHED, Clock::Now()]);
+    }
+
+    /** The published articles just newer and older than $article. */
+    public function Neighbours(array $article): array
+    {
+        $sql = 'SELECT slug, title FROM articles WHERE status = ? AND published_at <= ? AND (published_at %s ? OR (published_at = ? AND id %s ?)) ORDER BY published_at %s, id %s LIMIT 1';
+        $params = [self::PUBLISHED, Clock::Now(), $article['published_at'], $article['published_at'], $article['id']];
+        return [
+            'newer' => $this->db->One(sprintf($sql, '>', '>', 'ASC', 'ASC'), $params),
+            'older' => $this->db->One(sprintf($sql, '<', '<', 'DESC', 'DESC'), $params),
+        ];
+    }
+
+    /** Every article for the admin list, most recently edited first. */
+    public function All(): array
+    {
+        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM articles a LEFT JOIN users u ON u.id = a.author_id ORDER BY a.updated_at DESC, a.id DESC');
+    }
+
+    public function Find(int $id): ?array
+    {
+        return $this->db->One('SELECT ' . self::COLUMNS . ' FROM articles a LEFT JOIN users u ON u.id = a.author_id WHERE a.id = ?', [$id]);
+    }
+
+    /** @return array{total: int, published: int, drafts: int, scheduled: int} */
+    public function Counts(): array
+    {
+        $now = Clock::Now();
+        return [
+            'total' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'),
+            'published' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at <= ?', [self::PUBLISHED, $now]),
+            'scheduled' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at > ?', [self::PUBLISHED, $now]),
+            'drafts' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ?', [self::DRAFT]),
+        ];
+    }
+
+    // endregion
+
+    // region Writing
+
+    /**
+     * Creates ($id null) or updates an article.
+     *
+     * @param array{title: string, slug?: string, excerpt?: string, body: string, status: string, published_at?: ?string} $input
+     * @return int The article's id.
+     */
+    public function Save(?int $id, array $input, ?int $authorId): int
+    {
+        $now = Clock::Now();
+        $existing = $id === null ? null : $this->Find($id);
+        $status = $input['status'] === self::PUBLISHED ? self::PUBLISHED : self::DRAFT;
+
+        // A published article keeps its date unless one is given; publishing for the first time stamps it now.
+        $publishedAt = $input['published_at'] ?? null;
+        if ($status === self::PUBLISHED)
+            $publishedAt ??= $existing['published_at'] ?? $now;
+
+        $slug = Slug::Unique(Slug::From(($input['slug'] ?? '') !== '' ? $input['slug'] : $input['title']),
+            fn(string $slug) => (bool)$this->db->Value('SELECT 1 FROM articles WHERE slug = ? AND id <> ?', [$slug, $id ?? 0]));
+
+        $body = $input['body'];
+        $values = [
+            'slug' => $slug,
+            'title' => $input['title'],
+            'excerpt' => ($input['excerpt'] ?? '') !== '' ? $input['excerpt'] : $this->markdown->Excerpt($body),
+            'body_markdown' => $body,
+            'body_html' => $this->markdown->ToHtml($body),
+            'words' => str_word_count($this->markdown->ToText($body)),
+            'status' => $status,
+            'published_at' => $publishedAt,
+            'updated_at' => $now,
+        ];
+
+        if ($existing === null)
+        {
+            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, updated_at, created_at, author_id)
+                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :updated_at, :created_at, :author_id)',
+                $values + ['created_at' => $now, 'author_id' => $authorId]);
+        }
+
+        $this->db->Run('UPDATE articles SET slug = :slug, title = :title, excerpt = :excerpt, body_markdown = :body_markdown,
+            body_html = :body_html, words = :words, status = :status, published_at = :published_at, updated_at = :updated_at WHERE id = :id',
+            $values + ['id' => $id]);
+        return $id;
+    }
+
+    public function Delete(int $id): bool
+    {
+        return $this->db->Run('DELETE FROM articles WHERE id = ?', [$id]) > 0;
+    }
+
+    // endregion
+}

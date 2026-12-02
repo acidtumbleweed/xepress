@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{title} · {site[title]} admin</title>
+    <bulma-stylesheet href="{bulma}" />
+    <link rel="stylesheet" href="{assets}/assets/admin.css">
+</head>
+<body>
+    <bulma-navbar brand="{site[title]}" href="{base}/admin" items="{adminMenu}" current="{path}" color="dark">
+        <bulma-buttons>
+            <bulma-button href="{home}" size="small" color="light" outlined target="_blank" rel="noopener">View site ↗</bulma-button>
+            <form method="post" action="{base}/admin/logout" class="logout">
+                <csrf-field />
+                <bulma-button type="submit" size="small" color="light">Sign out</bulma-button>
+            </form>
+        </bulma-buttons>
+    </bulma-navbar>
+
+    <bulma-section>
+        <bulma-container>
+            <flash-message />
+            <children />
+        </bulma-container>
+    </bulma-section>
+
+    <footer class="admin-footer">xepress {version} · every screen is compiled ahead of time by phpxe</footer>
+    <children slot="scripts" />
+</body>
+</html>

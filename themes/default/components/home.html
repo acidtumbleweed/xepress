@@ -1,0 +1,27 @@
+<theme-layout title="{site[tagline]}" description="{site[tagline]}">
+    <slot name="hero">
+        <if cond="{pagination[current]}" eq="1">
+            <section class="hero">
+                <div class="container">
+                    <h1 class="hero-title">{site[title]}</h1>
+                    <p class="hero-lead">{site[tagline]}</p>
+                </div>
+            </section>
+        </if>
+    </slot>
+
+    <foreach collection="{articles}" as="article">
+        <theme-article-card article="{article}" />
+    <else />
+        <div class="empty">
+            <p class="empty-title">Nothing published yet.</p>
+            <if cond="{user?}">
+                <p><a class="button" href="{base}/admin/articles/new">Write your first article</a></p>
+            <else />
+                <p class="muted">Check back soon.</p>
+            </if>
+        </div>
+    </foreach>
+
+    <theme-pagination info="{pagination}" />
+</theme-layout>

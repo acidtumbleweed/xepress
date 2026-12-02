@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title?} · {site[title]}</title>
+    <meta name="description" content="{description?}">
+    <link rel="stylesheet" href="{theme[assets]}/theme.css">
+    <link rel="alternate" type="text/html" href="{base}/">
+    <children slot="head" />
+</head>
+<body>
+    <header class="site-header">
+        <div class="container header-inner">
+            <a class="brand" href="{base}/">
+                <span class="brand-mark">{site[title]}</span>
+            </a>
+            <nav class="nav">
+                <a class="nav-link" class:active="{path} eq {home}" href="{base}/">Home</a>
+                <if cond="{user?}">
+                    <a class="nav-link" href="{base}/admin">Dashboard</a>
+                    <a class="nav-link nav-cta" href="{base}/admin/articles/new">Write</a>
+                </if>
+            </nav>
+        </div>
+    </header>
+
+    <children slot="hero" />
+
+    <main class="container page">
+        <children />
+    </main>
+
+    <footer class="site-footer">
+        <div class="container footer-inner">
+            <p>© {year} {site[title]}</p>
+            <p class="muted">Powered by xepress · compiled with phpxe</p>
+        </div>
+    </footer>
+</body>
+</html>

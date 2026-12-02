@@ -1,0 +1,35 @@
+{
+    "name": "acidtumbleweed/xepress",
+    "description": "xepress: a fast, simple CMS built with phpxe. Write and publish articles; SQLite, no setup beyond composer install.",
+    "type": "project",
+    "license": "MIT",
+    "authors": [{ "name": "Jeffery Sventora", "email": "jeff@acidtumbleweed.com" }],
+    "require": {
+        "php": ">=8.2",
+        "ext-pdo": "*",
+        "ext-pdo_sqlite": "*",
+        "acidtumbleweed/phpxe": "dev-main",
+        "league/commonmark": "^2.6"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe" }
+    ],
+    "autoload": {
+        "psr-4": { "Xepress\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "Xepress\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "build": "@php bin/xepress build",
+        "post-install-cmd": "@build",
+        "post-update-cmd": "@build",
+        "serve": ["Composer\\Config::disableProcessTimeout", "@putenv PHPXE_REWRITE=1", "@php -S localhost:8000 -t public public/index.php"],
+        "test": "phpunit"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

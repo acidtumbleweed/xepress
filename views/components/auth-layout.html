@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{title} · xepress</title>
+    <bulma-stylesheet href="{bulma}" />
+    <link rel="stylesheet" href="{assets}/assets/admin.css">
+</head>
+<body class="auth">
+    <bulma-section>
+        <bulma-container>
+            <bulma-columns centered>
+                <bulma-column size="{width?}">
+                    <p class="auth-brand">xepress</p>
+                    <bulma-box>
+                        <bulma-title size="4">{title}</bulma-title>
+                        <if cond="{subtitle?}"><p class="mb-5 has-text-grey">{subtitle}</p></if>
+                        <children />
+                    </bulma-box>
+                </bulma-column>
+            </bulma-columns>
+        </bulma-container>
+    </bulma-section>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# If the whole xepress folder ends up web-accessible (e.g. cloned into /var/www/html/xepress), send visitors to public/
+# and refuse everything else: storage/ holds the database, the rest is source code.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(public/.*)$ - [L]
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>

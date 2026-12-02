@@ -1,0 +1,40 @@
+<admin-layout title="Settings">
+    <bulma-title size="3">Settings</bulma-title>
+    <form-errors errors="{errors}" />
+
+    <form method="post" action="{action}">
+        <csrf-field />
+        <bulma-columns>
+            <bulma-column size="half">
+                <bulma-box>
+                    <bulma-subtitle size="5">Site</bulma-subtitle>
+                    <bulma-field label="Title">
+                        <bulma-input name="title" value="{form[title]}" required maxlength="100" />
+                    </bulma-field>
+                    <bulma-field label="Tagline" help="Shown under the title on the home page.">
+                        <bulma-input name="tagline" value="{form[tagline]}" maxlength="200" />
+                    </bulma-field>
+                    <bulma-field label="Articles per page">
+                        <bulma-input type="number" name="per_page" value="{form[per_page]}" min="1" max="100" required />
+                    </bulma-field>
+                </bulma-box>
+            </bulma-column>
+            <bulma-column size="half">
+                <bulma-box>
+                    <bulma-subtitle size="5">Change password</bulma-subtitle>
+                    <p class="help mb-4">Leave these empty to keep your current password.</p>
+                    <bulma-field label="Current password">
+                        <bulma-input type="password" name="current_password" autocomplete="current-password" />
+                    </bulma-field>
+                    <bulma-field label="New password" help="At least 10 characters.">
+                        <bulma-input type="password" name="new_password" autocomplete="new-password" minlength="10" />
+                    </bulma-field>
+                    <bulma-field label="Repeat new password">
+                        <bulma-input type="password" name="new_password_confirm" autocomplete="new-password" />
+                    </bulma-field>
+                </bulma-box>
+            </bulma-column>
+        </bulma-columns>
+        <bulma-button type="submit" color="primary">Save settings</bulma-button>
+    </form>
+</admin-layout>

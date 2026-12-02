@@ -1,0 +1,4 @@
+<nav class="neighbours" aria-label="More articles">
+    <if cond="{older?}"><a class="neighbour" href="{older[url]}"><span class="muted">← Older</span>{older[title]}</a><else /><span></span></if>
+    <if cond="{newer?}"><a class="neighbour neighbour-newer" href="{newer[url]}"><span class="muted">Newer →</span>{newer[title]}</a></if>
+</nav>

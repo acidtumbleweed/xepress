@@ -1,0 +1,5 @@
+<if cond="{errors?}">
+    <bulma-notification color="danger" light>
+        <foreach collection="{errors}" as="error"><is_first><strong>Please fix the following:</strong><ul></is_first><li>{error}</li><is_last></ul></is_last></foreach>
+    </bulma-notification>
+</if>

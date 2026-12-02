@@ -1,0 +1,10 @@
+/vendor/
+/build/
+/storage/*
+!/storage/.htaccess
+!/storage/README.md
+/public/plugins/
+/.phpunit.cache/
+# Local development against a phpxe checkout: COMPOSER=composer.local.json composer install
+/composer.local.json
+/composer.local.lock

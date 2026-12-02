@@ -1,0 +1,13 @@
+<theme-layout title="{article[title]}" description="{article[excerpt]}">
+    <article class="article">
+        <header class="article-header">
+            <a class="back" href="{base}/">← All articles</a>
+            <h1 class="article-title">{article[title]}</h1>
+            <theme-article-meta article="{article}" />
+            <if cond="{user?}"><a class="edit-link" href="{article[editUrl]}">Edit this article</a></if>
+        </header>
+        <div class="prose">{article[body]}</div>
+    </article>
+
+    <if cond="{hasNeighbours}"><theme-neighbours newer="{newer?}" older="{older?}" /></if>
+</theme-layout>

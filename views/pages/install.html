@@ -1,0 +1,38 @@
+<auth-layout title="Install xepress" subtitle="One step: name your site and create your account." width="5">
+    <foreach collection="{problems}" as="problem">
+        <bulma-notification color="warning" light>{problem}</bulma-notification>
+    </foreach>
+    <form-errors errors="{errors}" />
+
+    <form method="post" action="{action}">
+        <csrf-field />
+        <h2 class="subtitle is-6 mb-3">Your site</h2>
+        <bulma-field label="Site title">
+            <bulma-input name="title" value="{old[title]}" placeholder="My Notebook" required maxlength="100" autofocus />
+        </bulma-field>
+        <bulma-field label="Tagline" help="Optional. A line under the title.">
+            <bulma-input name="tagline" value="{old[tagline]}" placeholder="Thoughts, notes and stories." maxlength="200" />
+        </bulma-field>
+
+        <h2 class="subtitle is-6 mt-5 mb-3">Your account</h2>
+        <bulma-field label="Your name">
+            <bulma-input name="name" value="{old[name]}" autocomplete="name" required maxlength="100" />
+        </bulma-field>
+        <bulma-field label="Email" help="You'll sign in with this.">
+            <bulma-input type="email" name="email" value="{old[email]}" autocomplete="email" required />
+        </bulma-field>
+        <bulma-columns>
+            <bulma-column>
+                <bulma-field label="Password">
+                    <bulma-input type="password" name="password" autocomplete="new-password" minlength="10" required />
+                </bulma-field>
+            </bulma-column>
+            <bulma-column>
+                <bulma-field label="Repeat password">
+                    <bulma-input type="password" name="password_confirm" autocomplete="new-password" minlength="10" required />
+                </bulma-field>
+            </bulma-column>
+        </bulma-columns>
+        <bulma-button type="submit" color="primary" fullwidth size="medium">Install</bulma-button>
+    </form>
+</auth-layout>

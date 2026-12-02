@@ -1,0 +1,10 @@
+# Pretty URLs (/article/hello) when mod_rewrite is available; without it xepress uses /index.php/article/hello.
+<IfModule mod_rewrite.c>
+    <IfModule mod_env.c>
+        SetEnv XEPRESS_REWRITE 1
+    </IfModule>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>

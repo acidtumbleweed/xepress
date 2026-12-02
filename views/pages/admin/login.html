@@ -1,0 +1,14 @@
+<auth-layout title="Sign in" subtitle="Welcome back to {site[title]}." width="4">
+    <if cond="{error}"><bulma-notification color="danger" light>{error}</bulma-notification></if>
+    <form method="post" action="{action}">
+        <csrf-field />
+        <bulma-field label="Email">
+            <bulma-input type="email" name="email" value="{email}" autocomplete="username" required autofocus />
+        </bulma-field>
+        <bulma-field label="Password">
+            <bulma-input type="password" name="password" autocomplete="current-password" required />
+        </bulma-field>
+        <bulma-button type="submit" color="primary" fullwidth>Sign in</bulma-button>
+    </form>
+    <p class="mt-4 has-text-centered"><a href="{home}">← Back to {site[title]}</a></p>
+</auth-layout>

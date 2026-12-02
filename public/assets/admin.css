@@ -1,0 +1,18 @@
+/* xepress admin: small additions to Bulma */
+[hidden] { display: none !important; }
+body { min-height: 100vh; display: flex; flex-direction: column; background: #f7f8fa; }
+body > .section { flex: 1; }
+.page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+.page-head .title { margin-bottom: 0 !important; }
+.logout { display: inline; }
+.navbar .buttons { margin-bottom: 0; }
+.navbar .buttons .button { margin-bottom: 0; }
+.actions { display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; }
+.actions form { display: inline; }
+.articles td { vertical-align: middle; }
+textarea[data-markdown] { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .95rem; line-height: 1.6; border-top-left-radius: 0; }
+.editor-tabs ul { border-bottom: none; }
+.preview { min-height: 30rem; border-top-left-radius: 0; }
+.admin-footer { text-align: center; color: #8a8f98; font-size: .8rem; padding: 1.5rem; }
+.auth .auth-brand { text-align: center; font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; margin: 2rem 0 1rem; }
+@media (prefers-color-scheme: dark) { body { background: #14161a; } }
