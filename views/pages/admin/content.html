@@ -1,0 +1,142 @@
+<admin-layout title="Content">
+    <div class="page-head">
+        <div>
+            <p class="is-size-7 mb-1"><a href="{toolsUrl}">Tools</a> /</p>
+            <bulma-title size="3">Import &amp; export content</bulma-title>
+        </div>
+        <a class="button is-small" href="{docsUrl}" target="_blank" rel="noopener">The content format ↗</a>
+    </div>
+    <p class="mb-5 xp-muted">Content as data: pages, articles, media, the menu and the site's settings in one file, written by hand, by a script or by another xepress site. This site has {counts[articles]} articles, {counts[pages]} pages and {counts[media]} media files.</p>
+
+    <if cond="{check}">
+        <div class="box content-check">
+            <div class="page-head mb-3">
+                <bulma-subtitle size="5">What importing “{check[name]}” would do</bulma-subtitle>
+                <span class="is-size-7 xp-muted">{check[counts][create]} new · {check[counts][skip]} already there · {check[counts][same]} files already in the library</span>
+            </div>
+
+            <if cond="{check[errors]}">
+                <article class="message is-danger">
+                    <div class="message-body">
+                        <p class="mb-2"><strong>The file has problems; nothing can be imported until they're fixed:</strong></p>
+                        <ul class="content-list"><foreach collection="{check[errors]}" as="error"><li>{error}</li></foreach></ul>
+                    </div>
+                </article>
+            </if>
+            <if cond="{check[warnings]}">
+                <article class="message is-warning">
+                    <div class="message-body">
+                        <ul class="content-list"><foreach collection="{check[warnings]}" as="warning"><li>{warning}</li></foreach></ul>
+                    </div>
+                </article>
+            </if>
+
+            <div class="table-container content-plan">
+                <table class="table is-fullwidth is-narrow is-size-7">
+                    <thead><tr><th>What</th><th>Name</th><th></th><th class="has-text-right">Will be</th></tr></thead>
+                    <tbody>
+                        <foreach collection="{check[items]}" as="item">
+                            <tr>
+                                <td class="is-narrow xp-muted">{item[section]}</td>
+                                <td><strong>{item[label]}</strong></td>
+                                <td class="xp-muted">{item[detail]}</td>
+                                <td class="is-narrow has-text-right"><span class="tag content-action {item[tag]}">{item[actionLabel]}</span></td>
+                            </tr>
+                        <else />
+                            <tr><td colspan="4" class="xp-muted">Nothing to import.</td></tr>
+                        </foreach>
+                    </tbody>
+                </table>
+            </div>
+
+            <if cond="{check[ok]}">
+                <form method="post" action="{importAction}" class="mt-4" data-confirm="">
+                    <csrf-field />
+                    <if cond="{check[existing]}">
+                        <div class="field">
+                            <p class="label is-small">Pages and articles that are already here (same address)</p>
+                            <label class="radio mr-4"><input type="radio" name="mode" value="skip" checked> Leave them as they are</label>
+                            <label class="radio"><input type="radio" name="mode" value="update"> Replace them with the file's</label>
+                        </div>
+                    </if>
+                    <div class="field content-options">
+                        <if cond="{check[has][site]}"><label class="checkbox"><input type="checkbox" name="site" value="1" checked> Site settings (title, tagline, front page…)</label></if>
+                        <if cond="{check[has][theme]}"><label class="checkbox"><input type="checkbox" name="theme" value="1" checked> Theme, its settings and layout</label></if>
+                        <if cond="{check[has][menu]}"><label class="checkbox"><input type="checkbox" name="menu" value="1" checked> Replace the menu</label></if>
+                    </div>
+                    <div class="buttons">
+                        <button type="submit" class="button is-primary" data-busy="Importing…">Import</button>
+                        <button type="submit" class="button is-white" formaction="{cancelAction}">Cancel</button>
+                    </div>
+                </form>
+            <else />
+                <form method="post" action="{cancelAction}" class="mt-4"><csrf-field /><button type="submit" class="button">Choose another file</button></form>
+            </if>
+        </div>
+    <else />
+        <if cond="{result}">
+            <div class="box content-result">
+                <bulma-subtitle size="5">Imported “{result[name]}”</bulma-subtitle>
+                <p class="mb-3">{result[summary]}.</p>
+                <if cond="{result[warnings]}">
+                    <article class="message is-warning"><div class="message-body"><ul class="content-list"><foreach collection="{result[warnings]}" as="warning"><li>{warning}</li></foreach></ul></div></article>
+                </if>
+                <table class="table is-fullwidth is-narrow is-size-7">
+                    <tbody>
+                        <foreach collection="{result[items]}" as="item">
+                            <tr><td class="is-narrow xp-muted">{item[section]}</td><td>{item[label]}</td><td class="is-narrow has-text-right"><span class="tag content-action {item[tag]}">{item[actionLabel]}</span></td></tr>
+                        </foreach>
+                    </tbody>
+                </table>
+            </div>
+        </if>
+
+        <div class="columns">
+            <div class="column">
+                <div class="box">
+                    <bulma-subtitle size="5">Import</bulma-subtitle>
+                    <form method="post" action="{checkAction}" enctype="multipart/form-data" data-confirm="">
+                        <csrf-field />
+                        <div class="field">
+                            <div class="file has-name is-fullwidth" data-file-field>
+                                <label class="file-label">
+                                    <input class="file-input" type="file" name="content" accept=".json,.zip,application/json,application/zip" required data-file-input>
+                                    <span class="file-cta"><span class="file-label">Choose a file…</span></span>
+                                    <span class="file-name" data-file-name>.json or .zip</span>
+                                </label>
+                            </div>
+                            <p class="help">A content.json, or a .zip with content.json and the files it names. Up to {maxUpload} by this server's PHP settings.</p>
+                        </div>
+                        <button type="submit" class="button is-primary" data-busy="Reading…">Check the file</button>
+                        <p class="help mt-2">Nothing changes yet: you'll see what it would add first.</p>
+                    </form>
+                    <if cond="{packs}">
+                        <hr>
+                        <p class="label is-small">Or a content pack that comes with xepress</p>
+                        <foreach collection="{packs}" as="pack">
+                            <form method="post" action="{checkAction}" class="content-pack">
+                                <csrf-field />
+                                <input type="hidden" name="pack" value="{pack[name]}">
+                                <div><strong>{pack[title]}</strong><br><span class="is-size-7 xp-muted">{pack[summary]}</span></div>
+                                <button type="submit" class="button is-small">Check</button>
+                            </form>
+                        </foreach>
+                    </if>
+                </div>
+            </div>
+            <div class="column">
+                <div class="box">
+                    <bulma-subtitle size="5">Export</bulma-subtitle>
+                    <p class="mb-3">Everything above in one file that Import (here or on another xepress site) reads back: for backups, moving the site, or editing content outside it. Users, passwords, plugins and theme code aren't in it.</p>
+                    <div class="buttons">
+                        <if cond="{zip}"><a class="button is-primary" href="{exportZip}">Download .zip</a></if>
+                        <a class="button" href="{exportJson}">Download .json</a>
+                    </div>
+                    <p class="help">The .zip keeps media files beside content.json; the .json has them inside (base64), so it's bigger.</p>
+                </div>
+            </div>
+        </div>
+    </if>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

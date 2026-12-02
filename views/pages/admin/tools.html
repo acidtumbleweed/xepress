@@ -14,6 +14,16 @@
         </article>
     </if>
 
+    <div class="box content-tools mb-5">
+        <div class="page-head mb-0">
+            <div>
+                <p class="has-text-weight-bold mb-1">Import &amp; export content</p>
+                <p class="help">Pages, articles, media, the menu and settings from a .json or .zip file (written by hand, by a script or by another xepress site), or this site's content in one file.</p>
+            </div>
+            <a class="button is-primary is-small" href="{contentUrl}">Import &amp; export…</a>
+        </div>
+    </div>
+
     <div class="tool-grid">
         <foreach collection="{commands}" as="command">
             <div class="box tool-card" class:is-ran="{command[ran]}">
@@ -29,7 +39,7 @@
                         <button type="submit" class="button is-primary is-small" data-busy="Running…">Run</button>
                     </form>
                 <else />
-                    <span class="tag is-light" title="Changes files that belong in git: run it on your development copy.">Command line only</span>
+                    <span class="tag is-light" title="{command[note]}">Command line only</span>
                 </if>
             </div>
         </foreach>
@@ -66,7 +76,7 @@ sudo find build storage public/uploads -type d -print0 | sudo xargs -0 chmod g+s
                 <span class="tag is-warning is-light">Changing theme code from the admin: off</span>
             </if>
         </div>
-        <p class="help mb-3">Every saved, added or deleted theme file, submitted, copied, deleted or activated theme and password confirmation. Saving theme code needs your password (once every 15 minutes); on a server where nobody should change it, add <code>'theme_code' => false,</code> to <code>storage/config.php</code>.</p>
+        <p class="help mb-3">Every content import, saved, added or deleted theme file, submitted, copied, deleted or activated theme and password confirmation. Saving theme code needs your password (once every 15 minutes); on a server where nobody should change it, add <code>'theme_code' => false,</code> to <code>storage/config.php</code>.</p>
         <table class="table is-fullwidth is-narrow is-size-7">
             <tbody>
                 <foreach collection="{log}" as="entry">

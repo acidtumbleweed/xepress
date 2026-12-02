@@ -18,6 +18,19 @@
 
     // endregion
 
+    // region Installer: choosing a content file chooses "Content from a file"
+
+    document.querySelectorAll('[data-install-content]').forEach(function (box) {
+        var input = box.querySelector('input[type=file]');
+        var choice = box.querySelector('[data-content-file-choice]');
+        input.addEventListener('change', function () {
+            box.querySelector('.file-name').textContent = input.files.length ? input.files[0].name : '.json or .zip';
+            if (input.files.length) choice.checked = true;
+        });
+    });
+
+    // endregion
+
     // region Confirmations
 
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {

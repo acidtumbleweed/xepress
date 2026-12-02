@@ -3,6 +3,9 @@
 namespace Xepress\Controller;
 
 use Xepress\Config;
+use Xepress\Content\ContentException;
+use Xepress\Content\ContentImport;
+use Xepress\Content\ContentPackage;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Http\Request;
@@ -14,7 +17,8 @@ use Xepress\Security\Session;
 use Xepress\View\View;
 
 /**
- * The first-run installer: site name and the owner's account. Creates the SQLite database and storage/config.php.
+ * The first-run installer: site name and the owner's account, and optionally content to start with (a pack from
+ * content/ or the owner's own file, docs/CONTENT.md). Creates the SQLite database and storage/config.php.
  */
 final class InstallController
 {
@@ -25,15 +29,19 @@ final class InstallController
         private readonly Config $config,
         private readonly Session $session,
         private readonly View $view,
-        private $installed
+        private $installed,
+        private readonly bool $realUploads = true,
     ) {}
 
     public function Form(Request $request, array $errors = [], array $old = []): Response
     {
         return $this->view->Render('install', [
             'errors' => $errors,
-            'old' => $old + ['title' => '', 'tagline' => '', 'name' => '', 'email' => ''],
+            'old' => $old + ['title' => '', 'tagline' => '', 'name' => '', 'email' => '', 'content' => ''],
             'problems' => $this->Problems(),
+            'packs' => array_values(array_map(fn(array $p) => ['name' => $p['name'], 'title' => $p['title'], 'summary' => $p['summary'], 'chosen' => ($old['content'] ?? '') === $p['name']],
+                ContentPackage::Bundled($this->config->root))),
+            'fileChosen' => ($old['content'] ?? '') === 'file',
             'action' => $request->Url('/install'),
         ], $errors === [] ? 200 : 422);
     }
@@ -45,6 +53,7 @@ final class InstallController
             'tagline' => $request->Input('tagline'),
             'name' => $request->Input('name'),
             'email' => $request->Input('email'),
+            'content' => $request->Input('content'),
         ];
         $password = $request->post['password'] ?? '';
         $confirm = $request->post['password_confirm'] ?? '';
@@ -64,6 +73,17 @@ final class InstallController
             $errors[] = 'The two passwords don\'t match.';
         $errors = array_merge($errors, $this->Problems());
 
+        // Content to start with: a pack that comes with xepress, or a file of the owner's (docs/CONTENT.md).
+        $package = null;
+        try
+        {
+            $package = $this->ContentPackage($old['content'], $request->files[0] ?? null);
+        }
+        catch (ContentException $e)
+        {
+            $errors[] = $e->getMessage();
+        }
+
         if ($errors !== [])
             return $this->Form($request, $errors, $old);
 
@@ -72,7 +92,27 @@ final class InstallController
         $db = Database::Sqlite($this->config->storage . '/' . $database);
         Schema::Upgrade($db->Pdo(), $db->Driver());
         $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password);
-        (new SettingsRepository($db))->Save(['title' => $old['title'], 'tagline' => $old['tagline'] ?: SettingsRepository::DEFAULTS['tagline']]);
+
+        $imported = null;
+        if ($package !== null)
+        {
+            try
+            {
+                $imported = (new ContentImport($db, $this->config, $request->base, $request->assetBase))->Apply($package, ContentImport::DEFAULTS, $userId);
+                if (!$imported['applied'])
+                    throw new ContentException('The content file has problems: ' . implode(' ', array_slice($imported['errors'], 0, 5)) . (count($imported['errors']) > 5 ? ' …' : ''));
+            }
+            catch (ContentException $e)
+            {
+                // Nothing is installed: the empty database goes, and so do any files the import stored.
+                unset($db);
+                @unlink($this->config->storage . '/' . $database);
+                return $this->Form($request, [$e->getMessage()], $old);
+            }
+        }
+        // The title typed here wins over the file's; its tagline only when one was typed.
+        $settings = new SettingsRepository($db);
+        $settings->Save(['title' => $old['title']] + ($old['tagline'] !== '' || $imported === null ? ['tagline' => $old['tagline'] ?: SettingsRepository::DEFAULTS['tagline']] : []));
 
         $config = $this->config->Write([
             'database' => $database,
@@ -84,8 +124,38 @@ final class InstallController
         $this->session->Regenerate();
         $this->session->Set('_user', $userId);
         $this->session->Set('_confirmed_until', time() + \Xepress\Security\Auth::CONFIRM_SECONDS);   // the password was just typed
+        if ($imported !== null)
+        {
+            $c = $imported['counts'];
+            $this->session->Flash('success', "Welcome to xepress! Your site starts with {$c['create']} imported pages, articles and files."
+                . ($imported['warnings'] === [] ? '' : ' Notes from the import: ' . implode(' ', array_slice($imported['warnings'], 0, 3))));
+            return Response::Redirect($request->Url('/admin'));
+        }
         $this->session->Flash('success', 'Welcome to xepress! Write your first article.');
         return Response::Redirect($request->Url('/admin/articles/new'));
+    }
+
+    /** The package chosen to start with ('' = none, a pack's name, or 'file' = the uploaded one). */
+    private function ContentPackage(string $choice, ?array $file): ?ContentPackage
+    {
+        if ($choice === '')
+            return null;
+        if ($choice === 'file')
+        {
+            if ($file === null)
+                throw new ContentException('Choose the content file to start with (or start with an empty site).');
+            if ((int)$file['error'] !== UPLOAD_ERR_OK || ($this->realUploads && !is_uploaded_file($file['tmp_name'])))
+                throw new ContentException('The content file didn\'t arrive in one piece (or it\'s larger than the server accepts: ' . ini_get('upload_max_filesize') . ').');
+            // Kept until the end of this request: a .zip is read file by file.
+            $copy = tempnam(sys_get_temp_dir(), 'xpinstall');
+            copy($file['tmp_name'], $copy);
+            register_shutdown_function(fn() => @unlink($copy));
+            return ContentPackage::Open($copy, (string)$file['name']);
+        }
+        $packs = ContentPackage::Bundled($this->config->root);
+        if (!isset($packs[$choice]))
+            throw new ContentException('Choose what to start with again.');
+        return ContentPackage::Open($packs[$choice]['path']);
     }
 
     /** Things that would stop installation, e.g. storage/ or public/uploads/ not writable. */

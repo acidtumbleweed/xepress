@@ -59,6 +59,10 @@ serves them as a clean, responsive blog.
     it's added) or download any theme to share it. [docs/PLUGINS.md](docs/PLUGINS.md) is the guide to making plugins;
   - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
     changes to theme code;
+  - **Content as data**: import pages, articles, media, the menu and settings from a `.json` or `.zip` (written by
+    hand, by a script, or exported from another site; Markdown welcome), with a preview of what it will do first;
+    export the site's content the same way; or start a new site with a content file in the installer.
+    [docs/CONTENT.md](docs/CONTENT.md) is the format;
   - a theme editor with syntax highlighting (CodeMirror, bundled), phpxe's own syntax picked out, and compile errors
     marked on their line.
 
@@ -146,7 +150,8 @@ Database changes apply themselves on the next request, after a backup to `storag
 ### Backups
 
 Copy `storage/` (the SQLite database, `config.php`, and themes you installed or copied) and `public/uploads/` (your
-media).
+media). For the content alone, in a form any xepress site can import: Admin → Tools → Import & export → Download, or
+`php bin/xepress content export`.
 
 ## Security and theme code
 
@@ -180,6 +185,7 @@ src/                      the application: routing, controllers, repositories, s
   Theme/                  the theme engine: themes, their settings and layouts, blocks, packages (.zip)
   Database/Schema*.php    the database's baseline + patches (see database/README.md)
   Console/Commands.php    the commands behind bin/xepress and Admin → Tools
+  Content/Content*.php    content as data: import (ContentImport), export, packages; Markdown.php (docs/CONTENT.md)
 database/                 the schema: baseline.sql, migrations/ (patches since), archive/
 views/pages/              admin and installer pages (compiled into build/)
 views/components/         admin components built from phpxe's Bulma components
@@ -188,6 +194,7 @@ views/site-components/    what every theme can use: <region> and <block>
 themes/default/           the default theme; its README is the guide to making themes
 themes/broadsheet/        a newspaper-style theme
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
+content/                  content packs the installer offers (content/<name>/content.json)
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)

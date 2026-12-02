@@ -41,10 +41,18 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   stored HTML (`Html::Clean` → `Embeds::Strip`); the editor draws it live from POST /admin/components/preview and
   strips the drawing in Jodit's `afterGetValueFromEditor`; placement CSS is public/assets/components.css (site + editor).
   Bundled examples: plugins/world-clock, plugins/magic-cards (Scryfall; tests fake it with `Http::$transport`). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
+- **Content as data** (docs/CONTENT.md): `Content\ContentPackage` (a .json, .zip or folder; files read by clean
+  relative path only), `ContentImport` (`Plan()` changes nothing, `Apply()` does exactly that; errors block, warnings
+  don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:` references), `ContentExport`
+  (the reverse), `Markdown` (small, its output is always cleaned). Entry points: Admin → Tools → Import & export
+  (`ContentController`, two steps, logged `content.import`), the installer's Start with (packs in `content/<name>/`),
+  `bin/xepress content import|export`. A new kind of content or setting = read it in `ContentImport`, write it in
+  `ContentExport`, document it in docs/CONTENT.md, and keep the round trip test (ContentTest) passing. Theme image
+  settings/blocks travel as `media:<key>` (`MapImages`).
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.
-- In phpxe templates a literal `{` that looks like a variable is written `&#123;`; `<?php` is refused.
+- In phpxe templates a literal `{` that looks like a variable is written `&#123;`; `<?php` is refused. `<bulma-box>` drops a `class` attribute: write `<div class="box …">` when it needs one.
 - Tests (must stay green): `composer test` (PHPUnit, real app in-process). Browser checks with Playwright against
   `PHPXE_REWRITE=1 php -S 127.0.0.1:8120 -t public public/index.php`.
 - Server: README "Install on a server". The web server needs write access to storage/, public/uploads/, public/plugins/ and build/

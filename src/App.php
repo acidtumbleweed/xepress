@@ -6,6 +6,7 @@ use Xepress\Content\MediaStore;
 use Xepress\Content\Menu;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\AppearanceController;
+use Xepress\Controller\ContentController;
 use Xepress\Controller\InstallController;
 use Xepress\Controller\MediaController;
 use Xepress\Controller\PagesController;
@@ -96,7 +97,7 @@ final class App
 
         if (!$this->config->Installed())
         {
-            $install = new InstallController($this->config, $this->session, $view, fn(Config $c) => $this->config = $c);
+            $install = new InstallController($this->config, $this->session, $view, fn(Config $c) => $this->config = $c, $this->realUploads);
             return $request->IsPost() && $request->route === '/install'
                 ? $install->Install($request, $csrf)
                 : ($request->route === '/install' ? $install->Form($request) : Response::Redirect($request->Url('/install')));
@@ -168,6 +169,7 @@ final class App
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
+        $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
         $pluginDirectory = new PluginRepository($db);
         $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
@@ -237,6 +239,11 @@ final class App
             ->Post('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
+            ->Get('/admin/tools/content', fn() => $content->Index($request))
+            ->Post('/admin/tools/content/check', fn() => $content->Check($request))
+            ->Post('/admin/tools/content/import', fn() => $content->Import($request))
+            ->Post('/admin/tools/content/cancel', fn() => $content->Cancel($request))
+            ->Get('/admin/tools/content/export', fn() => $content->Export($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
             ->Post('/admin/settings', fn() => $admin->SaveSettings($request))
             ->Add('GET', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))

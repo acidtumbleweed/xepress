@@ -4,7 +4,7 @@
     </foreach>
     <form-errors errors="{errors}" />
 
-    <form method="post" action="{action}" novalidate data-password-form>
+    <form method="post" action="{action}" novalidate data-password-form enctype="multipart/form-data">
         <csrf-field />
         <h2 class="subtitle is-6 mb-3">Your site</h2>
         <bulma-field label="Site title">
@@ -33,6 +33,31 @@
                 </bulma-field>
             </bulma-column>
         </bulma-columns>
+
+        <h2 class="subtitle is-6 mt-5 mb-3">Start with</h2>
+        <div class="field install-content" data-install-content>
+            <label class="radio install-choice">
+                <if cond="{old[content]}"><input type="radio" name="content" value=""><else /><input type="radio" name="content" value="" checked></if>
+                <span><strong>An empty site</strong><br><span class="help">Write your first article right away.</span></span>
+            </label>
+            <foreach collection="{packs}" as="pack">
+                <label class="radio install-choice">
+                    <if cond="{pack[chosen]}"><input type="radio" name="content" value="{pack[name]}" checked><else /><input type="radio" name="content" value="{pack[name]}"></if>
+                    <span><strong>{pack[title]}</strong><br><span class="help">{pack[summary]}</span></span>
+                </label>
+            </foreach>
+            <label class="radio install-choice">
+                <if cond="{fileChosen}"><input type="radio" name="content" value="file" checked data-content-file-choice><else /><input type="radio" name="content" value="file" data-content-file-choice></if>
+                <span><strong>Content from a file</strong><br><span class="help">A content .json or .zip: pages, articles, media and settings, exported from another xepress site or written for this one.</span></span>
+            </label>
+            <div class="file is-small has-name is-fullwidth mt-2 install-file">
+                <label class="file-label">
+                    <input class="file-input" type="file" name="content_file" accept=".json,.zip,application/json,application/zip">
+                    <span class="file-cta"><span class="file-label">Choose a file…</span></span>
+                    <span class="file-name">.json or .zip</span>
+                </label>
+            </div>
+        </div>
         <bulma-button type="submit" color="primary" fullwidth size="medium">Install</bulma-button>
     </form>
 </auth-layout>

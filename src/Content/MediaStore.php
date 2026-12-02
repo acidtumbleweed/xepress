@@ -32,8 +32,11 @@ final class MediaStore
         private readonly bool $fromRequest = true
     ) {}
 
+    /** The largest file it takes: its own limit, and for real uploads also PHP's upload limits. */
     public function MaxBytes(): int
     {
+        if (!$this->fromRequest)
+            return $this->maxBytes;
         return min($this->maxBytes, self::IniBytes(ini_get('upload_max_filesize')) ?: PHP_INT_MAX, self::IniBytes(ini_get('post_max_size')) ?: PHP_INT_MAX);
     }
 

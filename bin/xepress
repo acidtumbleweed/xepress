@@ -12,6 +12,8 @@
  *   php bin/xepress schema check           Check database/ in memory
  *   php bin/xepress schema new "add tags"  Start the next patch in database/migrations/
  *   php bin/xepress schema cut             Fold the patches into a new baseline (right before merging to main)
+ *   php bin/xepress content import <file>  Import a content file (.json, .zip, a folder, or a pack in content/); --dry-run first
+ *   php bin/xepress content export [file]  Write the site's content to a .zip (or .json)
  *
  * On a server, run them as the web server's user so the files they write stay writable by it:
  *   sudo -u www-data php bin/xepress schema upgrade
@@ -29,9 +31,9 @@ require "$root/vendor/autoload.php";
 $args = array_slice($argv, 1);
 $name = $args[0] ?? 'help';
 $rest = array_slice($args, 1);
-if ($name === 'schema')
+if ($name === 'schema' || $name === 'content')
 {
-    $name = 'schema ' . ($args[1] ?? 'status');
+    $name = $name . ' ' . ($args[1] ?? ($name === 'schema' ? 'status' : 'help'));
     $rest = array_slice($args, 2);
 }
 
@@ -39,7 +41,7 @@ if (!isset(Commands::All()[$name]))
 {
     echo "Usage:\n";
     foreach (Commands::All() as $command => $info)
-        printf("  %-44s %s\n", Commands::CommandLine($command), $info['title']);
+        printf("  %-62s %s\n", Commands::CommandLine($command), $info['title']);
     exit($name === 'help' ? 0 : 2);
 }
 

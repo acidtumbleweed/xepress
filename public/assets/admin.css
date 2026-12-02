@@ -295,3 +295,20 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .plugin-enable { display: flex; gap: .4rem; }
 .plugin-enable .input { width: 10rem; }
 .plugin-change { display: block; font-family: var(--bulma-family-code); }
+
+/* Tools → Content: import and export */
+.xp-muted { color: var(--xp-muted); }
+.content-list { margin: 0 0 0 1.2rem; list-style: disc; }
+.content-list li + li { margin-top: .25rem; }
+.content-plan { max-height: 26rem; overflow-y: auto; border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius-small); }
+.content-plan thead th { position: sticky; top: 0; background: var(--bulma-scheme-main); z-index: 1; }
+.content-action:not(.is-success):not(.is-warning):not(.is-info) { background: transparent; border: 1px solid var(--bulma-border); color: var(--xp-muted); }
+.content-options { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; }
+.content-pack { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .5rem 0; }
+.content-pack + .content-pack { border-top: 1px solid var(--bulma-border); }
+
+/* Installer: what to start with */
+.install-content .install-choice { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 .6rem; }
+.install-content .install-choice input { margin-top: .3rem; }
+.install-content .install-choice .help { margin-top: 0; color: var(--xp-muted); }
+.install-content .install-file { padding-left: 1.4rem; }

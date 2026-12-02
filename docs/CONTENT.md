@@ -1,0 +1,222 @@
+# Content as data
+
+xepress can import a whole site's content from one file, and export it back to the same format. Use it to:
+
+- start a new site with content (the installer's **Start with**);
+- write pages and articles outside the admin (by hand, with a script, with an AI, in a team, in git) and import them
+  (**Admin → Tools → Import & export**, or `php bin/xepress content import`);
+- back a site up, move it, or copy its content to another xepress site (**Export**).
+
+What's in a content file: site settings, the theme's settings and layout, media files (with folders), pages,
+articles and the menu. What's never in it: users, passwords, plugins and theme code.
+
+## Shapes
+
+A content file is one of:
+
+| Shape | What's in it |
+|---|---|
+| `content.json` on its own | Everything; media files inline as base64 `data`. |
+| a `.zip` | `content.json` at the top (or in one folder), and the files it names beside it: pictures, Markdown. |
+| a folder in `content/` | The same as a .zip, unpacked: a **content pack** that ships with xepress. The installer and Admin → Tools list every `content/<name>/content.json`. |
+
+A .zip or folder is the comfortable way to write content: one Markdown file per page or article, pictures in a
+folder, and a short `content.json` that lists them.
+
+```
+my-site/
+  content.json
+  pages/about.md
+  articles/hello.md
+  media/logo.png
+```
+
+## content.json
+
+```json
+{
+    "format": "xepress-content",
+    "version": 1,
+    "title": "My site's content",
+    "summary": "Shown when choosing a content pack.",
+
+    "site": { "title": "My site", "tagline": "Notes and guides", "per_page": 6, "front_page": "welcome" },
+
+    "theme": {
+        "active": "default",
+        "settings": { "accent": "#2563eb", "banner": "media:banner" },
+        "layout": { "sidebar": [ { "type": "text", "title": "About", "text": "Hello." } ] },
+        "css": ".site-title { letter-spacing: .02em; }"
+    },
+
+    "folders": ["Guides/Screens"],
+
+    "media": [
+        { "key": "logo", "file": "media/logo.png", "alt": "The logo", "folder": "Guides/Screens" },
+        { "key": "notes", "data": "SGVsbG8K", "name": "notes.txt" }
+    ],
+
+    "pages": [
+        { "slug": "welcome", "title": "Welcome", "file": "pages/welcome.md", "front": true },
+        { "slug": "about", "title": "About", "markdown": "# About\n\nWho we are.", "menu": "About us" },
+        { "slug": "blog", "title": "Blog", "kind": "feed", "per_page": 5, "html": "<p>The latest.</p>" }
+    ],
+
+    "articles": [
+        { "slug": "hello", "title": "Hello", "file": "articles/hello.md", "published_at": "2026-12-01 09:00", "cover": "logo" },
+        { "title": "Coming soon", "status": "draft", "markdown": "Not yet." }
+    ],
+
+    "menu": [
+        { "home": true, "label": "Home" },
+        { "page": "about", "children": [ { "page": "blog" } ] },
+        { "label": "Source", "url": "https://github.com/acidtumbleweed/xepress" }
+    ]
+}
+```
+
+Every section is optional; leave out what you don't want to change.
+
+### site
+
+| Key | |
+|---|---|
+| `title`, `tagline` | Text. (At install, what's typed in the form wins over the file's title; its tagline wins when one is typed.) |
+| `per_page` | Articles per page on the home page, 1–100. |
+| `front_page` | A page's slug (from the file or already on the site). The page must be published. |
+
+### theme
+
+`active` is a theme's folder name (`default`, `broadsheet`, or one installed on the site); a theme that isn't there
+is a warning, and its settings are left out. `settings`, `layout` and `css` apply to that theme (or the site's active
+theme when `active` isn't given). Settings are the keys in the theme's `theme.json` (see themes/default/README.md);
+the layout is `{region: [block, …]}` with the block types from the theme README. Everything is cleaned the same way
+as in Appearance → Customize / Layout. **Image settings and image blocks take `"media:<key>"`.** Layout blocks of a
+plugin that isn't switched on (or from the command line or the installer, where plugins don't run) are left out.
+
+### folders and media
+
+`folders` lists media-library folders to create, as paths (`"Guides/Screens"`). A media file's `folder` creates its
+folder too.
+
+| Key | |
+|---|---|
+| `key` | Required. How the rest of the file refers to it: `media:<key>`. Letters, digits, `- _ .` |
+| `file` | A path in the .zip / folder. Or: |
+| `data` | The file as base64 (a `data:` URL is fine too). |
+| `name` | The file's name in the library (default: the file's own name, or the key). |
+| `alt` | The description (alt text for images). |
+| `folder` | A folder path. |
+
+Files go through the same checks as uploads: the type is decided by the content, only the library's types are
+allowed (images, PDF, office documents, audio, video, ZIP, text), at most 25 MB each. A file that's already in the
+library with the same name and content is reused, not stored again.
+
+### pages and articles
+
+| Key | Pages | Articles | |
+|---|---|---|---|
+| `title` | ✓ | ✓ | Required. |
+| `slug` | ✓ | ✓ | The address (`/about`, `/article/hello`); made from the title when missing. |
+| `markdown`, `html` or `file` | ✓ | ✓ | The body, one of them. `file` is a `.md` or `.html` file in the package. |
+| `status` | ✓ | ✓ | `published` (default) or `draft`. |
+| `kind` | ✓ | | `content` (default) or `feed` (the body, then the latest articles). |
+| `per_page` | ✓ | | For a feed: articles per page (0 = the site's). |
+| `description` | ✓ | | For search engines and link previews. |
+| `menu` | ✓ | | `true` or a label: add the page at the end of the menu (only when the file has no `menu`). |
+| `front` | ✓ | | `true`: this page is the front page. |
+| `published_at` | | ✓ | `"2026-12-01"`, `"2026-12-01 09:30"` or ISO 8601; UTC. A future date schedules it. Default: now. |
+| `excerpt` | | ✓ | The summary on the home page (default: the start of the text). |
+| `cover` | | ✓ | A media key (an image). |
+
+The author of imported articles is whoever imports them (the site's first user from the command line).
+
+Bodies are cleaned exactly like the editor's (`Html::Clean`): no scripts, no event handlers, safe links only.
+
+### References in bodies
+
+In `src` and `href` (in Markdown links and images too):
+
+| Write | Becomes |
+|---|---|
+| `media:logo` | The file's address in the media library. |
+| `article:hello` | The article's address. |
+| `page:about` | The page's address (`/` for the front page). |
+
+So `![The logo](media:logo)` and `[read the guide](article:the-guide)` work wherever the site lives. A media key that
+isn't in the file is an error; an article or page that's neither in the file nor on the site is a warning.
+
+### menu
+
+A list of `{ "home": true }`, `{ "page": "<slug>" }` or `{ "url": "https://…" }` (also `/path`, `mailto:`), each with
+an optional `label` and, at the top level, `children` (one level). Importing a menu replaces the site's menu (there's
+a checkbox for it in the admin, `--no-menu` on the command line). A page that's neither in the file nor on the site
+is left out with a warning.
+
+## Markdown
+
+What the importer's Markdown understands (it's turned into HTML once, on import; the site stores HTML):
+
+- `#` to `######` headings; paragraphs (lines are joined; end a line with two spaces or `\` for a line break);
+- `**strong**`, `*em*` / `_em_`, `~~struck~~`, `` `code` ``, `\*` escapes;
+- `[links](url "title")`, `![images](src "title")`, `<https://autolinks>`;
+- `-`, `*`, `+` and `1.` lists, nested by indenting two spaces or more; `>` quotes; `---` rules;
+- fenced code blocks (```` ```php ```` gets `class="language-php"`);
+- tables (`| a | b |` with a `|---|--:|` line; `\|` for a pipe inside a cell);
+- HTML: a line starting with a block tag (`<div>`, `<figure>`, `<table>` …) starts raw HTML until the next blank
+  line, and inline tags (`<kbd>`, `<span class="…">`) pass through;
+- plugin components on a line of their own:
+
+  ```
+  {{component world-clock/clock place=right width=33 zone="Asia/Tokyo" seconds=true}}
+  ```
+
+  `place` = block (default), center, left, right, inline; `width` = auto (default), 25, 33, 50, 66, 100; every other
+  `name=value` is the component's setting (quoted = text, `true`/`false`, numbers). It's stored as the same
+  placeholder the editor's 🧩 button inserts, and drawn by the plugin when it's switched on.
+
+## Importing
+
+**Admin → Tools → Import & export**: choose the file, **Check the file** (nothing changes yet: you see every page,
+article and file and whether it's new, already there, or would be updated, plus any problems), then **Import**.
+Pages and articles that are already there (same slug) are left as they are, or replaced with the file's (**Replace
+them with the file's**). Site settings, the theme and the menu each have a checkbox. Every import is in the log on
+the Tools page.
+
+**The installer**: **Start with** an empty site, a content pack from `content/`, or your own file.
+
+**The command line**:
+
+```bash
+php bin/xepress content import my-site.zip --dry-run       # what it would do
+php bin/xepress content import my-site.zip                 # do it
+php bin/xepress content import my-site.zip --update        # replace pages/articles with the same slug
+php bin/xepress content import <pack-name>                 # a pack in content/
+```
+
+Options: `--no-site`, `--no-theme`, `--no-menu`, and `--base=/blog` when the site doesn't live at the root of its
+domain (`--base=/index.php` without pretty URLs), so links in bodies point to the right place. On a server, run it as
+the web server's user: `sudo -u www-data php bin/xepress content import …`.
+
+Problems in the file (a missing title, an unknown media key, a file that isn't in the .zip, a type the library refuses)
+are errors, and nothing is imported until they're fixed. Things it can do without (an unknown key, a link to a page
+that isn't there, a theme that isn't installed) are warnings. If an import fails halfway, nothing is kept: the
+database changes are rolled back and stored files removed.
+
+## Exporting
+
+**Admin → Tools → Import & export → Download .zip** (or .json), or:
+
+```bash
+php bin/xepress content export                    # storage/exports/content-<date>.zip
+php bin/xepress content export site.json          # one file, media inside
+```
+
+The export has every page and article (drafts too), every media file and folder, the menu, the site settings and the
+active theme's settings, layout and CSS. Links to the site's own files, articles and pages become `media:`,
+`article:` and `page:` references, so it imports cleanly into a site at another address.
+
+## Making a content pack
+
+Put a folder in `content/` with a `content.json` that has a `title` and `summary`: the installer and Admin → Tools
+offer it by that title. Keep the folder name lowercase with dashes (`content/xepress-guide/`).

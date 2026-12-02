@@ -42,6 +42,7 @@ final class ToolsController
                 'name' => $name,
                 'cli' => Commands::CommandLine($name),
                 'ran' => is_array($run) && $run['name'] === $name,
+                'note' => $info['note'] ?? 'Changes files that belong in git: run it on your development copy.',
             ];
         }
 
@@ -61,6 +62,7 @@ final class ToolsController
             'commands' => $commands,
             'run' => is_array($run) ? $run : null,
             'action' => $request->Url('/admin/tools'),
+            'contentUrl' => $request->Url('/admin/tools/content'),
             'checks' => $checks,
             'allWritable' => !in_array(false, array_column($checks, 'ok'), true),
             'runAs' => Commands::User(),

@@ -6,6 +6,9 @@ use Acidtumbleweed\Phpxe\Compiler\Compiler;
 use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
 use Xepress\App;
 use Xepress\Config;
+use Xepress\Content\ContentExport;
+use Xepress\Content\ContentImport;
+use Xepress\Content\ContentPackage;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Database\SchemaTool;
@@ -44,13 +47,22 @@ final class Commands
                 'summary' => 'Start the next patch file in database/migrations/. Developers only: it belongs in git.'],
             'schema cut' => ['title' => 'Cut a baseline', 'web' => false, 'confirm' => null,
                 'summary' => 'Fold the pending patches into a new baseline, right before merging to main. Developers only.'],
+            'content import' => ['title' => 'Import content', 'web' => false, 'confirm' => null, 'note' => 'Takes a file: use Import content on this page.',
+                'summary' => 'Import a content file (.json, .zip or a pack in content/): pages, articles, media, menu, settings. --dry-run shows what it would do; --update replaces pages and articles with the same address.'],
+            'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
+                'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
     }
 
     /** The command line for a command, as shown in the admin. */
     public static function CommandLine(string $name): string
     {
-        return 'php bin/xepress ' . $name . ($name === 'schema new' ? ' "what it does"' : '');
+        return 'php bin/xepress ' . $name . match ($name) {
+            'schema new' => ' "what it does"',
+            'content import' => ' <file> [--dry-run] [--update]',
+            'content export' => ' [file.zip|file.json]',
+            default => '',
+        };
     }
 
     /**
@@ -73,6 +85,8 @@ final class Commands
                 'schema check' => $this->SchemaCheck($out),
                 'schema new' => $this->SchemaNew(implode(' ', $args), $out),
                 'schema cut' => $this->SchemaCut($out),
+                'content import' => $this->ContentImport($args, $out),
+                'content export' => $this->ContentExport($args, $out),
                 default => throw new \InvalidArgumentException("Unknown command \"$name\"."),
             };
         }
@@ -224,6 +238,66 @@ final class Commands
     {
         foreach (SchemaTool::Cut() as $line)
             $out("  $line");
+        return 0;
+    }
+
+    /**
+     * content import <file|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--base=/blog]
+     * (--base: where the site lives, for links in bodies: "/blog", or "/index.php" without pretty URLs)
+     */
+    private function ContentImport(array $args, callable $out): int
+    {
+        $flags = array_values(array_filter($args, fn($a) => str_starts_with($a, '--')));
+        $paths = array_values(array_filter($args, fn($a) => !str_starts_with($a, '--')));
+        if (count($paths) !== 1)
+        {
+            $out('Usage: php bin/xepress content import <file.json|file.zip|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--base=/path]');
+            $out('Packs that come with xepress: ' . (implode(', ', array_keys(ContentPackage::Bundled($this->config->root))) ?: 'none'));
+            return 2;
+        }
+        $path = $paths[0];
+        $packs = ContentPackage::Bundled($this->config->root);
+        if (!file_exists($path) && isset($packs[$path]))
+            $path = $packs[$path]['path'];
+        $base = '';
+        foreach ($flags as $flag)
+            if (str_starts_with($flag, '--base='))
+                $base = rtrim(substr($flag, 7), '/');
+        $options = ['update' => in_array('--update', $flags, true), 'site' => !in_array('--no-site', $flags, true),
+            'theme' => !in_array('--no-theme', $flags, true), 'menu' => !in_array('--no-menu', $flags, true)];
+
+        $import = new ContentImport($this->Db(), $this->config, $base, preg_replace('#/index\.php$#', '', $base));
+        $package = ContentPackage::Open($path);
+        $dry = in_array('--dry-run', $flags, true);
+        $report = $dry ? $import->Plan($package, $options) : $import->Apply($package, $options, null);
+        foreach ($report['items'] as $item)
+            $out(sprintf('  %-8s %-9s %s%s', $item['action'], $item['section'], $item['label'], $item['detail'] !== '' ? "  ({$item['detail']})" : ''));
+        foreach ($report['warnings'] as $warning)
+            $out("Warning: $warning");
+        foreach ($report['errors'] as $error)
+            $out("Error: $error");
+        if ($report['errors'] !== [])
+        {
+            $out('Nothing was imported: fix the file and try again.');
+            return 1;
+        }
+        $c = $report['counts'];
+        $out(($dry ? 'Would import' : 'Imported') . ": {$c['create']} new, {$c['update']} updated, {$c['skip']} left as they were, {$c['same']} already there."
+            . ($dry ? ' Nothing was changed (--dry-run).' : ''));
+        return 0;
+    }
+
+    private function ContentExport(array $args, callable $out): int
+    {
+        $target = $args[0] ?? $this->config->storage . '/exports/content-' . gmdate('Y-m-d-His') . '.zip';
+        if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0775, true))
+            throw new \RuntimeException("Can't create " . dirname($target) . '.');
+        $export = new ContentExport($this->Db(), $this->config);
+        if (str_ends_with(strtolower($target), '.json'))
+            file_put_contents($target, $export->Json());
+        else
+            $export->Zip($target);
+        $out("Exported to $target (" . \Xepress\Content\MediaStore::Bytes((int)filesize($target)) . ').');
         return 0;
     }
 
