@@ -1,8 +1,5 @@
 {
     "componentDirectory": "views/components",
-    "plugins": false,
-    "pluginDirectories": {
-        "vendor/acidtumbleweed/phpxe/plugins/bulma": {}
-    },
+    "plugins": ["acidtumbleweed/phpxe-bulma"],
     "publicDirectory": "public"
 }

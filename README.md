@@ -146,6 +146,47 @@ code are never served. For that to work, Apache must allow `.htaccess` files: se
 `build/` are writable, and the upload size limit. To upload and download themes, PHP needs zip support
 (`sudo apt install php-zip`).
 
+### On Hostinger (shared and cloud hosting)
+
+Hostinger's Premium, Business and Cloud plans run xepress as it is: PHP 8.2+, SQLite, Composer and SSH are all
+there, and the web server (LiteSpeed) reads `.htaccess` files. PHP runs as your own account, so there's no
+`www-data` group to set up.
+
+1. **PHP.** In hPanel → *Advanced → PHP Configuration*, choose **PHP 8.3** (8.2 or newer). Under *PHP extensions*,
+   make sure `pdo_sqlite`, `sqlite3`, `fileinfo`, `mbstring` and `zip` are ticked (they are by default). Under *PHP
+   options*, raise `upload_max_filesize` to `32M` and `post_max_size` to `64M` if you upload big photos.
+2. **SSH.** In *Advanced → SSH Access*, switch SSH on and note the command it shows
+   (`ssh -p 65002 u123456789@…`). Connect, then check: `php -v` (8.2 or newer) and `composer --version`.
+3. **The code.** Each domain lives in `~/domains/<your-domain>/`, and its web root is `public_html/`. Put xepress
+   next to it, then make `public_html` point at xepress's `public/` folder, so the database and the source code are
+   never inside the web root:
+
+   ```bash
+   cd ~/domains/example.com
+   git clone https://github.com/acidtumbleweed/xepress.git xepress
+   cd xepress
+   composer install --no-dev --optimize-autoloader
+   cd ..
+   mv public_html public_html.old          # Hostinger's placeholder page; delete it once the site works
+   ln -s xepress/public public_html
+   ```
+
+   If Composer stops with a GitHub rate-limit message, make a token at github.com → Settings → Developer settings
+   (no scopes needed for public repositories) and run `composer config --global github-oauth.github.com <token>`.
+
+   If your plan won't serve a symlinked `public_html`, clone xepress **into** `public_html` instead
+   (`git clone … public_html`): the repository's own `.htaccess` sends visitors to `public/` and refuses everything
+   else. Check it: `https://example.com/storage/config.php` must give *403 Forbidden*, never a download.
+4. **HTTPS.** In hPanel → *Security → SSL*, make sure the domain's certificate is active, and turn on *Force HTTPS*.
+5. **Install.** Open `https://example.com/` and fill in the installer. In its **Email** section, use the site address
+   `https://example.com` and your Hostinger mailboxes (server `smtp.hostinger.com`, port 465, SSL/TLS; see
+   [Email](#email)). You can also skip email and set it up later in Settings → Email.
+6. **Check.** `php bin/xepress check` (over SSH, in the xepress folder) or Admin → Tools shows whether everything
+   is writable and the upload limit.
+
+To update later: `cd ~/domains/example.com/xepress && git pull && composer install --no-dev --optimize-autoloader`.
+Back up `storage/` and `public/uploads/` (hPanel's own backups include them, since they're in your home folder).
+
 ### Upload size
 
 PHP's default upload limit is 2 MB, too small for most photos. xepress raises it to 32 MB through `public/.htaccess`

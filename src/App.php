@@ -105,7 +105,7 @@ final class App
             'year' => (int)gmdate('Y'),
             'today' => gmdate('l, F j, Y'),
             'version' => Config::VERSION,
-            'bulma' => $request->assetBase . '/plugins/bulma/bulma.min.css',
+            'bulma' => $request->assetBase . '/plugins/acidtumbleweed/phpxe-bulma/bulma.min.css',
         ]);
 
         if (!$this->config->Installed())

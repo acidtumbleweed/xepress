@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dad896fe8e440d66fa6121e075d71aeb",
+    "content-hash": "7dde50660e182d84c9c787234df480ae",
     "packages": [
         {
             "name": "acidtumbleweed/phpxe",
@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/acidtumbleweed/phpxe.git",
-                "reference": "36e72164aca1c892f748ce2ef37810629e2a4785"
+                "reference": "286f2e189284e8c573e03b2a839753effd52159e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/36e72164aca1c892f748ce2ef37810629e2a4785",
-                "reference": "36e72164aca1c892f748ce2ef37810629e2a4785",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/286f2e189284e8c573e03b2a839753effd52159e",
+                "reference": "286f2e189284e8c573e03b2a839753effd52159e",
                 "shasum": ""
             },
             "require": {
@@ -29,6 +29,7 @@
                 "acidtumbleweed/phpxe-parser": "self.version"
             },
             "require-dev": {
+                "acidtumbleweed/phpxe-bulma": "dev-main",
                 "phpunit/phpunit": "^11.0"
             },
             "default-branch": true,
@@ -45,8 +46,7 @@
             },
             "autoload-dev": {
                 "psr-4": {
-                    "Acidtumbleweed\\Phpxe\\Tests\\": "tests/",
-                    "Acidtumbleweed\\PhpxeBulma\\": "plugins/bulma/src/"
+                    "Acidtumbleweed\\Phpxe\\Tests\\": "tests/"
                 }
             },
             "scripts": {
@@ -63,12 +63,78 @@
                     "email": "54566296+acidtumbleweed@users.noreply.github.com"
                 }
             ],
-            "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries, and the Bulma plugin.",
+            "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries. Plugins live in their own packages, like acidtumbleweed/phpxe-bulma.",
             "support": {
                 "source": "https://github.com/acidtumbleweed/phpxe/tree/main",
                 "issues": "https://github.com/acidtumbleweed/phpxe/issues"
             },
-            "time": "2026-12-02T08:16:19+00:00"
+            "time": "2026-12-02T23:58:22+00:00"
+        },
+        {
+            "name": "acidtumbleweed/phpxe-bulma",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:acidtumbleweed/phpxe-bulma.git",
+                "reference": "045f4fd42859fd2cabf741e59580b60e72c6ad04"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe-bulma/zipball/045f4fd42859fd2cabf741e59580b60e72c6ad04",
+                "reference": "045f4fd42859fd2cabf741e59580b60e72c6ad04",
+                "shasum": ""
+            },
+            "require": {
+                "acidtumbleweed/phpxe-assembly": "*",
+                "php": ">=8.2"
+            },
+            "require-dev": {
+                "acidtumbleweed/phpxe": "dev-main",
+                "phpunit/phpunit": "^11.0"
+            },
+            "default-branch": true,
+            "type": "phpxe-plugin",
+            "extra": {
+                "phpxe": "phpxe.json"
+            },
+            "autoload": {
+                "psr-4": {
+                    "Acidtumbleweed\\PhpxeBulma\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Acidtumbleweed\\PhpxeBulma\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "acidtumbleweed",
+                    "email": "54566296+acidtumbleweed@users.noreply.github.com"
+                }
+            ],
+            "description": "Bulma CSS as a library of phpxe components: <bulma-button>, <bulma-card>, <bulma-navbar> and 30 more, compiled ahead of time.",
+            "homepage": "https://github.com/acidtumbleweed/phpxe-bulma",
+            "keywords": [
+                "bulma",
+                "components",
+                "css",
+                "phpxe",
+                "templates"
+            ],
+            "support": {
+                "source": "https://github.com/acidtumbleweed/phpxe-bulma/tree/main",
+                "issues": "https://github.com/acidtumbleweed/phpxe-bulma/issues"
+            },
+            "time": "2026-12-02T23:58:02+00:00"
         },
         {
             "name": "doctrine/lexer",
@@ -3321,7 +3387,8 @@
     "aliases": [],
     "minimum-stability": "dev",
     "stability-flags": {
-        "acidtumbleweed/phpxe": 20
+        "acidtumbleweed/phpxe": 20,
+        "acidtumbleweed/phpxe-bulma": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,
