@@ -223,8 +223,10 @@ php bin/xepress content import my-site.zip --update        # replace pages/artic
 php bin/xepress content import <pack-name>                 # a pack in content/
 ```
 
-Options: `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=guide,news` (see below), and `--base=/blog` when the site doesn't live at the root of its
-domain (`--base=/index.php` without pretty URLs), so links in bodies point to the right place. On a server, run it as
+Options: `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=guide,news` (see below), and `--base=/blog` to say where the site lives
+(`--base=/blog/index.php` without pretty URLs), so links in bodies point to the right place. Without it, links use the
+address the site was installed at or last opened at by a signed-in person (settings `site_base`/`site_asset_base`); the
+command prints which. On a server, run it as
 the web server's user: `sudo -u www-data php bin/xepress content import …`. After an update, `import` and `export` bring the
 database up to date first (backed up to `storage/backups/`), as the site does on its first request; `--dry-run` changes
 nothing, so it only says an upgrade is needed.

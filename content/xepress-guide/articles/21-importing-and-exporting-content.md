@@ -74,7 +74,7 @@ php bin/xepress content import my-site.zip --update     # replace what's there
 php bin/xepress content import xepress-guide            # a pack in content/
 ```
 
-The other options are `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=a,b` (`none` = articles without a category), and `--base=/blog` when the site lives in a sub-folder (`--base=/index.php` without pretty addresses), so references become the right links. On a server, run it as the web server's user: `sudo -u www-data php bin/xepress content import …`.
+The other options are `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=a,b` (`none` = articles without a category), and `--base=/blog` to say where the site lives (`--base=/blog/index.php` without pretty addresses), so references become the right links. You rarely need it: xepress remembers the address it was installed at, and the one you last opened it at while signed in, and the import uses that (it prints which). On a server, run it as the web server's user: `sudo -u www-data php bin/xepress content import …`.
 
 ## At install time
 

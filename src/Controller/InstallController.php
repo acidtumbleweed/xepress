@@ -92,6 +92,7 @@ final class InstallController
         $db = Database::Sqlite($this->config->storage . '/' . $database);
         Schema::Upgrade($db->Pdo(), $db->Driver());
         $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password);
+        (new SettingsRepository($db))->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
 
         $imported = null;
         if ($package !== null)

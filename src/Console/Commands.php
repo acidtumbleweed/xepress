@@ -12,6 +12,7 @@ use Xepress\Content\ContentPackage;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Database\SchemaTool;
+use Xepress\Repository\SettingsRepository;
 use Xepress\Theme\Themes;
 
 /**
@@ -261,7 +262,7 @@ final class Commands
         $packs = ContentPackage::Bundled($this->config->root);
         if (!file_exists($path) && isset($packs[$path]))
             $path = $packs[$path]['path'];
-        $base = '';
+        $base = null;
         foreach ($flags as $flag)
             if (str_starts_with($flag, '--base='))
                 $base = rtrim(substr($flag, 7), '/');
@@ -274,7 +275,17 @@ final class Commands
         $db = $this->CurrentDb($out, in_array('--dry-run', $flags, true));
         if ($db === null)
             return 1;
-        $import = new ContentImport($db, $this->config, $base, preg_replace('#/index\.php$#', '', $base));
+        // Links in bodies need to know where the site lives: --base, else where the site was last opened by a signed-in
+        // person (or installed), else the web root.
+        $settings = new SettingsRepository($db);
+        $unknown = $base === null && !isset($settings->All()['site_base']);
+        $assetBase = $base === null ? $settings->Get('site_asset_base') : preg_replace('#/index\.php$#', '', $base);
+        $base ??= $settings->Get('site_base');
+        if ($unknown)
+            $out("Warning: the site hasn't recorded its address yet, so links assume it's at the web root. If it lives in a folder or without pretty addresses, sign in to it once, or pass --base (e.g. --base=/blog or --base=/blog/index.php).");
+        else
+            $out('Links point to ' . ($base === '' ? '/' : $base) . ($base === '' ? '' : '/…') . ' (--base= to change).');
+        $import = new ContentImport($db, $this->config, $base, $assetBase);
         $package = ContentPackage::Open($path);
         $dry = in_array('--dry-run', $flags, true);
         $report = $dry ? $import->Plan($package, $options) : $import->Apply($package, $options, null);

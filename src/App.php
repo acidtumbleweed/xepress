@@ -144,6 +144,10 @@ final class App
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings')],
         ];
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu);
+        // Where the site lives ("/blog", "/blog/index.php"), remembered from a signed-in request so the command line
+        // (content import) can write links that work here. Visitors' requests don't count: their address is theirs.
+        if ($auth->User() !== null && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
+            $settings->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
         if (str_starts_with($request->route, '/admin'))
             $view->Share('path', self::MenuSection($menu, $request->Url($request->route)));
 

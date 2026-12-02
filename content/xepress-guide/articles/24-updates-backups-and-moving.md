@@ -89,7 +89,7 @@ Every reference becomes an address on the new site. Then install any themes and 
 
 ### Into a sub-folder, or out of one
 
-A site at `example.com/blog/` and one at `blog.example.com` are the same to xepress. It works out its base from each request. Content files handle the move cleanly, as above. On the command line, `--base=/blog` tells an import where the site lives.
+A site at `example.com/blog/` and one at `blog.example.com` are the same to xepress. It works out its base from each request. Content files handle the move cleanly, as above. On the command line, an import uses the address you last opened the site at while signed in; `--base=/blog` overrides it.
 
 ## Starting over
 

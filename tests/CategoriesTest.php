@@ -211,6 +211,27 @@ final class CategoriesTest extends TestCase
         $this->assertSame(0, $commands->Run('content import', $args, function (string $l) use (&$lines) { $lines[] = $l; }), implode("\n", $lines));
         $this->assertStringContainsString('Upgrading the database first', implode("\n", $lines));
         $this->assertSame(28, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
+
+        // Links point to where the site lives (here /site, recorded at install), not to the web root.
+        $this->assertStringContainsString('Links point to /site/', implode("\n", $lines));
+        $bodies = implode('', array_column($this->Database()->All('SELECT body_html FROM articles'), 'body_html'));
+        $this->assertStringContainsString('href="/site/article/', $bodies);
+        $this->assertStringNotContainsString('href="/article/', $bodies);
+    }
+
+    public function testTheSiteRemembersWhereItLives(): void
+    {
+        $this->Install();
+        $this->assertSame('/site', $this->Database()->Value("SELECT value FROM settings WHERE name = 'site_base'"));
+        $this->Database()->Run("UPDATE settings SET value = '/old' WHERE name = 'site_base'");
+        $this->Get('/');
+        $this->assertSame('/site', $this->Database()->Value("SELECT value FROM settings WHERE name = 'site_base'"));
+
+        // Without a record, an import says links assume the web root.
+        $this->Database()->Run("DELETE FROM settings WHERE name IN ('site_base', 'site_asset_base')");
+        $lines = [];
+        (new Commands($this->Config()))->Run('content import', [dirname(__DIR__) . '/content/xepress-guide', '--dry-run'], function (string $l) use (&$lines) { $lines[] = $l; });
+        $this->assertStringContainsString("hasn't recorded its address", implode("\n", $lines));
     }
 
     public function testImportingAndExportingCategories(): void
