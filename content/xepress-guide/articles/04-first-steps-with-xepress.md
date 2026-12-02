@@ -34,10 +34,11 @@ Click **View site** at the top right. You're seeing the default theme with its d
 
 ### 2. Choose a theme and its colours
 
-Open **Appearance**. Two themes ship with xepress:
+Open **Appearance**. Three themes ship with xepress:
 
 - **xepress Default**: calm and readable, with warm colours, serif headings, an optional banner and an optional sidebar.
 - **Broadsheet**: a newspaper front page, with columns, kickers above headlines and a rule-lined masthead.
+- **Reference**: for documentation, with a folding contents tree on the left, breadcrumbs, and an outline of each article on the right.
 
 Activate one, then click **Customize**. Every setting (accent colour, fonts, text size, width, the front page's heading and banner) updates a live preview beside the form. Nothing changes for visitors until you save. See [Choosing and customizing a theme](article:themes-and-customizing).
 

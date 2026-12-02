@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-scheme="{theme[scheme]}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title?} · {site[title]}</title>
+    <meta name="description" content="{description?}">
+    <link rel="stylesheet" href="{theme[assets]}/reference.css">
+    {theme[style]}
+    <script src="{theme[assets]}/reference.js" defer></script>
+</head>
+<body class="page-{page} header-{theme[header]} outline-{theme[outline]}" class:has-contents="{layout[contents]}" class:callouts="{theme[callouts]}" class:copy-code="{theme[copy_code]}">
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <if cond="{layout[contents]}">
+                <button class="contents-toggle" type="button" aria-controls="contents" aria-expanded="false" data-contents-toggle><span aria-hidden="true">☰</span><span class="visually-hidden">Contents</span></button>
+            </if>
+            <a class="brand" href="{base}/">
+                <if cond="{theme[logo]}"><img class="brand-logo" src="{theme[logo]}" alt="{theme[logo_alt]}"></if>
+                <span class="brand-name">{site[title]}</span>
+            </a>
+            <if cond="{theme[section]}"><span class="brand-section">{theme[section]}</span></if>
+            <nav class="topnav" aria-label="Menu">
+                <region blocks="{layout[menu]}" />
+                <if cond="{user?}"><a class="topnav-admin" href="{base}/admin">Admin</a></if>
+            </nav>
+        </div>
+    </header>
+
+    <children slot="hero" />
+
+    <div class="shell">
+        <if cond="{layout[contents]}">
+            <aside class="contents" id="contents" aria-label="Contents">
+                <div class="contents-inner">
+                    <if cond="{theme[filter]}">
+                        <div class="contents-filter">
+                            <input type="search" placeholder="Filter by title" aria-label="Filter the contents by title" data-contents-filter>
+                        </div>
+                        <p class="contents-nothing" hidden data-contents-nothing>No titles match.</p>
+                    </if>
+                    <region blocks="{layout[contents]}" />
+                </div>
+            </aside>
+        </if>
+        <main class="main" id="main">
+            <children />
+        </main>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-inner">
+            <if cond="{layout[footer]}"><div class="footer-blocks"><region blocks="{layout[footer]}" /></div></if>
+            <p class="footer-line">© {year} {site[title]}</p>
+        </div>
+    </footer>
+</body>
+</html>

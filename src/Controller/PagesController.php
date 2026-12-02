@@ -62,7 +62,7 @@ final class PagesController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'kind' => PageRepository::CONTENT, 'body' => '', 'description' => '', 'status' => PageRepository::DRAFT,
-            'per_page' => '0', 'category' => '0', 'in_menu' => '1', 'menu_label' => '', 'front' => '',
+            'per_page' => '0', 'categories' => [], 'in_menu' => '1', 'menu_label' => '', 'front' => '',
         ]);
     }
 
@@ -75,7 +75,7 @@ final class PagesController
             return $this->Missing($request);
         return $this->Editor($request, $row, [
             'title' => $row['title'], 'slug' => $row['slug'], 'kind' => $row['kind'], 'body' => $row['body_html'],
-            'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0), 'category' => (string)($row['options']['category'] ?? 0),
+            'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0), 'categories' => PageRepository::FeedCategories($row['options']),
             'in_menu' => $this->menu->Has($id) ? '1' : '', 'menu_label' => '', 'front' => (int)$this->settings->Get('front_page') === $id ? '1' : '',
         ]);
     }
@@ -97,7 +97,7 @@ final class PagesController
             'description' => $request->Input('description'),
             'status' => $action === 'publish' || ($action === 'save' && $request->Input('status') === PageRepository::PUBLISHED) ? PageRepository::PUBLISHED : PageRepository::DRAFT,
             'per_page' => $request->Input('per_page', '0'),
-            'category' => $request->Input('category', '0'),
+            'categories' => PageRepository::FeedCategories(['categories' => is_array($request->post['categories'] ?? null) ? $request->post['categories'] : []]),
             'in_menu' => $request->Input('in_menu'),
             'menu_label' => $request->Input('menu_label'),
             'front' => $request->Input('front'),
@@ -115,7 +115,7 @@ final class PagesController
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
-        $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page'], 'category' => $this->categories?->Find((int)$form['category']) === null ? 0 : (int)$form['category']]]);
+        $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page'], 'categories' => array_values(array_filter($form['categories'], fn(int $id) => $this->categories?->Find($id) !== null))]]);
         $saved = $this->pages->Find($id);
 
         // The menu and the front page follow the boxes in the editor.
@@ -229,7 +229,7 @@ final class PagesController
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'menuUrl' => $request->Url('/admin/pages/menu'),
             'perPage' => $this->settings->Get('per_page'),
-            'categories' => self::CategoryChoices($this->categories, (int)($form['category'] ?? 0), 'Every article'),
+            'categories' => array_map(fn(array $o) => ['value' => $o['id'], 'label' => $o['name'], 'child' => $o['depth'] > 0, 'selected' => in_array($o['id'], $form['categories'] ?? [], true)], $this->categories?->Options() ?? []),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
         ], $errors === [] ? 200 : 422);
     }

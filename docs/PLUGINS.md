@@ -78,7 +78,7 @@ $api->Component('clock', 'World clock', [
   margins, no floats of its own. `:is(.xp-component, figure.xp-embed):not(.xp-width-auto) .my-thing` targets it when
   the owner chose a width.
 - The fields are the same as theme settings (`text`, `textarea`, `html`, `url`, `links`, `color`, `select`,
-  `toggle`, `number`, `image`, `font`: see themes/default/README.md). Whatever an owner enters is checked against
+  `toggle`, `number`, `image`, `font`: see themes/default/README.md; themes' `categories` type isn't open to plugins). Whatever an owner enters is checked against
   them before your template sees it.
 - `components/clock.html` draws it, with each field's value (`{zone}`), whatever your callback returns (`{time}`),
   `{id}` (unique on the page) and `{plugin[assets]}`. It's compiled into every theme's build by the admin compiler, so

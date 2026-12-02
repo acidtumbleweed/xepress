@@ -317,3 +317,6 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .categories .category-indent { color: var(--xp-muted); margin-right: .3rem; }
 .category-edit summary { cursor: pointer; color: var(--bulma-link); display: inline; }
 .article-filter { display: flex; justify-content: flex-end; }
+.category-ticks { display: flex; flex-direction: column; gap: .2rem; max-height: 14rem; overflow-y: auto; }
+.category-ticks .checkbox { display: flex; gap: .45rem; align-items: center; }
+.category-ticks .checkbox.is-sub { padding-left: 1.4rem; }

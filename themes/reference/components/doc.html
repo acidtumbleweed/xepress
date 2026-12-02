@@ -1,0 +1,14 @@
+<div class="doc">
+    <article class="doc-body">
+        <children />
+    </article>
+    <if cond="{wide?}"><else />
+        <aside class="doc-aside" aria-label="On this page">
+            <nav class="outline" aria-labelledby="outline-title" hidden data-outline>
+                <h2 class="outline-title" id="outline-title"><if cond="{outline?}">{outline}<else />In this article</if></h2>
+                <ol class="outline-list" data-outline-list></ol>
+            </nav>
+            <if cond="{layout[aside]}"><div class="aside-blocks"><region blocks="{layout[aside]}" /></div></if>
+        </aside>
+    </if>
+</div>

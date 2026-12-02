@@ -157,6 +157,12 @@
                 case 'number':
                     control = '<input class="input is-small" type="number" data-key="' + field.key + '" value="' + esc(value) + '" min="' + field.min + '" max="' + field.max + '" step="' + field.step + '">';
                     break;
+                case 'categories':
+                    var ticked = Array.isArray(value) ? value : [];
+                    control = '<div class="category-ticks" data-cats="' + field.key + '">' + (data.categories || []).map(function (c) {
+                        return '<label class="checkbox' + (c.sub ? ' is-sub' : '') + '"><input type="checkbox" value="' + esc(c.slug) + '"' + (ticked.indexOf(c.slug) >= 0 ? ' checked' : '') + '> ' + esc(c.name) + '</label>';
+                    }).join('') + ((data.categories || []).length ? '' : '<p class="help">No categories yet: add them in Articles → Categories.</p>') + '</div>';
+                    break;
                 case 'color':
                     control = '<input type="color" data-key="' + field.key + '" value="' + esc(value || '#000000') + '">';
                     break;
@@ -218,6 +224,12 @@
             var li = event.target.closest('.layout-block');
             if (!li) return;
             var block = find(li.dataset.id).block;
+            var cats = event.target.closest('[data-cats]');
+            if (cats) {
+                block[cats.dataset.cats] = Array.prototype.map.call(cats.querySelectorAll('input:checked'), function (i) { return i.value; });
+                changed();
+                return;
+            }
             var key = event.target.dataset.key;
             if (key) {
                 block[key] = event.target.type === 'checkbox' ? event.target.checked : (event.target.type === 'number' ? Number(event.target.value) : event.target.value);

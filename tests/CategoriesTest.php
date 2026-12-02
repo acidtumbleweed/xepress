@@ -105,10 +105,26 @@ final class CategoriesTest extends TestCase
         $this->Post('/admin/appearance/default/activate');
 
         // A feed page of one category.
-        $this->Post('/admin/pages', ['title' => 'Newsroom', 'kind' => 'feed', 'body' => '', 'action' => 'publish', 'status' => 'draft', 'category' => (string)$news]);
+        $this->Post('/admin/pages', ['title' => 'Newsroom', 'kind' => 'feed', 'body' => '', 'action' => 'publish', 'status' => 'draft', 'categories' => [(string)$news]]);
         $feed = self::Text($this->Get('/newsroom'));
         $this->assertStringContainsString('Breaking', $feed);
         $this->assertStringNotContainsString('Chapter one', $feed);
+
+        // Of several (sub-categories included, a deleted or unknown id ignored), newest first.
+        $this->Post('/admin/pages', ['title' => 'Mixed', 'kind' => 'feed', 'body' => '', 'action' => 'publish', 'status' => 'draft', 'categories' => [(string)$news, (string)$guide, '999']]);
+        $this->assertSame([$news, $guide], json_decode($this->Database()->Value("SELECT options FROM pages WHERE slug = 'mixed'"), true)['categories']);
+        $mixed = self::Text($this->Get('/mixed'));
+        foreach (['Breaking', 'Chapter one', 'Chapter two', 'Chapter three'] as $title)
+            $this->assertStringContainsString($title, $mixed);
+        $this->assertStringNotContainsString('Unfiled', $mixed);
+        $this->assertLessThan(strpos($mixed, 'Chapter two'), strpos($mixed, 'Chapter three'));
+        $this->assertStringContainsString('name="categories[]" value="' . $news . '" checked', $this->Get('/admin/pages/' . $this->Database()->Value("SELECT id FROM pages WHERE slug = 'mixed'") . '/edit')->body);
+
+        // A page saved when feeds had one "category" still lists it.
+        $this->Database()->Run("UPDATE pages SET options = ? WHERE slug = 'mixed'", [json_encode(['per_page' => 0, 'category' => $news])]);
+        $legacy = self::Text($this->Get('/mixed'));
+        $this->assertStringContainsString('Breaking', $legacy);
+        $this->assertStringNotContainsString('Chapter one', $legacy);
         $this->assertSame('category', $this->Database()->Value("SELECT 1 FROM pages WHERE slug = 'category'") ?? 'category');
         $reserved = $this->Post('/admin/pages', ['title' => 'Category', 'kind' => 'content', 'body' => 'x', 'action' => 'publish', 'status' => 'draft']);
         $this->assertSame(303, $reserved->status);
@@ -255,7 +271,7 @@ final class CategoriesTest extends TestCase
         $guide = $db->One("SELECT * FROM categories WHERE slug = 'guide'");
         $this->assertSame(['oldest', 1, 'All of it.'], [$guide['sort'], (int)$guide['position'], $guide['description']]);
         $page = $db->One("SELECT * FROM pages WHERE slug = 'guide-home'");
-        $this->assertSame((int)$guide['id'], json_decode($page['options'], true)['category']);
+        $this->assertSame([(int)$guide['id']], json_decode($page['options'], true)['categories']);
         $this->assertStringContainsString('href="/site/category/basics"', $page['body_html']);
         $menu = json_decode($db->Value("SELECT value FROM settings WHERE name = 'menu'"), true);
         $this->assertSame('category', $menu[1]['kind']);
@@ -304,5 +320,77 @@ final class CategoriesTest extends TestCase
         $db = $this->Database();
         $this->assertSame(['release'], array_column($db->All('SELECT slug FROM articles'), 'slug'));
         $this->assertSame(0, (int)$db->Value('SELECT COUNT(*) FROM pages'));   // "Pages" wasn't ticked
+    }
+
+    public function testFeedPagesOfSeveralCategoriesTravel(): void
+    {
+        $this->Install();
+        $data = $this->Pack();
+        $data['pages'][] = ['slug' => 'everything', 'title' => 'Everything', 'kind' => 'feed', 'categories' => ['guide', 'news']];
+        $data['pages'][] = ['slug' => 'about', 'title' => 'About', 'categories' => ['news'], 'markdown' => 'Hi.'];
+        $report = $this->Importer()->Apply($this->PackageOf($data), [], null);
+        $this->assertTrue($report['applied'], implode(' ', $report['errors']));
+        $this->assertStringContainsString('only a feed page', implode(' ', $report['warnings']));
+        $db = $this->Database();
+        $ids = array_map(fn($slug) => (int)$db->Value('SELECT id FROM categories WHERE slug = ?', [$slug]), ['guide', 'news']);
+        $this->assertSame($ids, json_decode($db->Value("SELECT options FROM pages WHERE slug = 'everything'"), true)['categories']);
+        $this->assertSame([], json_decode($db->Value("SELECT options FROM pages WHERE slug = 'about'"), true));
+
+        $pages = array_column((new ContentExport($db, $this->Config()))->Build()['data']['pages'], null, 'slug');
+        $this->assertSame(['guide', 'news'], $pages['everything']['categories']);
+        $this->assertArrayNotHasKey('category', $pages['everything']);
+        $this->assertSame('guide', $pages['guide-home']['category']);
+
+        $bad = $this->Pack();
+        $bad['pages'][0]['categories'] = 'guide';
+        $this->assertStringContainsString('"categories" is a list', implode(' ', $this->Importer()->Plan($this->PackageOf($bad))['errors']));
+    }
+
+    public function testTheContentsTreeAndTheReferenceTheme(): void
+    {
+        $this->Install();
+        $guide = $this->Category('The Guide', ['sort' => 'oldest']);
+        $start = $this->Category('Getting started', ['parent_id' => (string)$guide]);
+        $news = $this->Category('News');
+        $this->Write('Chapter one', '<h2>First part</h2><p>x</p><h2>Second part</h2><blockquote><p>Note: careful.</p></blockquote>', 'publish', ['category_id' => (string)$guide, 'published_at' => '2026-01-01T10:00']);
+        $this->Write('Chapter two', 'Second.', 'publish', ['category_id' => (string)$start, 'published_at' => '2026-01-02T10:00']);
+        $this->Write('Breaking', 'News.', 'publish', ['category_id' => (string)$news]);
+
+        $this->assertSame(303, $this->Post('/admin/appearance/reference/activate')->status);
+        $article = $this->Get('/article/chapter-one');
+        $this->assertSame(200, $article->status);
+        // Its default layout: every category as a branch, this article's branch open and the article marked.
+        $this->assertMatchesRegularExpression('#<details class="contents-branch" open><summary><a href="/site/category/the-guide"#', $article->body);
+        $this->assertMatchesRegularExpression('#<details class="contents-branch"><summary><a href="/site/category/news"#', $article->body);
+        $this->assertMatchesRegularExpression('#<a href="/site/article/chapter-one" class="active">Chapter one</a>#', $article->body);
+        $this->assertStringContainsString('/site/article/chapter-two', $article->body);
+        $this->assertStringContainsString('data-outline', $article->body);
+        $this->assertStringContainsString('reference.js', $article->body);
+        $this->assertStringContainsString('<a href="/site/category/the-guide">The Guide</a></li>', $article->body);   // the breadcrumb
+
+        // One category ticked: its articles first, its sub-categories as the branches; the others are gone.
+        $layout = ['contents' => [['type' => 'contents', 'title' => 'Guide', 'categories' => ['the-guide', 'no-such-thing'], 'open' => true]]];
+        $this->Post('/admin/appearance/reference/layout', ['layout' => json_encode($layout)]);
+        $saved = json_decode($this->Database()->Value("SELECT value FROM settings WHERE name = 'theme.reference.layout'"), true);
+        $this->assertSame(['the-guide', 'no-such-thing'], $saved['contents'][0]['categories']);
+        $body = $this->Get('/article/chapter-two')->body;
+        $this->assertStringNotContainsString('/site/category/news"', $body);
+        $this->assertMatchesRegularExpression('#<ul class="contents-articles">\s*<li><a href="/site/article/chapter-one"#', $body);
+        $this->assertMatchesRegularExpression('#<details class="contents-branch" open><summary><a href="/site/category/getting-started"#', $body);
+
+        // The layout editor offers the site's categories to tick.
+        $this->assertStringContainsString('&quot;slug&quot;:&quot;getting-started&quot;', $this->Get('/admin/appearance/reference/layout')->body);
+        // Every page of the site draws.
+        foreach (['/', '/category/the-guide', '/category/news', '/nope'] as $path)
+            $this->assertContains($this->Get($path)->status, [200, 404], $path);
+    }
+
+    public function testTheCategoriesFieldType(): void
+    {
+        $field = \Xepress\Theme\Fields::Define(['key' => 'cats', 'type' => 'categories', 'default' => 'guide, News'], 'test');
+        $this->assertSame(['guide', 'news'], $field['default']);
+        $this->assertSame(['a', 'b-c'], \Xepress\Theme\Fields::Clean($field, ['a', 'b-c', 'a', '../x', 5]));
+        $this->assertSame([], \Xepress\Theme\Fields::Clean($field, ''));
+        $this->assertSame(['guide', 'news'], \Xepress\Theme\Fields::Clean($field, 42));
     }
 }

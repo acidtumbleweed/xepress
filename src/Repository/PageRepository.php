@@ -96,12 +96,22 @@ final class PageRepository
         return $this->db->Run('DELETE FROM pages WHERE id = ?', [$id]) > 0;
     }
 
-    /** A kind's options, checked: a feed's per_page (1-50, 0 = the site's setting) and category (an id, 0 = every article). */
+    /**
+     * A kind's options, checked: a feed's per_page (1-50, 0 = the site's setting) and categories (ids; none = every
+     * article). Pages saved before feeds took several categories have one "category": it's read as a list of one.
+     */
     public static function CleanOptions(string $kind, array $options): array
     {
         if ($kind === self::FEED)
-            return ['per_page' => max(0, min(50, (int)($options['per_page'] ?? 0))), 'category' => max(0, (int)($options['category'] ?? 0))];
+            return ['per_page' => max(0, min(50, (int)($options['per_page'] ?? 0))), 'categories' => self::FeedCategories($options)];
         return [];
+    }
+
+    /** @return int[] a feed's category ids, from its options (either shape) */
+    public static function FeedCategories(array $options): array
+    {
+        $ids = is_array($options['categories'] ?? null) ? $options['categories'] : [$options['category'] ?? 0];
+        return array_slice(array_values(array_unique(array_filter(array_map(fn($id) => is_numeric($id) ? (int)$id : 0, $ids), fn(int $id) => $id > 0))), 0, 50);
     }
 
     private static function Decode(?array $row): ?array

@@ -103,7 +103,7 @@ final class ContentExport
             $data['pages'][] = array_filter([
                 'slug' => $row['slug'], 'title' => $row['title'], 'kind' => $row['kind'], 'status' => $row['status'],
                 'description' => $row['description'], 'per_page' => $row['kind'] === PageRepository::FEED ? (int)($options['per_page'] ?? 0) : null,
-                'category' => $row['kind'] === PageRepository::FEED ? ($categorySlugs[(int)($options['category'] ?? 0)] ?? null) : null,
+                ...self::FeedCategories($row['kind'] === PageRepository::FEED ? $options : null, $categorySlugs),
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }
@@ -201,5 +201,14 @@ final class ContentExport
                 return "{$m[1]}=\"page:{$p[1]}\"";
             return $m[0];
         }, $html);
+    }
+
+    /** A feed page's categories for the file: "category" when there's one, "categories" when there are several. */
+    private static function FeedCategories(?array $options, array $categorySlugs): array
+    {
+        if ($options === null)
+            return [];
+        $slugs = array_values(array_filter(array_map(fn(int $id) => $categorySlugs[$id] ?? null, PageRepository::FeedCategories($options))));
+        return match (count($slugs)) { 0 => [], 1 => ['category' => $slugs[0]], default => ['categories' => $slugs] };
     }
 }

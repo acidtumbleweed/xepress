@@ -48,7 +48,7 @@ serves them as a clean, responsive blog.
   - a ✎ button first in the admin menu to start a new article from anywhere;
   - drafts, publish, unpublish, scheduled publishing, custom URLs and summaries;
   - delete, site settings and password change;
-  - **Appearance**: pick a theme (two ship with xepress: *xepress Default* and the newspaper-style *Broadsheet*),
+  - **Appearance**: pick a theme (three ship with xepress: *xepress Default*, the newspaper-style *Broadsheet* and *Reference* for documentation),
     **Customize** its settings with a live preview, arrange its **Layout** (menus, sidebars, banners, calls to action,
     recent articles) by dragging blocks between regions, and **Edit files**: its templates and CSS, in the browser,
     compiled on save (a mistake never takes the site down: it keeps the last good build);
@@ -196,6 +196,7 @@ views/site/               the public pages: one line each, the theme draws them
 views/site-components/    what every theme can use: <region> and <block>
 themes/default/           the default theme; its README is the guide to making themes
 themes/broadsheet/        a newspaper-style theme
+themes/reference/         a documentation theme (contents tree, outline, notes)
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)

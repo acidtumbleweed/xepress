@@ -47,6 +47,39 @@
                 <li class="block-empty">No categories yet.</li>
             </foreach>
         </ul>
+    <elseif cond="{block[type]}" eq="contents" />
+        <nav class="block-contents" aria-label="Contents">
+            <if cond="{block[articles]}">
+                <ul class="contents-articles">
+                    <foreach collection="{block[articles]}" as="leaf"><li><a href="{leaf[url]}" class:active="{leaf[current]}">{leaf[label]}</a></li></foreach>
+                </ul>
+            </if>
+            <ul class="contents-tree">
+                <foreach collection="{block[items]}" as="item">
+                    <li class:is-active="{item[active]}">
+                        <contents-branch node="{item}">
+                            <ul class="contents-articles">
+                                <foreach collection="{item[articles]}" as="leaf"><li><a href="{leaf[url]}" class:active="{leaf[current]}">{leaf[label]}</a></li></foreach>
+                            </ul>
+                            <if cond="{item[children]}">
+                                <ul class="contents-tree">
+                                    <foreach collection="{item[children]}" as="child">
+                                        <li class:is-active="{child[active]}">
+                                            <contents-branch node="{child}">
+                                                <ul class="contents-articles">
+                                                    <foreach collection="{child[articles]}" as="leaf"><li><a href="{leaf[url]}" class:active="{leaf[current]}">{leaf[label]}</a></li></foreach>
+                                                </ul>
+                                            </contents-branch>
+                                        </li>
+                                    </foreach>
+                                </ul>
+                            </if>
+                        </contents-branch>
+                    </li>
+                </foreach>
+                <if cond="{block[articles]}"><else /><if cond="{block[items]}"><else /><li class="block-empty">Nothing published yet.</li></if></if>
+            </ul>
+        </nav>
     <elseif cond="{block[type]}" eq="image" />
         <if cond="{block[image]}">
             <figure class="block-figure">

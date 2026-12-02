@@ -32,6 +32,18 @@
                     </select>
                 </div>
                 <p class="font-sample" data-font-sample>The quick brown fox jumps over the lazy dog</p>
+            <elseif cond="{field[type]}" eq="categories" />
+                <input type="hidden" name="{field[name]}" value="">
+                <div class="category-ticks">
+                    <foreach collection="{field[options]}" as="option">
+                        <label class="checkbox" class:is-sub="{option[sub]}">
+                            <if cond="{option[selected]}"><input type="checkbox" name="{field[name]}[]" value="{option[slug]}" checked><else /><input type="checkbox" name="{field[name]}[]" value="{option[slug]}"></if>
+                            {option[name]}
+                        </label>
+                    <else />
+                        <p class="help">No categories yet: add them in Articles → Categories.</p>
+                    </foreach>
+                </div>
             <elseif cond="{field[type]}" eq="number" />
                 <div class="range-field">
                     <input type="range" name="{field[name]}" value="{field[value]}" min="{field[min]}" max="{field[max]}" step="{field[step]}" data-range>

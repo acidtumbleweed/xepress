@@ -211,6 +211,7 @@ final class AppearanceController
             'types' => $types,
             'show' => Blocks::SHOW,
             'images' => (object)$images,
+            'categories' => $this->site->CategoryChoices(),
         ];
         return $this->view->Render('admin/appearance/layout', $this->Common($theme, $request, 'layout') + [
             'data' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
@@ -527,6 +528,12 @@ final class AppearanceController
     /** A field ready for the customize form: its value, input name, and per-option state for selects. */
     private function FieldView(array $field, mixed $value, string $name, Request $request): array
     {
+        if ($field['type'] === 'categories')
+        {
+            $ticked = array_flip(is_array($value) ? $value : []);
+            return $field + ['name' => $name, 'value' => '', 'checked' => false, 'preview' => '', 'unitLabel' => '',
+                'options' => array_map(fn(array $c) => $c + ['selected' => isset($ticked[$c['slug']])], $this->site->CategoryChoices())];
+        }
         $view = $field + ['name' => $name, 'value' => is_bool($value) ? ($value ? '1' : '') : (string)$value, 'checked' => $value === true, 'preview' => '', 'unitLabel' => $field['unit'] ?? ''];
         if (isset($field['options']))
             $view['options'] = array_map(fn($o) => $o + ['selected' => (string)$value === $o['value']], $field['options']);

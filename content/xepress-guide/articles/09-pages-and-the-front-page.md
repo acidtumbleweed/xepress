@@ -6,7 +6,7 @@ Not everything on a site is part of the stream of articles. An About page, a con
 |---|---|---|
 | Address | `/article/<slug>` | `/<slug>` |
 | Has a date, appears in lists | yes | no |
-| Category | one, optionally | none (a feed page can *show* one) |
+| Category | one, optionally | none (a feed page can *show* some) |
 | Neighbours (older/newer) | yes | no |
 | Menu | through its category | directly |
 | Typical use | posts, essays, chapters | About, Contact, a blog page, the front page |
@@ -20,9 +20,9 @@ Pages have short addresses because they're meant to be typed and remembered: `/a
 ### What kind of page
 
 - **A page**: just its own content.
-- **An article feed**: an introduction you write (or none), followed by the latest articles with pages to browse. With **Category**, the feed shows only that category's articles (its sub-categories' too), in that category's order. **Articles per page** overrides the site's setting for this feed. Use `0` to keep the site's.
+- **An article feed**: an introduction you write (or none), followed by the latest articles with pages to browse. Under **Articles from**, tick the categories it lists: their articles and their sub-categories' are shown. One category keeps the order it's set to, several are listed newest first, and none ticked lists every article. **Articles per page** overrides the site's setting for this feed. Use `0` to keep the site's.
 
-A feed page is how you make a site where the front page is a welcome page and the blog lives at `/blog`. Or a page called "Recipes" that's really the *recipes* category with a friendly introduction on top.
+A feed page is how you make a site where the front page is a welcome page and the blog lives at `/blog`. Or a page called "Recipes" that's really the *recipes* category with a friendly introduction on top, or an "Updates" page that gathers *news* and *releases* in one stream.
 
 ### Address and description
 

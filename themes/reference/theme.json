@@ -1,0 +1,61 @@
+{
+    "name": "Reference",
+    "version": "1.0.0",
+    "author": "xepress",
+    "homepage": "https://github.com/acidtumbleweed/xepress",
+    "description": "For documentation: a folding contents tree with a filter, breadcrumbs, an \"In this article\" outline that follows your reading, notes and warnings, code with a copy button.",
+    "screenshot": "assets/screenshot.svg",
+
+    "regions": {
+        "menu": { "label": "Header links", "help": "On the right of the header bar: the site menu, links to elsewhere." },
+        "contents": { "label": "Contents", "help": "The left-hand column. A Contents tree block lists categories and their articles like a book." },
+        "home": { "label": "Front page", "help": "Under the front page's banner: topics to start from, a call to action." },
+        "aside": { "label": "Beside the article", "help": "The right-hand column, under \"In this article\"." },
+        "footer": { "label": "Footer", "help": "Columns at the bottom of every page." }
+    },
+
+    "layout": {
+        "menu": [
+            { "type": "menu", "style": "inline" }
+        ],
+        "contents": [
+            { "type": "contents", "title": "", "categories": [], "open": false }
+        ],
+        "home": [
+            { "type": "categories", "title": "Browse by topic", "counts": true, "empty": false }
+        ],
+        "footer": [
+            { "type": "text", "title": "", "body": "<p>Documentation published with xepress.</p>" }
+        ]
+    },
+
+    "settings": [
+        { "group": "Colours", "key": "accent", "label": "Accent", "type": "color", "default": "#0f62ae", "help": "Links, the current page in the contents, buttons." },
+        { "group": "Colours", "key": "header", "label": "Header bar", "type": "select", "options": { "light": "Light", "dark": "Dark", "accent": "In the accent colour" } },
+        { "group": "Colours", "key": "scheme", "label": "Dark mode", "type": "select", "options": { "auto": "Follow the visitor's device", "light": "Always light", "dark": "Always dark" } },
+
+        { "group": "Type", "key": "text_font", "label": "Text", "type": "font", "default": "system" },
+        { "group": "Type", "key": "code_font", "label": "Code", "type": "font", "default": "monospace" },
+        { "group": "Type", "key": "text_size", "label": "Text size", "type": "number", "min": 14, "max": 20, "unit": "px", "default": 16 },
+
+        { "group": "Header", "key": "logo", "label": "Logo", "type": "image", "help": "A small mark before the site's name (optional)." },
+        { "group": "Header", "key": "section", "label": "Section name", "type": "text", "default": "Docs", "placeholder": "Docs", "help": "Shown after the site's name, like \"Acme | Docs\". Empty = none." },
+
+        { "group": "Columns", "key": "contents_width", "label": "Contents width", "type": "number", "min": 200, "max": 360, "step": 10, "unit": "px", "default": 270 },
+        { "group": "Columns", "key": "text_width", "label": "Text width", "type": "number", "min": 600, "max": 1100, "step": 20, "unit": "px", "default": 820 },
+        { "group": "Columns", "key": "filter", "label": "Filter box above the contents", "type": "toggle", "default": true, "help": "Narrows the contents to titles with the words typed." },
+
+        { "group": "Articles", "key": "outline", "label": "In this article", "type": "select", "options": { "h2": "Headings", "h3": "Headings and sub-headings", "off": "Don't show" }, "help": "An outline of the page's headings on the right, the one you're reading marked." },
+        { "group": "Articles", "key": "show_date", "label": "Show the date", "type": "toggle", "default": true },
+        { "group": "Articles", "key": "show_reading_time", "label": "Show the reading time", "type": "toggle", "default": true },
+        { "group": "Articles", "key": "show_neighbours", "label": "Previous and next at the bottom", "type": "toggle", "default": true, "help": "Within the article's category, in its order." },
+        { "group": "Articles", "key": "callouts", "label": "Notes and warnings", "type": "toggle", "default": true, "help": "A quote that starts with Note:, Tip:, Important:, Warning: or Caution: becomes a coloured box." },
+        { "group": "Articles", "key": "copy_code", "label": "Copy button on code", "type": "toggle", "default": true },
+
+        { "group": "Front page", "key": "hero_title", "label": "Banner title", "type": "text", "placeholder": "The site's name" },
+        { "group": "Front page", "key": "hero_text", "label": "Banner text", "type": "textarea", "placeholder": "The site's tagline" },
+        { "group": "Front page", "key": "start", "label": "Get started link", "type": "url", "help": "A button in the banner, e.g. to your first article. Empty = none." },
+        { "group": "Front page", "key": "start_label", "label": "Get started label", "type": "text", "default": "Get started" },
+        { "group": "Front page", "key": "show_recent", "label": "Recently published list", "type": "toggle", "default": true }
+    ]
+}

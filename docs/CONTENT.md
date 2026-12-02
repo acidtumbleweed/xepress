@@ -66,7 +66,8 @@ my-site/
         { "slug": "welcome", "title": "Welcome", "file": "pages/welcome.md", "front": true },
         { "slug": "about", "title": "About", "markdown": "# About\n\nWho we are.", "menu": "About us" },
         { "slug": "blog", "title": "Blog", "kind": "feed", "per_page": 5, "html": "<p>The latest.</p>" },
-        { "slug": "start", "title": "Start here", "kind": "feed", "category": "guide", "markdown": "Every chapter, in order." }
+        { "slug": "start", "title": "Start here", "kind": "feed", "category": "guide", "markdown": "Every chapter, in order." },
+        { "slug": "updates", "title": "Updates", "kind": "feed", "categories": ["news", "releases"] }
     ],
 
     "articles": [
@@ -149,6 +150,7 @@ the file's** / `--update`). Categories are what make a content file easy to take
 | `kind` | ✓ | | `content` (default) or `feed` (the body, then the latest articles). |
 | `per_page` | ✓ | | For a feed: articles per page (0 = the site's). |
 | `category` | ✓ | ✓ | An article: the category's slug it's filed under. A feed page: list only that category's articles (and its sub-categories'), in its order. |
+| `categories` | ✓ | | A feed page: a list of category slugs; it lists all their articles (and their sub-categories'), newest first. Exported this way when a feed has several. |
 | `description` | ✓ | | For search engines and link previews. |
 | `menu` | ✓ | | `true` or a label: add the page at the end of the menu (only when the file has no `menu`). |
 | `front` | ✓ | | `true`: this page is the front page. |

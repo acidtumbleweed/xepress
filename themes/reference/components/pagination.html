@@ -1,0 +1,7 @@
+<if cond="{info[total]}" gt="1">
+    <nav class="pagination" aria-label="Pages">
+        <if cond="{info[prev]}"><a href="{info[prev]}" rel="prev">← Newer</a><else /><span></span></if>
+        <span>Page {info[current]} of {info[total]}</span>
+        <if cond="{info[next]}"><a href="{info[next]}" rel="next">Older →</a><else /><span></span></if>
+    </nav>
+</if>

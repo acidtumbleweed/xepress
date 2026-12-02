@@ -475,11 +475,12 @@ final class ContentImport
             $entry['kind'] = isset(PageRepository::KINDS[$pageKind]) ? $pageKind : PageRepository::CONTENT;
             $entry['description'] = is_string($raw['description'] ?? null) ? $raw['description'] : '';
             $entry['options'] = isset($raw['per_page']) && is_int($raw['per_page']) ? ['per_page' => $raw['per_page']] : [];
-            $entry['category'] = $this->CategoryRef($raw, $where);
-            if ($entry['category'] !== null && $entry['kind'] !== PageRepository::FEED)
+            $entry['category'] = null;
+            $entry['categories'] = $this->CategoryRefs($raw, $where);
+            if ($entry['categories'] !== [] && $entry['kind'] !== PageRepository::FEED)
             {
-                $this->warnings[] = "$where: only a feed page lists a category's articles; “category” was left out.";
-                $entry['category'] = null;
+                $this->warnings[] = "$where: only a feed page lists categories' articles; its categories were left out.";
+                $entry['categories'] = [];
             }
             $entry['menu'] = match (true) {
                 ($raw['menu'] ?? false) === true => '',
@@ -488,7 +489,7 @@ final class ContentImport
             };
             $entry['front'] = ($raw['front'] ?? false) === true;
         }
-        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category']) as $key)
+        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories']) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return $entry;
     }
@@ -631,6 +632,25 @@ final class ContentImport
         return Slug::From($raw['category']);
     }
 
+    /** A feed page's categories: "category" (one slug) or "categories" (a list of slugs). @return string[] */
+    private function CategoryRefs(array $raw, string $where): array
+    {
+        if (!isset($raw['categories']))
+            return ($one = $this->CategoryRef($raw, $where)) === null ? [] : [$one];
+        if (!is_array($raw['categories']) || !array_is_list($raw['categories']))
+        {
+            $this->errors[] = "$where: \"categories\" is a list of categories' slugs.";
+            return [];
+        }
+        $slugs = [];
+        foreach ($raw['categories'] as $slug)
+            if (is_string($slug) && trim($slug) !== '')
+                $slugs[Slug::From($slug)] = true;
+            else
+                $this->errors[] = "$where: \"categories\" is a list of categories' slugs.";
+        return array_keys($slugs);
+    }
+
     private function CategoryKnown(array $content, string $slug): bool
     {
         return isset($content['categories'][$slug]) || $this->categories->FindBySlug($slug) !== null;
@@ -706,8 +726,9 @@ final class ContentImport
         foreach (['articles', 'pages'] as $section)
             foreach ($content[$section] as $entry)
             {
-                if (($entry['category'] ?? null) !== null && !$this->CategoryKnown($content, $entry['category']))
-                    $this->warnings[] = "{$entry['where']}: there's no category “{$entry['category']}” in the file or on the site; it was left out.";
+                foreach ([...(($entry['category'] ?? null) === null ? [] : [$entry['category']]), ...($entry['categories'] ?? [])] as $slug)
+                    if (!$this->CategoryKnown($content, $slug))
+                        $this->warnings[] = "{$entry['where']}: there's no category “{$slug}” in the file or on the site; it was left out.";
                 foreach (self::References($entry['html']) as [$type, $key])
                 {
                     if ($type === 'media' && !isset($content['media'][$key]))
@@ -920,7 +941,8 @@ final class ContentImport
         $category = $entry['category'] === null ? null : $this->CategoryId($entry['category'], $categoryIds);
         if ($section === 'pages')
             return $this->pages->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'kind' => $entry['kind'], 'body' => $html,
-                'description' => $entry['description'], 'status' => $entry['status'], 'options' => $entry['options'] + ['category' => $category ?? 0]]);
+                'description' => $entry['description'], 'status' => $entry['status'],
+                'options' => $entry['options'] + ['categories' => array_values(array_filter(array_map(fn(string $slug) => $this->CategoryId($slug, $categoryIds), $entry['categories'])))]]);
         // An article without a category in the file keeps the one it has on the site.
         return $this->articles->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'body' => $html, 'excerpt' => $entry['excerpt'],
             'status' => $entry['status'], 'published_at' => $entry['published_at'], 'cover_id' => $entry['cover'] === null ? null : $media[$entry['cover']]['id']]

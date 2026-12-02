@@ -1,0 +1,5 @@
+<if cond="{node[open]}">
+    <details class="contents-branch" open><summary><a href="{node[url]}" class:active="{node[current]}">{node[label]}</a></summary><children /></details>
+<else />
+    <details class="contents-branch"><summary><a href="{node[url]}" class:active="{node[current]}">{node[label]}</a></summary><children /></details>
+</if>

@@ -1,0 +1,26 @@
+<theme-layout title="{content[title]}" description="{content[description]}">
+    <theme-doc outline="On this page">
+        <if cond="{page}" eq="home"><else />
+            <theme-crumbs>
+                <if cond="{content[parentName]}"><li><a href="{content[parentUrl]}">{content[parentName]}</a></li></if>
+            </theme-crumbs>
+        </if>
+        <header class="doc-head">
+            <h1 class="doc-title">{content[title]}</h1>
+            <if cond="{content[description]}"><p class="doc-lead">{content[description]}</p></if>
+            <if cond="{user?}"><p class="doc-meta"><a class="doc-edit" href="{content[editUrl]}">Edit</a></p></if>
+        </header>
+        <if cond="{content[hasBody]}">
+            <if cond="{content[isCategory]?}">
+                <div class="topics">{content[body]}</div>
+            <else />
+                <div class="prose" data-prose>{content[body]}</div>
+            </if>
+        </if>
+        <if cond="{content[feed]}">
+            <h2 class="doc-section-title"><if cond="{content[isCategory]?}">Articles<else />Latest</if></h2>
+            <theme-doc-list articles="{articles}" />
+            <theme-pagination info="{pagination}" />
+        </if>
+    </theme-doc>
+</theme-layout>

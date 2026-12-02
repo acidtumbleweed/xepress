@@ -215,6 +215,8 @@ final class SiteTheme
                 $vars[$field['key']] = View::Html((string)$value);
             elseif ($field['type'] === 'links')
                 $vars[$field['key']] = $this->Links((string)$value, $request);
+            elseif ($field['type'] === 'categories')
+                $vars[$field['key']] = $this->CategoriesBySlug((array)$value, $request);
             else
                 $vars[$field['key']] = $value;
         }
@@ -285,7 +287,7 @@ final class SiteTheme
         $prepared = [
             'id' => $block['id'], 'type' => $block['type'], 'title' => $block['title'] ?? '', 'html' => '', 'text' => '',
             'items' => [], 'image' => null, 'caption' => '', 'link' => '', 'label' => '', 'url' => '', 'wide' => false,
-            'style' => '', 'dates' => false, 'counts' => false, 'plugin' => false,
+            'style' => '', 'dates' => false, 'counts' => false, 'plugin' => false, 'articles' => [],
         ];
         $type = Blocks::Types()[$block['type']] ?? null;
         if (isset($type['component']))
@@ -321,6 +323,9 @@ final class SiteTheme
                 $prepared['counts'] = (bool)$block['counts'];
                 $prepared['items'] = $this->CategoryLinks($request, (bool)$block['empty']);
                 break;
+            case 'contents':
+                [$prepared['items'], $prepared['articles']] = $this->ContentsTree($request, (array)$block['categories'], (bool)$block['open']);
+                break;
             case 'image':
                 $prepared['image'] = $this->Image((int)$block['image'], $request);
                 $prepared['caption'] = $block['caption'];
@@ -334,6 +339,103 @@ final class SiteTheme
                 break;
         }
         return $prepared;
+    }
+
+    /** The most articles a category shows in a Contents tree. */
+    private const CONTENTS_MAX = 300;
+
+    /**
+     * Every category, in order, for a "categories" field's checkboxes: slug, name, and whether it's a sub-category.
+     *
+     * @return array<int, array{slug: string, name: string, sub: bool}>
+     */
+    public function CategoryChoices(): array
+    {
+        $choices = [];
+        foreach ($this->categories?->Tree() ?? [] as $top)
+        {
+            $choices[] = ['slug' => $top['slug'], 'name' => $top['name'], 'sub' => false];
+            foreach ($top['children'] as $child)
+                $choices[] = ['slug' => $child['slug'], 'name' => $child['name'], 'sub' => true];
+        }
+        return $choices;
+    }
+
+    /** A "categories" setting for templates: the chosen categories that exist, each with name, slug and url. */
+    private function CategoriesBySlug(array $slugs, Request $request): array
+    {
+        $list = [];
+        foreach ($slugs as $slug)
+            if (is_string($slug) && ($category = $this->categories?->FindBySlug($slug)) !== null)
+                $list[] = ['name' => $category['name'], 'slug' => $category['slug'], 'url' => Present::CategoryUrl($category['slug'], $request)];
+        return $list;
+    }
+
+    /**
+     * The Contents block: categories as branches with their published articles as leaves (in each category's own order),
+     * the branch holding this page open and the page marked. With $slugs, only those categories: a top-level one shows
+     * its own articles first (as `articles`, when it's the only one) then its sub-categories as branches.
+     *
+     * @return array{0: array, 1: array} branches, and loose articles to list before them
+     */
+    private function ContentsTree(Request $request, array $slugs, bool $allOpen): array
+    {
+        if ($this->categories === null)
+            return [[], []];
+        $here = $request->Url($request->route);
+        $leaves = function (array $category) use ($request, $here): array {
+            if ($category['published'] === 0)
+                return [];
+            $list = [];
+            foreach ($this->articles->Published(1, self::CONTENTS_MAX, [$category['id']], $category['sort']) as $row)
+            {
+                $article = Present::Article($row, $request);
+                $list[] = ['label' => $article['title'], 'url' => $article['url'], 'current' => $article['url'] === $here, 'active' => $article['url'] === $here];
+            }
+            return $list;
+        };
+        $branch = function (array $category, bool $withChildren) use ($request, $here, $allOpen, $leaves, &$branch): ?array {
+            $children = [];
+            if ($withChildren)
+                foreach ($this->categories->Children($category['id']) as $child)
+                    if (($node = $branch($child, false)) !== null)
+                        $children[] = $node;
+            $articles = $leaves($category);
+            if ($articles === [] && $children === [])
+                return null;
+            $url = Present::CategoryUrl($category['slug'], $request);
+            $holdsHere = $url === $here || in_array(true, array_column($articles, 'current'), true) || in_array(true, array_column($children, 'open'), true);
+            return ['label' => $category['name'], 'url' => $url, 'current' => $url === $here, 'active' => $holdsHere,
+                'open' => $allOpen || $holdsHere, 'articles' => $articles, 'children' => $children, 'count' => count($articles)];
+        };
+
+        $chosen = [];
+        foreach ($slugs as $slug)
+            if (is_string($slug) && ($category = $this->categories->FindBySlug($slug)) !== null)
+                $chosen[$category['id']] = $category;
+        if ($chosen === [])
+        {
+            // Every category; a site with one top-level category (a single guide) reads like it was chosen.
+            $tops = array_values(array_filter($this->categories->Children(null), fn(array $c) => $c['published'] > 0
+                || array_sum(array_column($this->categories->Children($c['id']), 'published')) > 0));
+            $chosen = count($tops) === 1 ? [$tops[0]['id'] => $tops[0]] : $this->categories->Children(null);
+        }
+        if (count($chosen) === 1)
+        {
+            // One category: its articles at the top level and its sub-categories as the branches, like a book.
+            $only = reset($chosen);
+            $branches = [];
+            foreach ($this->categories->Children($only['id']) as $child)
+                if (($node = $branch($child, false)) !== null)
+                    $branches[] = $node;
+            return [$branches, $leaves($only)];
+        }
+
+        $branches = [];
+        foreach ($chosen as $category)
+            if (($node = $branch($category, $category['parent_id'] === null)) !== null)
+                $branches[] = $node;
+        return [$branches, []];
     }
 
     /**

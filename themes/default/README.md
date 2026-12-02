@@ -2,7 +2,7 @@
 
 A theme is a folder that decides how the public site looks: its HTML structure, its CSS, which **regions** the owner
 can fill with blocks, and which **settings** the owner can change without touching code. This folder (the default
-theme) and `themes/broadsheet` are complete examples.
+theme), `themes/broadsheet` and `themes/reference` are complete examples.
 
 ```
 my-theme/
@@ -74,6 +74,7 @@ Every setting has a `key` (lower-case, digits, `_`), a `label`, a `type`, and op
 | `number` | a slider; `min`, `max`, `step`, `unit` (`px`, `rem`, `%`...) | the number | `--theme-key: 17px` |
 | `image` | a picture from the media library | its URL (and `{theme[key_alt]}`) | |
 | `font` | one of [the built-in font stacks](../../src/Theme/Fields.php) | the font stack | `--theme-key` |
+| `categories` | checkboxes of the site's categories (kept by slug; a default is a list or `"a, b"`) | a list of `{name, slug, url}`, the ones that exist | |
 
 The keys `name`, `slug`, `version`, `assets`, `style` and `settings` are reserved: templates get them as the theme's
 name, id, version, the URL of `assets/`, and `{theme[style]}`. Print `{theme[style]}` in your `<head>`: it's a
@@ -123,7 +124,7 @@ built (PHP itself isn't allowed in templates):
 (`views/site-components/block.html`): a `<section class="block block-TYPE">` with an optional `<h2 class="block-title">`.
 Style those classes, or ship `overrides/block.html` (or `overrides/region.html`) to draw them your own way: every
 block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `active`, `date`, `datetime`), `image`
-(`url`, `alt`, `width`, `height`), `caption`, `link`, `label`, `url`, `wide`, `style` and `dates`.
+(`url`, `alt`, `width`, `height`), `caption`, `link`, `label`, `url`, `wide`, `style`, `dates` and `articles`.
 
 | type | fields | markup |
 |---|---|---|
@@ -132,6 +133,7 @@ block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `activ
 | `links` | `title`, `links` ("Label \| URL" lines), `style` (`list`, `inline`, `buttons`) | `ul.block-links.block-links-STYLE` |
 | `recent` | `title`, `count` (1–10), `dates` | `ul.block-recent` |
 | `categories` | `title`, `counts` (show how many articles), `empty` (show categories with nothing published) | `ul.block-categories.block-links` > `li.has-children` > `ul.block-submenu`; counts in `span.block-count` |
+| `contents` | `title`, `categories` (slugs; none = every category, and a site with one top-level category reads as if it were ticked), `open` (every branch open) | `nav.block-contents` > `ul.contents-articles` (`block[articles]`: a lone chosen category's own articles) + `ul.contents-tree` > `li` > `details.contents-branch[open]` > `summary` > `a` + `ul.contents-articles` (+ one level of `ul.contents-tree`); items have `label`, `url`, `current`, `active` (holds this page), `open`, `articles`, `children` |
 | `image` | `image` (media id), `caption`, `link`, `wide` | `figure.block-figure` |
 | `button` | `title`, `text`, `label`, `url` | `.block-cta-text`, `a.block-button` |
 

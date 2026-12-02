@@ -92,7 +92,7 @@ final class Api
             'label' => mb_substr($label, 0, 60),
             'description' => mb_substr($description, 0, 200),
             'icon' => mb_substr($icon, 0, 4),
-            'fields' => array_map(fn(array $f) => Fields::Define($f, "{$this->info->slug} component $name"), $fields),
+            'fields' => array_map(fn(array $f) => $this->Field($f, "{$this->info->slug} component $name"), $fields),
             'data' => $data === null ? null : fn(array $values) => $data($values, $this),
         ];
         return $this;
@@ -105,8 +105,17 @@ final class Api
     /** The plugin's settings, shown as a form at Admin → Plugins → (plugin) → Settings. Same field types as themes. */
     public function Settings(array $fields): self
     {
-        $this->registry->settings[$this->info->slug] = array_map(fn(array $f) => Fields::Define($f, "{$this->info->slug} settings"), $fields);
+        $this->registry->settings[$this->info->slug] = array_map(fn(array $f) => $this->Field($f, "{$this->info->slug} settings"), $fields);
         return $this;
+    }
+
+    /** A field definition, with the types themes have but plugins don't (categories: site data plugins never read). */
+    private function Field(array $raw, string $where): array
+    {
+        $field = Fields::Define($raw, $where);
+        if ($field['type'] === 'categories')
+            throw new PluginException("$where ({$field['key']}): the \"categories\" type is for themes only.");
+        return $field;
     }
 
     /** A setting's value (or its default). */

@@ -154,10 +154,11 @@ final class SiteController
         $variables = ['content' => $content, 'hasNeighbours' => false];
         if ($content['feed'])
         {
-            // A feed of one category (and its sub-categories), in that category's order; a deleted one = every article.
-            $category = $this->categories?->Find((int)($page['options']['category'] ?? 0));
-            $feed = $this->Feed($request, (int)($page['options']['per_page'] ?? 0), $content['url'],
-                $category === null ? null : $this->categories->Family($category['id']), $category['sort'] ?? 'newest');
+            // A feed of some categories (and their sub-categories): one keeps its own order, several are newest first.
+            // None chosen, or only deleted ones = every article.
+            $chosen = array_values(array_filter(array_map(fn(int $id) => $this->categories?->Find($id), PageRepository::FeedCategories($page['options']))));
+            $ids = $chosen === [] ? null : array_values(array_unique(array_merge(...array_map(fn(array $c) => $this->categories->Family($c['id']), $chosen))));
+            $feed = $this->Feed($request, (int)($page['options']['per_page'] ?? 0), $content['url'], $ids, count($chosen) === 1 ? $chosen[0]['sort'] : 'newest');
             if ($feed === null)
                 return $this->NotFound($request);
             $variables += $feed;

@@ -68,10 +68,17 @@
                         </bulma-field>
                         <div class="field">
                             <label class="label">Articles from</label>
-                            <div class="control"><div class="select is-fullwidth"><select name="category">
-                                <foreach collection="{categories}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
-                            </select></div></div>
-                            <p class="help">A category lists its sub-categories' articles too, in the order it's set to. <a href="{categoriesUrl}">Categories</a></p>
+                            <div class="category-ticks">
+                                <foreach collection="{categories}" as="choice">
+                                    <label class="checkbox" class:is-sub="{choice[child]}">
+                                        <if cond="{choice[selected]}"><input type="checkbox" name="categories[]" value="{choice[value]}" checked><else /><input type="checkbox" name="categories[]" value="{choice[value]}"></if>
+                                        {choice[label]}
+                                    </label>
+                                <else />
+                                    <p class="help">No categories yet.</p>
+                                </foreach>
+                            </div>
+                            <p class="help">None ticked = every article. A category brings its sub-categories' articles too. One category keeps the order it's set to; several are listed newest first. <a href="{categoriesUrl}">Categories</a></p>
                         </div>
                     </div>
                     <bulma-field label="URL" help="Leave empty to make it from the title.">

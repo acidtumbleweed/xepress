@@ -1,0 +1,10 @@
+<ul class="doc-list">
+    <foreach collection="{articles}" as="article">
+        <li>
+            <a class="doc-list-title" href="{article[url]}">{article[title]}</a>
+            <if cond="{article[excerpt]}"><p>{article[excerpt]}</p></if>
+        </li>
+    <else />
+        <li class="doc-list-empty">Nothing published here yet.</li>
+    </foreach>
+</ul>

@@ -6,6 +6,7 @@ A region is a place in the theme where blocks go. The theme decides which region
 
 - **xepress Default**: *Header menu* (beside the site name), *Front page top* (under the big heading), *Sidebar* (a column beside the articles: leave it empty for one wide column) and *Footer*.
 - **Broadsheet**: the *section bar* under the masthead, a *notice* under it, the *rail* beside the stories, and the *footer*.
+- **Reference**: the *header links*, the *contents* on the left, the *front page* under its banner, *beside the article* (under its outline) and the *footer*.
 
 An empty region simply isn't drawn. The default theme's sidebar is the clearest example: put a block in it and the page grows a second column, take the last one out and the page is one column again.
 
@@ -49,6 +50,10 @@ The newest published articles: a title, how many (1 to 10) and whether to show d
 ### Categories 🗂
 
 Every category with a link to its page, sub-categories under their category. Options show how many articles each has, and whether to list categories with nothing published yet. This site's sidebar "The guide" is a Categories block. See [Organising articles with categories](article:organising-with-categories).
+
+### Contents tree 📑
+
+Documentation-style contents: each category is a branch that folds open, with its articles inside in the category's own order, and its sub-categories as branches within it. The branch holding the page you're on starts open, with that page marked. Tick **Categories** to choose which to show, the way you pick categories for the menu: none ticked shows every category, and ticking **just one** shows it like a book, its own articles first and its sub-categories as the chapters. **Open every branch** starts them all open. The *Reference* theme puts one in its contents column.
 
 ### Image 🖼
 

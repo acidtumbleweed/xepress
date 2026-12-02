@@ -90,7 +90,7 @@ Put the folder in `content/` and it becomes a **content pack**: the installer of
 
 Both take `title` (required), `slug` and a body: **one** of `markdown` (inline), `html` (inline) or `file` (a `.md` or `.html` file). Also `status` (`published` or `draft`), and `category`.
 
-Pages add `kind` (`content` or `feed`), `per_page` (for a feed), `description`, `menu` (`true` or a label: add it to the end of the menu, when the file has no `menu`) and `front`.
+Pages add `kind` (`content` or `feed`), `per_page` and `category` or `categories` (a list) for a feed, `description`, `menu` (`true` or a label: add it to the end of the menu, when the file has no `menu`) and `front`.
 
 Articles add `published_at` (`"2026-12-01"`, `"2026-12-01 09:30"` or ISO 8601, in UTC; a future date schedules the article), `excerpt` and `cover` (a media key).
 

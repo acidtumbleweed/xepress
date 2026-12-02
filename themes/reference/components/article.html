@@ -1,0 +1,26 @@
+<theme-layout title="{article[title]}" description="{article[excerpt]}">
+    <theme-doc>
+        <theme-crumbs>
+            <if cond="{article[category]}"><li><a href="{article[category][url]}">{article[category][name]}</a></li></if>
+        </theme-crumbs>
+        <header class="doc-head">
+            <h1 class="doc-title">{article[title]}</h1>
+            <p class="doc-meta">
+                <if cond="{theme[show_date]}"><span>Published <time datetime="{article[datetime]}">{article[date]}</time></span></if>
+                <if cond="{theme[show_reading_time]}"><span>{article[minutes]} minutes to read</span></if>
+                <if cond="{user?}"><a class="doc-edit" href="{article[editUrl]}">Edit</a></if>
+            </p>
+        </header>
+        <if cond="{article[cover]}">
+            <figure class="doc-cover"><img src="{article[cover][url]}" alt="{article[cover][alt]}"></figure>
+        </if>
+        <div class="prose" data-prose>{article[body]}</div>
+
+        <if cond="{theme[show_neighbours]}"><if cond="{hasNeighbours}">
+            <nav class="pager" aria-label="Previous and next">
+                <if cond="{older?}"><a class="pager-link pager-prev" href="{older[url]}"><span class="pager-label">Previous</span><span class="pager-title">{older[title]}</span></a><else /><span></span></if>
+                <if cond="{newer?}"><a class="pager-link pager-next" href="{newer[url]}"><span class="pager-label">Next</span><span class="pager-title">{newer[title]}</span></a></if>
+            </nav>
+        </if></if>
+    </theme-doc>
+</theme-layout>

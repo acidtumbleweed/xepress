@@ -25,6 +25,7 @@ final class Fields
         'number' => 'A number between min and max',
         'image' => 'An image from the media library',
         'font' => 'A font from the built-in list',
+        'categories' => 'Article categories, ticked from the site\'s list',
     ];
 
     /**
@@ -143,8 +144,29 @@ final class Fields
                 return floor($n) == $n ? (int)$n : $n;
             case 'image':
                 return is_numeric($raw) && (int)$raw > 0 ? (int)$raw : 0;
+            case 'categories':
+                return self::CategorySlugs($raw, $default);
         }
         return $default;
+    }
+
+    /**
+     * Category slugs (a list, or "a, b"), kept by slug so a layout or theme default works on any site: categories that
+     * don't exist here are simply skipped when the page is drawn.
+     *
+     * @return string[]
+     */
+    private static function CategorySlugs(mixed $raw, mixed $default): array
+    {
+        if (is_string($raw))
+            $raw = $raw === '' ? [] : explode(',', $raw);
+        if (!is_array($raw))
+            return is_array($default) ? $default : [];
+        $slugs = [];
+        foreach ($raw as $slug)
+            if (is_string($slug) && preg_match('/^[a-z0-9][a-z0-9-]{0,189}$/', $slug = strtolower(trim($slug))))
+                $slugs[$slug] = $slug;
+        return array_slice(array_values($slugs), 0, 50);
     }
 
     /** The empty value of a type. */
@@ -155,6 +177,7 @@ final class Fields
             'toggle' => false,
             'number' => $field['min'] ?? 0,
             'image' => 0,
+            'categories' => [],
             'color' => '#000000',
             'select', 'font' => $field['options'][0]['value'] ?? '',
             default => '',

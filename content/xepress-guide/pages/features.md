@@ -18,7 +18,7 @@ Everything xepress offers, in one place, with a link to the chapter that explain
 
 ## Appearance
 
-- **Two built-in themes**: a calm, readable blog and a newspaper front page.
+- **Three built-in themes**: a calm, readable blog, a newspaper front page, and a documentation site with a folding contents tree, breadcrumbs and an outline of each article.
 - **Customize without code**: colours, fonts, sizes, images and options, each theme with its own, all with a **live preview** and nothing public until you save. Plus your own CSS, with every setting available as a CSS variable. [Choosing and customizing a theme](article:themes-and-customizing)
 - **Layouts of regions and blocks**: menus, text, links, recent articles, categories, images, calls to action and plugins' components, each shown everywhere or only on some pages. [Layouts: regions and blocks](article:layouts-regions-and-blocks)
 - **Theme code in the browser**: a code editor that compiles on save, reports errors with file and line, and never replaces a working theme with a broken one. [Editing a theme in the browser](article:editing-a-theme-in-the-browser)

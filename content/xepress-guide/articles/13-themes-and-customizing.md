@@ -13,7 +13,7 @@ If a theme's last build failed, its card says so in red, with the error. The sit
 
 ## Three kinds of theme
 
-**Built-in themes** ship with xepress, in its `themes/` folder: *xepress Default* and *Broadsheet*. They're **read-only** in the admin. You can customize them and arrange their layout, but not edit their files, so an update to xepress can safely update them too.
+**Built-in themes** ship with xepress, in its `themes/` folder: *xepress Default*, *Broadsheet* and *Reference*. They're **read-only** in the admin. You can customize them and arrange their layout, but not edit their files, so an update to xepress can safely update them too.
 
 **Copies** are made with **Make a copy to change** (or **New theme**, which copies the default). A copy lives in `storage/themes/`, has its own name, and is yours to edit in the browser.
 
@@ -58,7 +58,7 @@ Additional CSS is data, not theme code, so it doesn't need a password confirmati
 
 **Back to the theme's defaults** returns every setting to what the theme ships with (after asking). Your layout and other themes' settings aren't touched.
 
-## The two built-in themes
+## The three built-in themes
 
 **xepress Default** is a calm, readable blog. Its settings:
 
@@ -71,6 +71,14 @@ Additional CSS is data, not theme code, so it doesn't need a password confirmati
 Its regions are the header menu, the front page's top, a sidebar and the footer.
 
 **Broadsheet** is a newspaper front page: a masthead with the date, a lead story, columns of stories and a rail of blocks beside them. Its settings cover **paper and ink** (with an optional *night edition*), headline and text type, the masthead (motto, today's date, an ornament, rules), the front page (run the newest article as the lead story, how many columns, kickers above headlines) and articles (a drop cap, the rail beside articles). Its regions are the section bar, a notice under the masthead, the rail and the footer.
+
+**Reference** is for documentation. A slim header bar carries the site's name and a section name ("Docs"). A **contents tree** on the left lists your categories as folding branches with their articles inside: the branch you're in opens on its own, the article you're reading is marked, and a filter box narrows it to titles with the words you type. The article sits in a readable column under **breadcrumbs**, and on wide screens an **In this article** outline on the right lists its headings and marks the one you're reading. A few things make technical writing easier to read:
+
+- A quote that starts with **Note:**, **Tip:**, **Important:**, **Warning:** or **Caution:** becomes a coloured box with that label.
+- Code blocks get a **Copy** button, and headings a `#` link to share a section.
+- Tables, inline code and keyboard keys are styled for reference pages.
+
+Its settings cover the accent, the header bar (light, dark or in the accent), dark mode, text and code fonts, the logo and section name, the widths of the contents and the text, the filter box, the outline (headings, headings and sub-headings, or off), what articles show (date, reading time, previous and next) and the front page's banner and *Get started* button. Its regions are the header links, the contents, the front page, beside the article and the footer. On a phone, the contents becomes a drawer behind the ☰ button.
 
 ## Settings belong to the theme
 

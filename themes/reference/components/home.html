@@ -1,0 +1,25 @@
+<theme-layout title="{site[tagline]}" description="{site[tagline]}">
+    <slot name="hero">
+        <if cond="{pagination[current]}" eq="1">
+            <section class="hero">
+                <div class="hero-inner">
+                    <h1 class="hero-title"><if cond="{theme[hero_title]}">{theme[hero_title]}<else />{site[title]}</if></h1>
+                    <p class="hero-text"><if cond="{theme[hero_text]}">{theme[hero_text]}<else />{site[tagline]}</if></p>
+                    <if cond="{theme[start]}"><p><a class="button" href="{theme[start]}">{theme[start_label]}</a></p></if>
+                </div>
+            </section>
+        </if>
+    </slot>
+
+    <div class="home">
+        <if cond="{pagination[current]}" eq="1"><if cond="{layout[home]}"><div class="home-blocks"><region blocks="{layout[home]}" /></div></if></if>
+        <if cond="{theme[show_recent]}">
+            <section class="home-recent">
+                <h2 class="doc-section-title">Recently published</h2>
+                <theme-doc-list articles="{articles}" />
+                <theme-pagination info="{pagination}" />
+            </section>
+        </if>
+        <if cond="{user?}"><if cond="{articles}"><else /><p><a class="button" href="{base}/admin/articles/new">Write the first article</a></p></if></if>
+    </div>
+</theme-layout>

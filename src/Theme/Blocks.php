@@ -65,6 +65,11 @@ final class Blocks
                 ['key' => 'counts', 'label' => 'Show how many articles', 'type' => 'toggle', 'default' => true],
                 ['key' => 'empty', 'label' => 'Show empty categories', 'type' => 'toggle', 'help' => 'Categories with nothing published yet.'],
             ]],
+            'contents' => ['Contents tree', '📑', 'Documentation-style contents: categories as folding branches with their articles inside, the page you\'re on opened and marked.', [
+                ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'default' => 'Contents'],
+                ['key' => 'categories', 'label' => 'Categories', 'type' => 'categories', 'help' => 'Which categories to show. None ticked = every category. Tick just one to show its articles, then its sub-categories as chapters.'],
+                ['key' => 'open', 'label' => 'Open every branch', 'type' => 'toggle', 'help' => 'Otherwise only the branch with the page you\'re on starts open.'],
+            ]],
             'image' => ['Image', '🖼', 'A picture or banner from the media library, with an optional link.', [
                 ['key' => 'image', 'label' => 'Image', 'type' => 'image'],
                 ['key' => 'caption', 'label' => 'Caption', 'type' => 'text'],

@@ -34,8 +34,8 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 - **Categories** (`CategoryRepository`, table `categories`, `articles.category_id`; one per article, one level of
   sub-categories, `sort` newest|oldest|title): page `/category/{slug}` (`SiteController::Category`, drawn with the
   theme's `page` component as a feed, `content[isCategory]`), admin `CategoriesController` (Articles → Categories tab),
-  menu kind `category`, block `categories`, feed pages' `options.category`. In content files: section `categories`,
-  `category` on articles/feed pages/menu items, `category:<slug>` links, import option `categories` (a list of slugs =
+  menu kind `category`, blocks `categories` and `contents` (a docs-style tree: categories → articles, `SiteTheme::ContentsTree`), feed pages' `options.categories` (a list of ids; older pages' single `category` read by `PageRepository::FeedCategories`). Setting/field type `categories` (slugs; themes only, refused for plugins in `Plugin\Api`). Built-in themes: default, broadsheet, reference (documentation: contents tree, outline, callouts via assets/reference.js). In content files: section `categories`,
+  `category` on articles/feed pages/menu items (`categories`, a list, on feed pages), `category:<slug>` links, import option `categories` (a list of slugs =
   only those articles; CLI `--category=`).
 - **Media folders** are virtual (`media_folders`, `media.folder_id`): never move files on disk when filing them.
 - **Plugins** (`src/Plugin/`, docs/PLUGINS.md): folders with plugin.json + PHP; `Plugins` loads the enabled ones
