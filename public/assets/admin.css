@@ -1,6 +1,6 @@
 /* xepress admin: small additions to Bulma */
 [hidden] { display: none !important; }
-body { min-height: 100vh; display: flex; flex-direction: column; background: #f7f8fa; }
+body { min-height: 100vh; display: flex; flex-direction: column; background: var(--bulma-scheme-main-bis); }
 body > .section { flex: 1; }
 .page-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
 .page-head .title { margin-bottom: 0 !important; }
@@ -10,38 +10,95 @@ body > .section { flex: 1; }
 .actions { display: flex; gap: .4rem; justify-content: flex-end; flex-wrap: wrap; }
 .actions form { display: inline; }
 .articles td { vertical-align: middle; }
-textarea[data-markdown] { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .95rem; line-height: 1.6; border-top-left-radius: 0; }
-.editor-tabs ul { border-bottom: none; }
-.preview { min-height: 30rem; border-top-left-radius: 0; }
-.admin-footer { text-align: center; color: #8a8f98; font-size: .8rem; padding: 1.5rem; }
+.admin-footer { text-align: center; color: var(--bulma-text-weak); font-size: .8rem; padding: 1.5rem; }
 .auth .auth-brand { text-align: center; font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; margin: 2rem 0 1rem; }
-@media (prefers-color-scheme: dark) { body { background: #14161a; } }
 
-/* Editor */
-.jodit-container:not(.jodit_inline) { border-radius: 8px; background: #fff; }
-.jodit-wysiwyg img { max-width: 100%; height: auto; }
+/* Editor: Jodit takes every colour from Bulma's variables, so it follows the admin's light and dark themes (and any
+   future admin theme) without a second palette. Popups and dialogs are matched too. */
+.jodit, .jodit-container, .jodit-popup, .jodit-dialog, .jodit-dialog__box, .jodit-ui-messages {
+    --jd-color-white: var(--bulma-scheme-main);
+    --jd-color-background-default: var(--bulma-scheme-main);
+    --jd-color-panel: var(--bulma-scheme-main-bis);
+    --jd-color-text: var(--bulma-text-strong);
+    --jd-color-default: var(--bulma-text);
+    --jd-color-dark: var(--bulma-text);
+    --jd-color-icon: var(--bulma-text);
+    --jd-color-text-icons: var(--bulma-text);
+    --jd-color-label: var(--bulma-text-weak);
+    --jd-color-placeholder: var(--bulma-text-weak);
+    --jd-color-gray: var(--bulma-border);
+    --jd-color-gray-dark: var(--bulma-text-weak);
+    --jd-color-border: var(--bulma-border);
+    --jd-color-border-dark: var(--bulma-border);
+    --jd-color-border-active: var(--bulma-link);
+    --jd-color-border-selected: var(--bulma-link);
+    --jd-color-separator: var(--bulma-border-weak);
+    --jd-color-resizer: var(--bulma-border);
+    --jd-color-background-light-gray: var(--bulma-scheme-main-bis);
+    --jd-color-background-gray: var(--bulma-scheme-main-ter);
+    --jd-color-background-gray-hover: var(--bulma-scheme-main-ter);
+    --jd-color-background-button-hover: var(--bulma-scheme-main-ter);
+    --jd-color-background-button-hover-opacity30: var(--bulma-scheme-main-ter);
+    --jd-color-button-background-hover: var(--bulma-scheme-main-ter);
+    --jd-color-button-background-hover-opacity40: var(--bulma-scheme-main-ter);
+    --jd-color-button-background-hover-opacity60: var(--bulma-scheme-main-ter);
+    --jd-color-background-active: var(--bulma-link);
+    --jd-color-background-selection: var(--bulma-link-light);
+    --jd-color-table-cell-background-hover: var(--bulma-scheme-main-ter);
+    --jd-color-source-area: var(--bulma-scheme-main-bis);
+    --jd-font-default: var(--bulma-family-primary);
+    --jd-border-radius-default: var(--bulma-radius-small);
+    color: var(--bulma-text);
+}
+.jodit-container:not(.jodit_inline) { border-radius: var(--bulma-radius); border-color: var(--bulma-border); background: var(--bulma-scheme-main); overflow: hidden; }
+.jodit-container:not(.jodit_inline):focus-within { border-color: var(--bulma-link); box-shadow: 0 0 0 .125em color-mix(in srgb, var(--bulma-link) 25%, transparent); }
+.jodit-toolbar__box:not(:empty) { background: var(--bulma-scheme-main-bis) !important; border-color: var(--bulma-border) !important; }
+.jodit-status-bar { background: var(--bulma-scheme-main-bis) !important; color: var(--bulma-text-weak) !important; border-color: var(--bulma-border) !important; }
+.jodit-toolbar-button__icon svg, .jodit-toolbar-button__trigger svg, .jodit-icon { fill: var(--bulma-text); stroke: var(--bulma-text); }
+.jodit-toolbar-button__text { color: var(--bulma-text); }
+.jodit-source__mirror { background: var(--bulma-scheme-main-bis) !important; color: var(--bulma-text-strong) !important; font-family: var(--bulma-family-code); }
+
+/* The writing area: readable in both themes, close to how the article will look. */
+.jodit-wysiwyg { background: var(--bulma-scheme-main); color: var(--bulma-text-strong); font-family: var(--bulma-family-primary); font-size: 1.0625rem; line-height: 1.7; padding: 1rem 1.25rem !important; }
+.jodit-wysiwyg::selection, .jodit-wysiwyg *::selection { background: var(--bulma-link-light); color: var(--bulma-text-strong); }
+.jodit-wysiwyg h1, .jodit-wysiwyg h2, .jodit-wysiwyg h3, .jodit-wysiwyg h4 { color: var(--bulma-text-strong); font-weight: 700; line-height: 1.3; margin: 1.2em 0 .5em; }
+.jodit-wysiwyg h1 { font-size: 2em; } .jodit-wysiwyg h2 { font-size: 1.6em; } .jodit-wysiwyg h3 { font-size: 1.3em; }
+.jodit-wysiwyg p, .jodit-wysiwyg ul, .jodit-wysiwyg ol, .jodit-wysiwyg blockquote, .jodit-wysiwyg pre, .jodit-wysiwyg table { margin: 0 0 1em; }
+.jodit-wysiwyg ul, .jodit-wysiwyg ol { padding-left: 1.6em; }
+.jodit-wysiwyg ul { list-style: disc; } .jodit-wysiwyg ol { list-style: decimal; }
+.jodit-wysiwyg a { color: var(--bulma-link); }
+.jodit-wysiwyg blockquote { border-left: 4px solid var(--bulma-link); padding: .2em 0 .2em 1em; color: var(--bulma-text-weak); font-style: italic; }
+.jodit-wysiwyg pre, .jodit-wysiwyg code { background: var(--bulma-code-background); color: var(--bulma-text-strong); font-family: var(--bulma-family-code); border-radius: var(--bulma-radius-small); }
+.jodit-wysiwyg pre { padding: .8em 1em; overflow-x: auto; }
+.jodit-wysiwyg code { padding: .1em .35em; font-size: .9em; }
+.jodit-wysiwyg table td, .jodit-wysiwyg table th { border: 1px solid var(--bulma-border); padding: .4em .6em; }
+.jodit-wysiwyg hr { background: var(--bulma-border); height: 1px; border: 0; margin: 1.5em 0; }
+.jodit-wysiwyg img { max-width: 100%; height: auto; border-radius: var(--bulma-radius-small); }
+.jodit-placeholder { color: var(--bulma-text-weak) !important; padding: 1rem 1.25rem !important; font-size: 1.0625rem; }
+.jodit-popup__content, .jodit-dialog__panel { background: var(--bulma-scheme-main); color: var(--bulma-text); }
+.jodit-ui-input__input, .jodit-ui-select__input, .jodit-ui-text-area__input { background: var(--bulma-scheme-main); color: var(--bulma-text-strong); }
 .cover-preview { margin: 0 0 .6rem; }
 .cover-preview img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 6px; }
 .cover-preview:empty { display: none; }
 
 /* Media library */
 .media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
-.media-card .card-image img { display: block; width: 100%; height: 150px; object-fit: cover; background: #f0f1f4; }
+.media-card .card-image img { display: block; width: 100%; height: 150px; object-fit: cover; background: var(--bulma-scheme-main-ter); }
 .media-card .card-content { padding: .75rem; }
 .media-card .card-footer-item { padding: .45rem; font-size: .85rem; }
 .media-card .card-footer form { margin: 0; }
 .media-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.file-thumb { display: flex; align-items: center; justify-content: center; height: 150px; background: #eef1f6; color: #4a5568; }
+.file-thumb { display: flex; align-items: center; justify-content: center; height: 150px; background: var(--bulma-scheme-main-ter); color: var(--bulma-text); }
 .file-thumb span { font-weight: 800; font-size: 1.1rem; letter-spacing: .05em; border: 2px solid currentColor; border-radius: 6px; padding: .4rem .7rem; }
-.dropzone { text-align: center; border: 2px dashed #c6ccd6; background: #fbfcfd; padding: 2.5rem 1rem; transition: border-color .15s, background .15s; }
-.dropzone.is-dragging { border-color: #485fc7; background: #eef1fe; }
+.dropzone { text-align: center; border: 2px dashed var(--bulma-border); background: var(--bulma-scheme-main); padding: 2.5rem 1rem; transition: border-color .15s, background .15s; }
+.dropzone.is-dragging { border-color: var(--bulma-link); background: var(--bulma-link-light); }
 
 /* Picker dialog */
 #media-picker .modal-card { width: min(960px, 96vw); }
 .picker-toolbar { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
 .picker-toolbar .help { margin: 0; }
 #media-picker .media-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-.picker-item { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border: 2px solid transparent; border-radius: 8px; background: #f5f6f8; cursor: pointer; text-align: left; font: inherit; }
-.picker-item:hover, .picker-item:focus { border-color: #485fc7; outline: none; }
+.picker-item { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border: 2px solid transparent; border-radius: 8px; background: var(--bulma-scheme-main-ter); color: var(--bulma-text); cursor: pointer; text-align: left; font: inherit; }
+.picker-item:hover, .picker-item:focus { border-color: var(--bulma-link); outline: none; }
 .picker-item img, .picker-item .file-thumb { width: 100%; height: 110px; object-fit: cover; border-radius: 4px; }
 .picker-name { font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
