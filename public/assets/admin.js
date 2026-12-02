@@ -130,6 +130,28 @@
 
     // endregion
 
+    // region Editor settings panel: hide it for more writing room (remembered in this browser)
+
+    var panelToggle = document.querySelector('[data-panel-toggle]');
+    var columns = document.getElementById('editor-columns');
+    if (panelToggle && columns) {
+        var setPanel = function (hidden) {
+            columns.classList.toggle('is-panel-hidden', hidden);
+            panelToggle.textContent = hidden ? 'Show settings' : 'Hide settings';
+            panelToggle.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+            try { localStorage.setItem('xepress.editor.panelHidden', hidden ? '1' : '0'); } catch (e) { /* private mode */ }
+        };
+        var startHidden = false;
+        try { startHidden = localStorage.getItem('xepress.editor.panelHidden') === '1'; } catch (e) { /* private mode */ }
+        // Errors are shown in the panel's fields too, so keep it open when the server sent some back.
+        if (startHidden && !document.querySelector('.notification.is-danger')) setPanel(true);
+        panelToggle.addEventListener('click', function () {
+            setPanel(!columns.classList.contains('is-panel-hidden'));
+        });
+    }
+
+    // endregion
+
     // region Editor
 
     var textarea = document.querySelector('textarea[data-editor]');
@@ -144,6 +166,22 @@
                 editor.s.insertHTML('<a href="' + escape(item.url) + '" download>' + escape(item.name) + '</a>&nbsp;');
             }
         };
+
+        // The panel's submit buttons (Publish / Save draft, or Update / Unpublish) are repeated at the end of the toolbar,
+        // so saving works in fullscreen and with the panel hidden. Ctrl+S saves without changing the article's status.
+        var actionButtons = Array.prototype.slice.call(editorForm.querySelectorAll('[data-editor-action]'));
+        var submitWith = function (button) {
+            if (typeof editorForm.requestSubmit === 'function') editorForm.requestSubmit(button);
+            else button.click();
+        };
+        var saveButtons = actionButtons.map(function (button, i) {
+            return {
+                name: i === 0 ? 'xp-save-primary' : 'xp-save-secondary',
+                text: button.textContent.replace(/\s*\(.*\)\s*$/, '').trim(),
+                tooltip: button.textContent.trim(),
+                exec: function () { submitWith(button); }
+            };
+        });
 
         var editor = window.Jodit.make(textarea, {
             height: 620,
@@ -167,7 +205,11 @@
                   exec: function (editor) { openPicker(false, function (item) { insertItem(editor, item); }); } },
                 'video', 'table', 'hr', 'symbols', '|',
                 'find', 'source', 'fullsize', 'preview'
-            ],
+            ].concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
+            table: {
+                // Cells marked by dragging across them: clearly highlighted, in the admin's colours.
+                selectionCellStyle: 'background-color: color-mix(in srgb, var(--bulma-link) 22%, transparent) !important; outline: 2px solid var(--bulma-link) !important; outline-offset: -2px;'
+            },
             uploader: {
                 url: editorForm.dataset.upload,
                 format: 'json',
@@ -199,9 +241,50 @@
             }
         });
 
+        // Formatting several table cells. Drag across cells to mark them, then use the toolbar: Jodit only handles colours
+        // and alignment for marked cells itself; everything else would land wherever the caret last was (often the top
+        // of the article). Run those commands once inside each marked cell instead.
+        var perCell = /^(bold|italic|underline|strikethrough|subscript|superscript|removeformat|fontsize|fontname|formatblock|applylineheight|insertunorderedlist|insertorderedlist)$/;
+        var inCells = false;
+        editor.events.on('beforeCommand', function (command, showUI, value) {
+            if (inCells) return;
+            var table = editor.getInstance('Table', editor.o);
+            var cells = table.getAllSelectedCells();
+            if (cells.length < 2) return;
+            // Text selected outside the marked cells wins: format that, as usual.
+            if (!editor.s.isCollapsed() && !cells.some(function (cell) { return cell.contains(editor.s.range.commonAncestorContainer); })) return;
+            if (/^justify/.test(command)) return false;   // Jodit aligns the marked cells after the command
+            if (!perCell.test(command)) return;
+            inCells = true;
+            try {
+                cells.forEach(function (cell) {
+                    editor.s.select(cell, true);
+                    editor.execCommand(command, showUI, value);
+                });
+            } finally {
+                inCells = false;
+            }
+            if (editor.s.sel) editor.s.sel.removeAllRanges();
+            cells.forEach(function (cell) { if (cell.isConnected) table.addSelection(cell); });
+            editor.synchronizeValues();
+            return false;
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
+                // Save keeps the status as it is: "Update" for a published article, "Save draft" for a draft.
+                var keep = editorForm.querySelector('[data-editor-action="save"], [data-editor-action="draft"]');
+                if (!keep) return;
+                event.preventDefault();
+                submitWith(keep);
+            }
+        });
         editor.events.on('change', function () { dirty = true; });
         editorForm.addEventListener('input', function () { dirty = true; });
-        editorForm.addEventListener('submit', function () { dirty = false; });
+        editorForm.addEventListener('submit', function () {
+            textarea.value = editor.value;   // the latest edits, even straight after typing
+            dirty = false;
+        });
         window.addEventListener('beforeunload', function (event) {
             if (dirty) { event.preventDefault(); event.returnValue = ''; }
         });

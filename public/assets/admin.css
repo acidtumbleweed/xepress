@@ -102,3 +102,21 @@ body > .section { flex: 1; }
 .picker-item:hover, .picker-item:focus { border-color: var(--bulma-link); outline: none; }
 .picker-item img, .picker-item .file-thumb { width: 100%; height: 110px; object-fit: cover; border-radius: 4px; }
 .picker-name { font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Editor layout: the settings panel can be hidden so the editor takes the full width (remembered per browser). */
+.page-head-tools { display: flex; align-items: center; gap: .6rem; }
+#editor-columns.is-panel-hidden > #editor-side { display: none; }
+#editor-columns.is-panel-hidden > #editor-main { flex: 1 1 auto; width: 100%; }
+
+/* Save and publish from the toolbar, so they're there in fullscreen too. */
+[class*="jodit-toolbar-button_xp_save"] { margin-left: .25rem; }
+[class*="jodit-toolbar-button_xp_save"] .jodit-toolbar-button__button { border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius-small); padding: 0 .7rem; }
+[class*="jodit-toolbar-button_xp_save"] .jodit-toolbar-button__text { font-weight: 600; }
+.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__button { background: var(--bulma-primary); border-color: var(--bulma-primary); }
+.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__button:hover { background: color-mix(in srgb, var(--bulma-primary) 85%, black); }
+.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__text { color: var(--bulma-primary-invert, #000); }
+
+/* Dialogs opened from the editor sit above Jodit's fullscreen (z-index 100000). */
+#media-picker { z-index: 100010; }
+
+kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35em; border: 1px solid var(--bulma-border); border-radius: 3px; background: var(--bulma-scheme-main-ter); }

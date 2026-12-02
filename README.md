@@ -25,6 +25,10 @@ serves them as a clean, responsive blog.
     preview;
   - images can be pasted or dragged straight into the editor, and the **Media** button inserts images or download
     links from the library;
+  - drag across table cells to bold, colour, resize or align them all at once;
+  - Publish / Save draft (or Update / Unpublish) right in the toolbar, so they work in fullscreen; <kbd>Ctrl</kbd>+<kbd>S</kbd>
+    saves without changing the status;
+  - a settings panel that can be hidden for more writing room (remembered per browser);
   - cover images for articles, shown on the home page and the article page;
   - a media library: drag-and-drop uploads (images, PDFs, office documents, audio, video, ZIP and text), image
     descriptions, copy link and delete;

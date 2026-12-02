@@ -8,29 +8,33 @@
 
         <div class="page-head">
             <bulma-title size="3"><if cond="{article?}">Edit article<else />New article</if></bulma-title>
-            <if cond="{article?}"><status-tag state="{article[state]}" /></if>
+            <div class="page-head-tools">
+                <if cond="{article?}"><status-tag state="{article[state]}" /></if>
+                <button type="button" class="button is-small" data-panel-toggle aria-controls="editor-side" aria-expanded="true"
+                        title="Hide or show the article settings">Hide settings</button>
+            </div>
         </div>
 
         <form-errors errors="{errors}" />
 
-        <bulma-columns>
-            <bulma-column size="two-thirds">
+        <bulma-columns id="editor-columns">
+            <bulma-column size="two-thirds" id="editor-main">
                 <bulma-field>
                     <bulma-input name="title" value="{form[title]}" placeholder="Article title" size="large" maxlength="255" autofocus />
                 </bulma-field>
                 <textarea name="body" data-editor>{form[body]}</textarea>
-                <p class="help mt-2">Paste or drag images straight into the editor. Use <strong>Media</strong> in the toolbar to insert images and downloadable files from your library.</p>
+                <p class="help mt-2">Paste or drag images straight into the editor. Use <strong>Media</strong> in the toolbar to insert images and downloadable files from your library. Drag across table cells to format several at once. <kbd>Ctrl</kbd>+<kbd>S</kbd> saves.</p>
             </bulma-column>
 
-            <bulma-column>
+            <bulma-column id="editor-side">
                 <bulma-box>
                     <div class="buttons is-flex-direction-column is-align-items-stretch mb-4">
                         <if cond="{form[status]}" eq="published">
-                            <bulma-button type="submit" name="action" value="save" color="primary">Update</bulma-button>
-                            <bulma-button type="submit" name="action" value="unpublish">Unpublish (back to draft)</bulma-button>
+                            <bulma-button type="submit" name="action" value="save" data-editor-action="save" color="primary">Update</bulma-button>
+                            <bulma-button type="submit" name="action" value="unpublish" data-editor-action="unpublish">Unpublish (back to draft)</bulma-button>
                         <else />
-                            <bulma-button type="submit" name="action" value="publish" color="primary">Publish</bulma-button>
-                            <bulma-button type="submit" name="action" value="draft">Save draft</bulma-button>
+                            <bulma-button type="submit" name="action" value="publish" data-editor-action="publish" color="primary">Publish</bulma-button>
+                            <bulma-button type="submit" name="action" value="draft" data-editor-action="draft">Save draft</bulma-button>
                         </if>
                     </div>
 
