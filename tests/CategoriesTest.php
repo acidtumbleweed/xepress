@@ -3,6 +3,7 @@
 namespace Xepress\Tests;
 
 use Xepress\Config;
+use Xepress\Console\Commands;
 use Xepress\Content\ContentExport;
 use Xepress\Content\ContentImport;
 use Xepress\Content\ContentPackage;
@@ -188,6 +189,28 @@ final class CategoriesTest extends TestCase
         $this->assertSame(0, (int)$db->Value('SELECT COUNT(*) FROM pages'));
         $this->assertStringContainsString('href="/site/article/installing-xepress-locally"',
             (string)$db->Value("SELECT body_html FROM articles WHERE slug = 'what-is-xepress'"));
+    }
+
+    /** A site updated to this version but not visited yet: the command line brings the database up to date first. */
+    public function testImportingFromTheCommandLineBeforeTheUpgrade(): void
+    {
+        $this->Install();
+        $pdo = $this->Database()->Pdo();
+        $pdo->exec('DROP INDEX articles_category');
+        $pdo->exec('ALTER TABLE articles DROP COLUMN category_id');
+        $pdo->exec('DROP TABLE categories');
+        $pdo->exec('DELETE FROM schema_history WHERE migration > 0');
+
+        $lines = [];
+        $commands = new Commands($this->Config());
+        $args = [dirname(__DIR__) . '/content/xepress-guide', '--category=xepress', '--no-site', '--no-theme', '--no-menu', '--no-pages'];
+        $this->assertSame(1, $commands->Run('content import', [...$args, '--dry-run'], function (string $l) use (&$lines) { $lines[] = $l; }));
+        $this->assertStringContainsString('needs an upgrade first', implode("\n", $lines));
+
+        $lines = [];
+        $this->assertSame(0, $commands->Run('content import', $args, function (string $l) use (&$lines) { $lines[] = $l; }), implode("\n", $lines));
+        $this->assertStringContainsString('Upgrading the database first', implode("\n", $lines));
+        $this->assertSame(28, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
     }
 
     public function testImportingAndExportingCategories(): void

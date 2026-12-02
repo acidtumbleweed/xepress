@@ -270,7 +270,10 @@ final class Commands
             if (str_starts_with($flag, '--category='))
                 $options['categories'] = array_map(fn($slug) => $slug === 'none' ? '' : $slug, array_map('trim', explode(',', substr($flag, 11))));
 
-        $import = new ContentImport($this->Db(), $this->config, $base, preg_replace('#/index\.php$#', '', $base));
+        $db = $this->CurrentDb($out, in_array('--dry-run', $flags, true));
+        if ($db === null)
+            return 1;
+        $import = new ContentImport($db, $this->config, $base, preg_replace('#/index\.php$#', '', $base));
         $package = ContentPackage::Open($path);
         $dry = in_array('--dry-run', $flags, true);
         $report = $dry ? $import->Plan($package, $options) : $import->Apply($package, $options, null);
@@ -296,7 +299,10 @@ final class Commands
         $target = $args[0] ?? $this->config->storage . '/exports/content-' . gmdate('Y-m-d-His') . '.zip';
         if (!is_dir(dirname($target)) && !@mkdir(dirname($target), 0775, true))
             throw new \RuntimeException("Can't create " . dirname($target) . '.');
-        $export = new ContentExport($this->Db(), $this->config);
+        $db = $this->CurrentDb($out, false);
+        if ($db === null)
+            return 1;
+        $export = new ContentExport($db, $this->config);
         if (str_ends_with(strtolower($target), '.json'))
             file_put_contents($target, $export->Json());
         else
@@ -306,6 +312,25 @@ final class Commands
     }
 
     // endregion
+
+    /**
+     * The database, brought up to date first (as the site does on its first request after an update), so commands
+     * never run against an older schema. A dry run changes nothing: it only says an upgrade is needed (null).
+     */
+    private function CurrentDb(callable $out, bool $dryRun): ?Database
+    {
+        $db = $this->Db();
+        if (!Schema::NeedsUpgrade($db->Pdo(), $db->Driver()))
+            return $db;
+        if ($dryRun)
+        {
+            $out('The database needs an upgrade first (xepress was updated): run `php bin/xepress schema upgrade`, or run this without --dry-run.');
+            return null;
+        }
+        $out('Upgrading the database first:');
+        App::Upgrade($db, $this->config, fn(string $m) => $out("  $m"));
+        return $db;
+    }
 
     private function Db(): Database
     {

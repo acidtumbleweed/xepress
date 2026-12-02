@@ -225,7 +225,9 @@ php bin/xepress content import <pack-name>                 # a pack in content/
 
 Options: `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=guide,news` (see below), and `--base=/blog` when the site doesn't live at the root of its
 domain (`--base=/index.php` without pretty URLs), so links in bodies point to the right place. On a server, run it as
-the web server's user: `sudo -u www-data php bin/xepress content import …`.
+the web server's user: `sudo -u www-data php bin/xepress content import …`. After an update, `import` and `export` bring the
+database up to date first (backed up to `storage/backups/`), as the site does on its first request; `--dry-run` changes
+nothing, so it only says an upgrade is needed.
 
 Problems in the file (a missing title, an unknown media key, a file that isn't in the .zip, a type the library refuses)
 are errors, and nothing is imported until they're fixed. Things it can do without (an unknown key, a link to a page
