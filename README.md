@@ -36,9 +36,12 @@ serves them as a clean, responsive blog.
   - a settings panel that can be hidden for more writing room (remembered per browser);
   - cover images for articles, shown on the home page and the article page;
   - a media library: drag-and-drop uploads (images, PDFs, office documents, audio, video, ZIP and text), image
-    descriptions, copy link and delete; **folders and sub-folders** (files keep their address wherever they're filed,
-    so moving one never breaks a link), moving files by ticking or dragging them onto a folder, search across every
-    folder, and the editors' picker browses folders too;
+    descriptions, copy link and delete; **folders and sub-folders** in a file manager like Windows Explorer: a folder
+    tree, an address bar with back/forward/up, large icons or a sortable details list, a details pane (preview, address,
+    description), click/Ctrl/Shift/box selection, drag and drop of files and folders onto any folder (and files from
+    your computer to upload them there), right-click menus, inline rename (F2), cut and paste (Ctrl+X, Ctrl+V), Delete,
+    and search across every folder. Folders only organise the library: a file keeps its address wherever it's filed,
+    so moving one never breaks a link. The editors' picker browses folders too;
   - a ✎ button first in the admin menu to start a new article from anywhere;
   - drafts, publish, unpublish, scheduled publishing, custom URLs and summaries;
   - delete, site settings and password change;

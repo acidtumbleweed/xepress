@@ -70,6 +70,12 @@ final class MediaRepository
         $this->db->Run('UPDATE media SET alt = ? WHERE id = ?', [$alt, $id]);
     }
 
+    /** The name the library shows (the file's address stays as it was). */
+    public function SetName(int $id, string $name): void
+    {
+        $this->db->Run('UPDATE media SET original_name = ? WHERE id = ?', [$name, $id]);
+    }
+
     public function Delete(int $id): void
     {
         $this->db->Run('DELETE FROM media WHERE id = ?', [$id]);

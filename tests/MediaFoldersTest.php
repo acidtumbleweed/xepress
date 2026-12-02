@@ -36,7 +36,12 @@ final class MediaFoldersTest extends TestCase
     {
         $photos = $this->Folder('Photos');
         $year = $this->Folder('2026', $photos);
-        $this->assertStringContainsString('Library', $this->Get('/admin/media', ['folder' => (string)$year])->body);
+        $page = $this->Get('/admin/media', ['folder' => (string)$year])->body;
+        $this->assertStringContainsString('data-explorer', $page);
+        preg_match('/data-config="([^"]+)"/', $page, $m);
+        $config = json_decode(html_entity_decode($m[1], ENT_QUOTES), true);
+        $this->assertSame($year, $config['folder']);
+        $this->assertSame(['Photos', '2026'], array_column($config['listing']['path'], 'name'));
 
         // Uploads land in the folder they're sent to.
         $this->Upload(['cat.png' => self::Png()], ['folder' => (string)$year]);
@@ -62,6 +67,48 @@ final class MediaFoldersTest extends TestCase
         // Search looks in every folder.
         $found = json_decode($this->Get('/admin/media', ['format' => 'json', 'q' => 'cat'])->body, true);
         $this->assertSame(['cat.png'], array_column($found['files'], 'name'));
+    }
+
+    private function Json(string $route, array $data): array
+    {
+        $data += ['_token' => $this->session->Get('_csrf')];
+        return json_decode($this->app->Handle(new \Xepress\Http\Request('POST', $route, ['format' => 'json'], $data, '/site', '/site'))->body, true);
+    }
+
+    public function testTheFileManagerMovesAndDeletesFoldersAndFiles(): void
+    {
+        $a = $this->Folder('A');
+        $b = $this->Folder('B');
+        $inner = $this->Folder('Inner', $a);
+        $this->Upload(['one.png' => self::Png(), 'two.txt' => "Some notes.\n"]);
+        [$one, $two] = $this->Ids();
+
+        // Folders and files together, dragged onto B.
+        $moved = $this->Json('/admin/media/move', ['folders' => "$a", 'ids' => "$one", 'folder' => (string)$b]);
+        $this->assertTrue($moved['ok']);
+        $this->assertSame(2, $moved['moved']);
+        $this->assertSame($b, (int)$this->Database()->Value('SELECT parent_id FROM media_folders WHERE id = ?', [$a]));
+        $this->assertSame($b, $this->FolderOf($one));
+
+        // Never into itself or a folder inside it.
+        $refused = $this->Json('/admin/media/move', ['folders' => "$b", 'folder' => (string)$inner]);
+        $this->assertFalse($refused['ok']);
+        $this->assertStringContainsString('inside itself', $refused['message']);
+
+        // Renaming a file changes its name, not its address.
+        $path = $this->Database()->Value('SELECT path FROM media WHERE id = ?', [$two]);
+        $renamed = $this->Json("/admin/media/$two", ['name' => 'Notes for later.txt']);
+        $this->assertSame('Notes for later.txt', $renamed['file']['name']);
+        $this->assertSame($path, $this->Database()->Value('SELECT path FROM media WHERE id = ?', [$two]));
+        $this->assertFalse($this->Json("/admin/media/$two", ['name' => '  '])['ok']);
+
+        // Deleting several things: files go, folders' contents move up.
+        $this->Upload(['deep.png' => self::Png()], ['folder' => (string)$inner]);
+        $deep = max($this->Ids());
+        $deleted = $this->Json('/admin/media/delete', ['ids' => "$two", 'folders' => "$inner"]);
+        $this->assertTrue($deleted['ok']);
+        $this->assertNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$two]));
+        $this->assertSame($a, $this->FolderOf($deep), 'the deleted folder\'s file moved up into A');
     }
 
     public function testFolderNamesAndMoves(): void

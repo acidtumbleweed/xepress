@@ -14,8 +14,10 @@ use Xepress\View\Present;
 use Xepress\View\View;
 
 /**
- * Admin → Media: the library of uploaded files, in folders and sub-folders. Folders only organise the library (a
- * file's address never changes), so files can be moved freely. Also answers the pickers (?format=json).
+ * Admin → Media: the library of uploaded files, in folders and sub-folders, as a file manager (public/assets/media.js).
+ * Folders only organise the library (a file's address never changes), so files and folders can be moved freely.
+ *
+ * Every action answers JSON with ?format=json (the file manager and the editors' pickers) and redirects otherwise.
  */
 final class MediaController
 {
@@ -29,64 +31,65 @@ final class MediaController
         private readonly View $view,
     ) {}
 
+    /** The file manager (HTML), or one folder's listing (JSON). */
     public function Index(Request $request): Response
     {
         if ($guard = $this->Guard($request))
             return $request->WantsJson() ? Response::Json(['files' => [], 'folders' => [], 'error' => 'Please sign in again.'], 403) : $guard;
 
         $folderId = $this->FolderParam($request->Query('folder'));
-        $folder = $folderId === null ? null : $this->folders->Find($folderId);
-        if ($folderId !== null && $folder === null)
+        if ($folderId !== null && $this->folders->Find($folderId) === null)
             $folderId = null;
-        $search = trim($request->Query('q'));
-        $imagesOnly = $request->Query('type') === 'images';
-
-        $items = array_map(fn(array $row) => Present::Media($row, $request), $this->media->InFolder($folderId, $imagesOnly, $search));
-        $counts = $this->folders->FileCounts();
-        $folderView = fn(array $f) => ['id' => $f['id'], 'name' => $f['name'], 'count' => $counts[$f['id']] ?? 0,
-            'url' => $request->Url('/admin/media') . '?folder=' . $f['id'], 'subfolders' => count($this->folders->Children($f['id']))];
-        $children = $search === '' ? array_map($folderView, $this->folders->Children($folderId)) : [];
-        $path = array_map(fn(array $f) => ['id' => $f['id'], 'name' => $f['name'], 'url' => $request->Url('/admin/media') . '?folder=' . $f['id']], $this->folders->Path($folderId));
+        $listing = $this->Listing($request, $folderId, trim($request->Query('q')), $request->Query('type') === 'images');
 
         if ($request->WantsJson())
-            return Response::Json(['files' => $items, 'folders' => $children, 'path' => $path, 'folder' => $folderId]);
+            return Response::Json($listing);
 
         $base = $request->Url('/admin/media');
-        $tree = array_map(fn(array $f) => $folderView($f) + ['depth' => $f['depth'], 'path' => $f['path'], 'current' => $f['id'] === $folderId], $this->folders->Tree());
         $totals = $this->media->Totals();
-        return $this->view->Render('admin/media', [
-            'items' => $items,
-            'folders' => $children,
-            'tree' => $tree,
-            'path' => $path,
-            'folder' => $folder === null ? null : ['id' => $folder['id'], 'name' => $folder['name'],
-                'renameAction' => "$base/folders/{$folder['id']}", 'deleteAction' => "$base/folders/{$folder['id']}/delete",
-                'parentUrl' => $folder['parent_id'] === null ? $base : "$base?folder={$folder['parent_id']}", 'parent' => $folder['parent_id'] ?? ''],
-            'folderId' => $folderId ?? '',
-            'atTop' => $folderId === null,
-            'topCount' => $counts[0] ?? 0,
-            'search' => $search,
-            'totals' => ['count' => $totals['count'], 'size' => MediaStore::Bytes($totals['bytes'])],
+        $config = [
+            'folder' => $folderId,
+            'listing' => $listing,
+            'urls' => [
+                'base' => $base, 'upload' => $base . '?format=json', 'folders' => "$base/folders", 'move' => "$base/move",
+                'delete' => "$base/delete", 'file' => "$base/",
+            ],
+            'token' => $this->csrf->Token(),
+            'maxBytes' => $this->store->MaxBytes(),
             'maxSize' => MediaStore::Bytes($this->store->MaxBytes()),
-            'action' => $base . ($folderId === null ? '' : "?folder=$folderId"),
-            'baseUrl' => $base,
-            'folderAction' => "$base/folders",
-            'moveAction' => "$base/move",
-            'folderTargets' => $folder === null ? [] : (function () use ($folder) {
-                $inside = $this->folders->Descendants($folder['id']);
-                $targets = [['id' => '', 'label' => 'Top of the library', 'selected' => $folder['parent_id'] === null]];
-                foreach ($this->folders->Tree() as $f)
-                    if (!in_array($f['id'], $inside, true))
-                        $targets[] = ['id' => $f['id'], 'label' => str_repeat('— ', $f['depth']) . $f['name'], 'selected' => $f['id'] === $folder['parent_id']];
-                return $targets;
-            })(),
-            'moveTargets' => array_merge([['id' => '', 'label' => 'Top of the library']], array_map(fn(array $f) => ['id' => $f['id'], 'label' => str_repeat('— ', $f['depth']) . $f['name']], $this->folders->Tree())),
+        ];
+        return $this->view->Render('admin/media', [
+            'config' => json_encode($config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
+            'totals' => ['count' => $totals['count'], 'size' => MediaStore::Bytes($totals['bytes'])],
+            'maxSize' => $config['maxSize'],
         ]);
     }
 
     /**
-     * Uploads one or more files into the folder in ?folder (or the form's "folder"). The media page posts a normal
-     * form; the editors post with ?format=json and get the stored files back (with any errors) to insert them.
+     * What a folder holds: its folders and files, where it is (path), and the whole tree (for the side panel). With a
+     * search, files from every folder that match.
+     */
+    private function Listing(Request $request, ?int $folderId, string $search, bool $imagesOnly): array
+    {
+        $counts = $this->folders->FileCounts();
+        $folderView = fn(array $f) => [
+            'id' => $f['id'], 'name' => $f['name'], 'parent' => $f['parent_id'], 'count' => $counts[$f['id']] ?? 0,
+            'folders' => count($this->folders->Children($f['id'])),
+        ];
+        return [
+            'folder' => $folderId,
+            'search' => $search,
+            'folders' => $search === '' ? array_map($folderView, $this->folders->Children($folderId)) : [],
+            'files' => array_map(fn(array $row) => Present::Media($row, $request), $this->media->InFolder($folderId, $imagesOnly, $search)),
+            'path' => array_map(fn(array $f) => ['id' => $f['id'], 'name' => $f['name']], $this->folders->Path($folderId)),
+            'tree' => array_map($folderView, array_values($this->folders->All())),
+            'topCount' => $counts[0] ?? 0,
+        ];
+    }
+
+    /**
+     * Uploads one or more files into the folder in "folder" (form or query). The editors and the file manager post
+     * with ?format=json and get the stored files back (with any errors).
      */
     public function Upload(Request $request): Response
     {
@@ -125,31 +128,66 @@ final class MediaController
         return $this->Back($request, $folderId);
     }
 
+    /** A file's description ("alt") and/or display name ("name"; its address doesn't change). */
     public function Update(Request $request, int $id): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $guard;
+            return $this->JsonGuard($request, $guard);
         $row = $this->media->Find($id);
-        if ($row !== null)
-        {
+        if ($row === null)
+            return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
+        if (isset($request->post['alt']))
             $this->media->SetAlt($id, mb_substr($request->Input('alt'), 0, 255));
-            $this->session->Flash('success', 'Description saved.');
+        if (isset($request->post['name']))
+        {
+            $name = mb_substr(trim((string)preg_replace('/[\x00-\x1F\/\\\\]+/u', ' ', $request->Input('name'))), 0, 255);
+            if ($name === '')
+                return $this->Answer($request, false, 'Give the file a name.', $this->Folder($row));
+            $this->media->SetName($id, $name);
         }
-        return $this->Back($request, $row === null || $row['folder_id'] === null ? null : (int)$row['folder_id']);
+        return $this->Answer($request, true, isset($request->post['name']) ? 'Renamed.' : 'Description saved.', $this->Folder($row),
+            ['file' => Present::Media($this->media->Find($id), $request)]);
     }
 
     public function Delete(Request $request, int $id): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $guard;
+            return $this->JsonGuard($request, $guard);
         $row = $this->media->Find($id);
-        if ($row !== null)
+        if ($row === null)
+            return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
+        $this->DeleteFile($row);
+        return $this->Answer($request, true, "Deleted “{$row['original_name']}”.", $this->Folder($row));
+    }
+
+    /**
+     * Deletes several things at once: files ("ids") for good, and folders ("folders"), whose contents move up a level.
+     */
+    public function DeleteMany(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $this->JsonGuard($request, $guard);
+        $files = 0;
+        foreach (self::IdList($request->post['ids'] ?? []) as $id)
         {
-            $this->media->Delete($id);
-            $this->store->Remove($row['path']);
-            $this->session->Flash('success', "Deleted “{$row['original_name']}”.");
+            $row = $this->media->Find($id);
+            if ($row !== null)
+            {
+                $this->DeleteFile($row);
+                $files++;
+            }
         }
-        return $this->Back($request, $row === null || $row['folder_id'] === null ? null : (int)$row['folder_id']);
+        $folders = 0;
+        foreach (self::IdList($request->post['folders'] ?? []) as $id)
+        {
+            if ($this->folders->Find($id) !== null)
+            {
+                $this->folders->Delete($id);
+                $folders++;
+            }
+        }
+        $what = array_filter([$files ? ($files === 1 ? '1 file' : "$files files") : '', $folders ? ($folders === 1 ? '1 folder' : "$folders folders") : '']);
+        return $this->Answer($request, true, 'Deleted ' . (implode(' and ', $what) ?: 'nothing') . '.', $this->FolderParam($request->Input('from')));
     }
 
     // region Folders
@@ -157,18 +195,20 @@ final class MediaController
     public function CreateFolder(Request $request): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $guard;
+            return $this->JsonGuard($request, $guard);
         $parent = $this->FolderParam($request->Input('parent'));
+        $parent = $parent !== null && $this->folders->Find($parent) !== null ? $parent : null;
         try
         {
-            $id = $this->folders->Create($request->Input('name'), $parent !== null && $this->folders->Find($parent) !== null ? $parent : null);
-            $this->session->Flash('success', 'Made the folder “' . $this->folders->Find($id)['name'] . '”.');
-            return $this->Back($request, $id);
+            $id = $this->folders->Create($request->Input('name'), $parent);
+            $name = $this->folders->Find($id)['name'];
+            return $request->WantsJson()
+                ? Response::Json(['ok' => true, 'id' => $id, 'name' => $name])
+                : $this->Answer($request, true, "Made the folder “{$name}”.", $id);
         }
         catch (\InvalidArgumentException $e)
         {
-            $this->session->Flash('danger', $e->getMessage());
-            return $this->Back($request, $parent);
+            return $this->Answer($request, false, $e->getMessage(), $parent);
         }
     }
 
@@ -176,57 +216,101 @@ final class MediaController
     public function UpdateFolder(Request $request, int $id): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403) : $guard;
+            return $this->JsonGuard($request, $guard);
         try
         {
             if (isset($request->post['name']))
                 $this->folders->Rename($id, $request->Input('name'));
             if (isset($request->post['parent']))
                 $this->folders->Move($id, $this->FolderParam($request->Input('parent')));
-            if ($request->WantsJson())
-                return Response::Json(['ok' => true]);
-            $this->session->Flash('success', 'Saved the folder.');
+            return $this->Answer($request, true, 'Saved the folder.', $id);
         }
         catch (\InvalidArgumentException $e)
         {
-            if ($request->WantsJson())
-                return Response::Json(['ok' => false, 'error' => $e->getMessage()], 422);
-            $this->session->Flash('danger', $e->getMessage());
+            return $this->Answer($request, false, $e->getMessage(), $id);
         }
-        return $this->Back($request, $id);
     }
 
     public function DeleteFolder(Request $request, int $id): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $guard;
+            return $this->JsonGuard($request, $guard);
         $folder = $this->folders->Find($id);
         if ($folder === null)
-            return $this->Back($request, null);
+            return $this->Answer($request, false, 'That folder doesn\'t exist anymore.', null);
         $this->folders->Delete($id);
-        $this->session->Flash('success', "Deleted the folder “{$folder['name']}”. What was in it is now " . ($folder['parent_id'] === null ? 'at the top of the library.' : 'in the folder above.'));
-        return $this->Back($request, $folder['parent_id']);
+        return $this->Answer($request, true, "Deleted the folder “{$folder['name']}”. What was in it is now " . ($folder['parent_id'] === null ? 'at the top of the library.' : 'in the folder above.'), $folder['parent_id']);
     }
 
-    /** Files ("ids[]", or "ids" comma-separated) into a folder ("folder"; empty = the top). */
+    /**
+     * Moves files ("ids") and folders ("folders") into a folder ("folder"; empty = the top of the library). A folder
+     * can't go into itself or a folder inside it; those are skipped and said.
+     */
     public function Move(Request $request): Response
     {
         if ($guard = $this->Guard($request, true))
-            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403) : $guard;
-        $ids = $request->post['ids'] ?? [];
-        $ids = is_array($ids) ? $ids : explode(',', (string)$ids);
-        $folder = $this->FolderParam($request->Input('folder'));
-        if ($folder !== null && $this->folders->Find($folder) === null)
-            $folder = null;
-        $moved = $this->media->MoveTo($ids, $folder);
-        if ($request->WantsJson())
-            return Response::Json(['ok' => true, 'moved' => $moved]);
-        $name = $folder === null ? 'the top of the library' : '“' . $this->folders->Find($folder)['name'] . '”';
-        $this->session->Flash($moved > 0 ? 'success' : 'warning', $moved > 0 ? ($moved === 1 ? 'Moved 1 file' : "Moved $moved files") . " to $name." : 'Tick the files to move first.');
-        return $this->Back($request, $this->FolderParam($request->Input('from')));
+            return $this->JsonGuard($request, $guard);
+        $target = $this->FolderParam($request->Input('folder'));
+        if ($target !== null && $this->folders->Find($target) === null)
+            return $this->Answer($request, false, 'That folder doesn\'t exist anymore.', null);
+
+        $moved = $this->media->MoveTo(self::IdList($request->post['ids'] ?? []), $target);
+        $problems = [];
+        foreach (self::IdList($request->post['folders'] ?? []) as $id)
+        {
+            $folder = $this->folders->Find($id);
+            if ($folder === null || $folder['parent_id'] === $target)
+                continue;
+            try
+            {
+                $this->folders->Move($id, $target);
+                $moved++;
+            }
+            catch (\InvalidArgumentException $e)
+            {
+                $problems[] = "“{$folder['name']}”: " . $e->getMessage();
+            }
+        }
+        $name = $target === null ? 'the top of the library' : '“' . $this->folders->Find($target)['name'] . '”';
+        $message = ($moved === 0 ? 'Nothing moved.' : ($moved === 1 ? 'Moved 1 item' : "Moved $moved items") . " to $name.") . ($problems ? ' ' . implode(' ', $problems) : '');
+        return $this->Answer($request, $problems === [] && $moved > 0, $message, $this->FolderParam($request->Input('from')), ['moved' => $moved]);
     }
 
     // endregion
+
+    // region Helpers
+
+    private function DeleteFile(array $row): void
+    {
+        $this->media->Delete((int)$row['id']);
+        $this->store->Remove($row['path']);
+    }
+
+    /** JSON for the file manager, else a flash message and a redirect to $folder. */
+    private function Answer(Request $request, bool $ok, string $message, ?int $folder, array $extra = []): Response
+    {
+        if ($request->WantsJson())
+            return Response::Json(['ok' => $ok, 'message' => $message, 'error' => $ok ? null : $message] + $extra, $ok || isset($extra['moved']) ? 200 : 422);
+        $this->session->Flash($ok ? 'success' : (isset($extra['moved']) && $extra['moved'] > 0 ? 'warning' : 'danger'), $message);
+        return $this->Back($request, $folder);
+    }
+
+    private function JsonGuard(Request $request, Response $guard): Response
+    {
+        return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => $guard->status === 419 ? 'Your session expired: reload the page.' : 'Please sign in again.'], 403) : $guard;
+    }
+
+    private function Folder(array $row): ?int
+    {
+        return $row['folder_id'] === null ? null : (int)$row['folder_id'];
+    }
+
+    /** @return int[] from "1,2,3" or ["1", "2"] */
+    private static function IdList(mixed $value): array
+    {
+        $list = is_array($value) ? $value : explode(',', (string)$value);
+        return array_values(array_unique(array_filter(array_map('intval', $list), fn(int $id) => $id > 0)));
+    }
 
     private function FolderParam(string $value): ?int
     {
@@ -246,4 +330,6 @@ final class MediaController
             return Response::Text('Your session expired. Go back, reload the page and try again.', 419);
         return null;
     }
+
+    // endregion
 }

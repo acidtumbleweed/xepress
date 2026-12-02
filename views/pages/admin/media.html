@@ -2,155 +2,59 @@
     <div class="page-head">
         <div>
             <bulma-title size="3">Media</bulma-title>
-            <p class="has-text-grey">{totals[count]} files · {totals[size]}</p>
-        </div>
-        <form method="get" action="{baseUrl}" class="field has-addons mb-0 media-search">
-            <div class="control"><input class="input is-small" type="search" name="q" value="{search}" placeholder="Search every folder"></div>
-            <div class="control"><button class="button is-small" type="submit">Search</button></div>
-        </form>
-    </div>
-
-    <div class="columns">
-        <aside class="column is-3">
-            <div class="box folder-tree">
-                <a class="folder-link" class:is-current="{atTop}" href="{baseUrl}" data-drop-folder="">
-                    <span class="folder-icon">🗂</span> Library <span class="folder-count">{topCount}</span>
-                </a>
-                <foreach collection="{tree}" as="item">
-                    <a class="folder-link" class:is-current="{item[current]}" href="{item[url]}" style="--depth: {item[depth]}" data-drop-folder="{item[id]}" title="{item[path]}">
-                        <span class="folder-icon">📁</span> <span class="folder-name">{item[name]}</span> <span class="folder-count">{item[count]}</span>
-                    </a>
-                </foreach>
-                <form method="post" action="{folderAction}" class="new-folder">
-                    <csrf-field />
-                    <input type="hidden" name="parent" value="{folderId}">
-                    <div class="field has-addons mb-1">
-                        <div class="control is-expanded"><input class="input is-small" name="name" placeholder="New folder" maxlength="100" required></div>
-                        <div class="control"><button class="button is-small" type="submit">Add</button></div>
-                    </div>
-                    <p class="help"><if cond="{folder}">Inside “{folder[name]}”.<else />At the top of the library.</if> Folders only organise: a file's address never changes, so moving one breaks no links.</p>
-                </form>
-            </div>
-        </aside>
-
-        <div class="column">
-            <if cond="{search}">
-                <div class="notification is-light media-search-note">
-                    Files matching “<strong>{search}</strong>” in every folder. <a href="{baseUrl}">Back to the library</a>
-                </div>
-            <else />
-                <nav class="breadcrumb media-crumbs" aria-label="Folders">
-                    <ul>
-                        <li class:is-active="{atTop}"><a href="{baseUrl}" data-drop-folder="">Library</a></li>
-                        <foreach collection="{path}" as="crumb"><li><a href="{crumb[url]}" data-drop-folder="{crumb[id]}">{crumb[name]}</a></li></foreach>
-                    </ul>
-                </nav>
-                <if cond="{folder}">
-                    <details class="box folder-settings">
-                        <summary class="has-text-weight-semibold">Folder: rename, move or delete</summary>
-                        <div class="folder-settings-body">
-                            <form method="post" action="{folder[renameAction]}" class="field has-addons">
-                                <csrf-field />
-                                <div class="control is-expanded"><input class="input is-small" name="name" value="{folder[name]}" maxlength="100" required aria-label="Folder name"></div>
-                                <div class="control"><button class="button is-small" type="submit">Rename</button></div>
-                            </form>
-                            <form method="post" action="{folder[renameAction]}" class="field has-addons">
-                                <csrf-field />
-                                <div class="control is-expanded"><div class="select is-small is-fullwidth"><select name="parent" aria-label="Move the folder into">
-                                    <foreach collection="{folderTargets}" as="target"><if cond="{target[selected]}"><option value="{target[id]}" selected>Into: {target[label]}</option><else /><option value="{target[id]}">Into: {target[label]}</option></if></foreach>
-                                </select></div></div>
-                                <div class="control"><button class="button is-small" type="submit">Move folder</button></div>
-                            </form>
-                            <form method="post" action="{folder[deleteAction]}" data-confirm="Delete the folder “{folder[name]}”? Its files and folders move up a level; nothing is deleted with it.">
-                                <csrf-field />
-                                <button class="button is-small is-danger is-outlined" type="submit">Delete folder</button>
-                            </form>
-                        </div>
-                    </details>
-                </if>
-            </if>
-
-            <form method="post" action="{action}" enctype="multipart/form-data" class="dropzone box" data-dropzone>
-                <csrf-field />
-                <input type="hidden" name="folder" value="{folderId}">
-                <p class="title is-6 mb-1">Drop files here to upload<if cond="{folder}"> into “{folder[name]}”</if></p>
-                <p class="has-text-grey is-size-7 mb-3">Images, PDFs, office documents, audio, video, ZIP and text files, up to {maxSize} each.</p>
-                <div class="file is-centered is-primary is-small">
-                    <label class="file-label">
-                        <input class="file-input" type="file" name="files[]" multiple data-dropzone-input>
-                        <span class="file-cta"><span class="file-label">Choose files…</span></span>
-                    </label>
-                </div>
-                <noscript><button type="submit" class="button is-primary mt-3">Upload</button></noscript>
-            </form>
-
-            <if cond="{folders}">
-                <div class="folder-grid">
-                    <foreach collection="{folders}" as="sub">
-                        <a class="folder-tile" href="{sub[url]}" data-drop-folder="{sub[id]}">
-                            <span class="folder-tile-icon">📁</span>
-                            <span class="folder-tile-name">{sub[name]}</span>
-                            <span class="is-size-7 has-text-grey">{sub[count]} files<if cond="{sub[subfolders]}"> · {sub[subfolders]} folders</if></span>
-                        </a>
-                    </foreach>
-                </div>
-            </if>
-
-            <form method="post" action="{moveAction}" class="move-bar box" data-move-bar hidden>
-                <csrf-field />
-                <input type="hidden" name="ids" value="" data-move-ids>
-                <input type="hidden" name="from" value="{folderId}">
-                <strong data-move-count>0 selected</strong>
-                <div class="field has-addons mb-0">
-                    <div class="control"><div class="select is-small"><select name="folder" aria-label="Move to">
-                        <foreach collection="{moveTargets}" as="target"><option value="{target[id]}">{target[label]}</option></foreach>
-                    </select></div></div>
-                    <div class="control"><button class="button is-small is-primary" type="submit">Move</button></div>
-                </div>
-                <button type="button" class="button is-small is-white" data-move-clear>Clear</button>
-                <span class="help mb-0">Or drag files onto a folder.</span>
-            </form>
-
-            <div class="media-grid">
-                <foreach collection="{items}" as="item">
-                    <div class="card media-card" id="media-{item[id]}" draggable="true" data-media-id="{item[id]}">
-                        <label class="media-select" title="Select"><input type="checkbox" value="{item[id]}" data-select></label>
-                        <div class="card-image">
-                            <if cond="{item[isImage]}">
-                                <a href="{item[url]}" target="_blank" rel="noopener" draggable="false"><img src="{item[url]}" alt="{item[alt]}" loading="lazy" draggable="false"></a>
-                            <else />
-                                <a href="{item[url]}" class="file-thumb" target="_blank" rel="noopener" draggable="false"><span>{item[type]}</span></a>
-                            </if>
-                        </div>
-                        <div class="card-content">
-                            <p class="media-name" title="{item[name]}">{item[name]}</p>
-                            <p class="is-size-7 has-text-grey">{item[size]}<if cond="{item[dimensions]}"> · {item[dimensions]}</if> · {item[date]}</p>
-                            <if cond="{item[isImage]}">
-                                <form method="post" action="{item[updateUrl]}" class="mt-2">
-                                    <csrf-field />
-                                    <div class="field has-addons">
-                                        <div class="control is-expanded"><input class="input is-small" name="alt" value="{item[alt]}" placeholder="Describe the image" aria-label="Image description"></div>
-                                        <div class="control"><button class="button is-small">Save</button></div>
-                                    </div>
-                                </form>
-                            </if>
-                        </div>
-                        <footer class="card-footer">
-                            <a class="card-footer-item" href="#" data-copy="{item[url]}">Copy link</a>
-                            <form method="post" action="{item[deleteUrl]}" class="card-footer-item" data-confirm="Delete “{item[name]}”? Articles that use it will show a broken image or link.">
-                                <csrf-field />
-                                <button class="button is-ghost is-small has-text-danger">Delete</button>
-                            </form>
-                        </footer>
-                    </div>
-                <else />
-                    <if cond="{folders}"><else />
-                        <p class="has-text-grey"><if cond="{search}">No files match.<else />Nothing here yet: drop files above, or drag files from another folder onto this one in the tree.</if></p>
-                    </if>
-                </foreach>
-            </div>
+            <p class="has-text-grey">{totals[count]} files · {totals[size]} · up to {maxSize} per file</p>
         </div>
     </div>
 
-    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+    <div class="explorer" data-explorer data-config="{config}" tabindex="-1">
+        <div class="explorer-toolbar">
+            <div class="buttons has-addons mb-0">
+                <button type="button" class="button is-small" data-act="back" title="Back (Alt+←)" aria-label="Back">←</button>
+                <button type="button" class="button is-small" data-act="forward" title="Forward (Alt+→)" aria-label="Forward">→</button>
+                <button type="button" class="button is-small" data-act="up" title="Up a folder (Backspace)" aria-label="Up a folder" data-drop-up>↑</button>
+            </div>
+            <nav class="explorer-address" data-address aria-label="Where you are"></nav>
+            <div class="control has-icons-left explorer-search">
+                <input class="input is-small" type="search" placeholder="Search every folder" data-search aria-label="Search every folder">
+                <span class="icon is-small is-left">⌕</span>
+            </div>
+            <div class="buttons mb-0">
+                <button type="button" class="button is-small" data-act="new-folder" title="New folder (Ctrl+Shift+N)">＋ Folder</button>
+                <label class="button is-small is-primary" title="Upload files into this folder (or drop them anywhere here)">
+                    <input type="file" multiple hidden data-upload-input>⇪ Upload
+                </label>
+                <div class="buttons has-addons mb-0" role="group" aria-label="View">
+                    <button type="button" class="button is-small" data-view="grid" title="Large icons">▦</button>
+                    <button type="button" class="button is-small" data-view="list" title="Details">☰</button>
+                </div>
+                <button type="button" class="button is-small" data-act="details" title="Show or hide the details pane">ⓘ</button>
+            </div>
+        </div>
+
+        <div class="explorer-body">
+            <aside class="explorer-tree" data-tree aria-label="Folders"></aside>
+            <section class="explorer-main" data-main aria-label="Files and folders">
+                <div data-items></div>
+                <div class="explorer-marquee" data-marquee hidden></div>
+                <div class="explorer-drop" data-drop-overlay hidden><span>Drop to upload here</span></div>
+            </section>
+            <aside class="explorer-details" data-details aria-label="Details"></aside>
+        </div>
+        <div class="explorer-status" data-status></div>
+
+        <div class="explorer-menu" data-menu role="menu" hidden></div>
+        <div class="explorer-toast" data-toast role="status" hidden></div>
+        <noscript>
+            <p class="p-4">The media library needs JavaScript. To upload without it:</p>
+            <form method="post" action="{base}/admin/media" enctype="multipart/form-data" class="p-4">
+                <csrf-field />
+                <input type="file" name="files[]" multiple> <button type="submit" class="button is-small">Upload</button>
+            </form>
+        </noscript>
+    </div>
+
+    <p class="help mt-3">Folders only organise your library: a file keeps its address wherever it's filed, so moving one never breaks an image or link in your articles.
+        Tips: drag files and folders onto a folder to move them · drop files from your computer to upload · right-click for more · Ctrl+click or drag a box to select several · F2 renames · Ctrl+X then Ctrl+V moves.</p>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/media.js"></script></slot>
 </admin-layout>

@@ -172,6 +172,7 @@ final class App
             ->Post('/admin/media/folders/{id}', fn(array $p) => $mediaAdmin->UpdateFolder($request, (int)$p['id']))
             ->Post('/admin/media/folders/{id}/delete', fn(array $p) => $mediaAdmin->DeleteFolder($request, (int)$p['id']))
             ->Post('/admin/media/move', fn() => $mediaAdmin->Move($request))
+            ->Post('/admin/media/delete', fn() => $mediaAdmin->DeleteMany($request))
             ->Post('/admin/media/{id}', fn(array $p) => $mediaAdmin->Update($request, (int)$p['id']))
             ->Post('/admin/media/{id}/delete', fn(array $p) => $mediaAdmin->Delete($request, (int)$p['id']))
             ->Get('/admin/appearance', fn() => $appearance->Index($request))

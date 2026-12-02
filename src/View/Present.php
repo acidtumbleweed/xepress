@@ -58,6 +58,9 @@ final class Present
             'width' => $row['width'] === null ? null : (int)$row['width'],
             'height' => $row['height'] === null ? null : (int)$row['height'],
             'date' => Clock::Human($row['created_at']),
+            'bytes' => (int)$row['size'],
+            'created' => $row['created_at'],
+            'folder' => isset($row['folder_id']) ? (int)$row['folder_id'] : null,
             'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
             'updateUrl' => $request->Url('/admin/media/' . $row['id']),
         ];
