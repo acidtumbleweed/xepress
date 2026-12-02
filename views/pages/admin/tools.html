@@ -57,5 +57,30 @@ sudo chmod -R g+rwX build storage public/uploads
 sudo find build storage public/uploads -type d -print0 | sudo xargs -0 chmod g+s</pre>
         </if>
     </bulma-box>
+    <bulma-box class="mt-5">
+        <div class="page-head mb-3">
+            <bulma-subtitle size="5">Theme code: recent changes</bulma-subtitle>
+            <if cond="{codeEnabled}">
+                <span class="tag is-light" title="Set 'theme_code' => false in storage/config.php to switch it off.">Changing theme code from the admin: on</span>
+            <else />
+                <span class="tag is-warning is-light">Changing theme code from the admin: off</span>
+            </if>
+        </div>
+        <p class="help mb-3">Every saved, added or deleted theme file, submitted, copied, deleted or activated theme and password confirmation. Saving theme code needs your password (once every 15 minutes); on a server where nobody should change it, add <code>'theme_code' => false,</code> to <code>storage/config.php</code>.</p>
+        <table class="table is-fullwidth is-narrow is-size-7">
+            <tbody>
+                <foreach collection="{log}" as="entry">
+                    <tr class:has-text-danger="{entry[warn]}">
+                        <td class="is-narrow">{entry[when]}</td>
+                        <td><strong>{entry[what]}</strong> <if cond="{entry[subject]}"><code>{entry[subject]}</code></if><br><span class="has-text-grey">{entry[detail]}</span></td>
+                        <td class="is-narrow has-text-grey">{entry[who]}<br>{entry[ip]}</td>
+                    </tr>
+                <else />
+                    <tr><td class="has-text-grey">Nothing yet.</td></tr>
+                </foreach>
+            </tbody>
+        </table>
+    </bulma-box>
+
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
 </admin-layout>

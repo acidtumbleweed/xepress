@@ -41,7 +41,10 @@ serves them as a clean, responsive blog.
     compiled on save (a mistake never takes the site down: it keeps the last good build);
   - **Plugins**: the site's plugin directory. For now, themes: submit a theme `.zip` (it's checked file by file and
     built before it's added), see where each theme came from, and download any theme to share it;
-  - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal.
+  - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
+    changes to theme code;
+  - a theme editor with syntax highlighting (CodeMirror, bundled), phpxe's own syntax picked out, and compile errors
+    marked on their line.
 
 ## Requirements
 
@@ -128,6 +131,25 @@ Database changes apply themselves on the next request, after a backup to `storag
 Copy `storage/` (the SQLite database, `config.php`, and themes you installed or copied) and `public/uploads/` (your
 media).
 
+## Security and theme code
+
+Themes are code that runs in your visitors' browsers, and their templates are compiled to PHP on the server, so
+changing them is guarded more closely than writing articles:
+
+- **No PHP from a theme, ever.** Templates are compiled by phpxe, which refuses PHP tags and escapes all text into
+  string literals (tests feed it hostile templates); theme `.zip` files may only contain templates, CSS, scripts,
+  images and fonts, and are read entry by entry (no path can escape the theme's folder). Built-in themes are
+  read-only in the admin.
+- **Your password, again.** Saving a theme file, adding or deleting one, or submitting a theme needs your password
+  in the last 15 minutes (signing in counts). A stolen session cookie or a script slipped into the admin isn't enough.
+- **A switch only the server can flip.** Add `'theme_code' => false,` to `storage/config.php` (or set
+  `XEPRESS_THEME_CODE=0`) and theme code can't be changed from the admin at all; customizing, layouts and switching
+  themes still work. It isn't an admin setting on purpose: someone in the admin can't turn it back on.
+- **A log of every change.** Admin → Tools lists theme files saved, added and deleted (with fingerprints of the file
+  before and after), themes submitted, copied, deleted and activated, and every password confirmation, failed ones
+  included, with the address they came from. Each theme's editor shows its own history.
+- A theme that doesn't compile never replaces the working one, and the compiler only writes inside `build/themes/`.
+
 ## How it's built
 
 ```
@@ -145,7 +167,7 @@ themes/default/           the default theme; its README is the guide to making t
 themes/broadsheet/        a newspaper-style theme
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
 public/uploads/           media library files, by year/month (PHP is disabled here)
-public/assets/            the admin's CSS and scripts; vendor/ = Jodit, the rich text editor (MIT)
+public/assets/            the admin's CSS and scripts; vendor/ = Jodit (article editor) and CodeMirror (theme editor), MIT
 build/                    compiled phpxe output: the admin, and build/themes/<theme> for each theme
 ```
 
@@ -223,7 +245,6 @@ COMPOSER=composer.local.json composer install
 - Tags and categories, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
 - Plugins beyond themes (features installed the same way), and a shared directory to find themes and plugins
-- A code editor with highlighting in the theme editor
 - Multiple authors and roles
 
 ## License

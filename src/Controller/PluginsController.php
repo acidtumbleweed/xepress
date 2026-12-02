@@ -7,6 +7,7 @@ use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\PluginRepository;
 use Xepress\Security\Auth;
+use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
 use Xepress\Theme\SiteTheme;
@@ -30,6 +31,7 @@ final class PluginsController
         private readonly Csrf $csrf,
         private readonly Session $session,
         private readonly View $view,
+        private readonly CodeGate $gate,
         private readonly bool $realUploads = true,
     ) {
         $this->themes = $site->Themes();
@@ -70,6 +72,8 @@ final class PluginsController
             'maxSize' => ini_get('upload_max_filesize'),
             'starterUrl' => $request->Url('/admin/plugins/themes/default/download'),
             'appearanceUrl' => $request->Url('/admin/appearance'),
+            'codeEnabled' => $this->gate->Enabled(),
+            'confirmed' => $this->gate->Ready(),
         ]);
     }
 
@@ -99,11 +103,18 @@ final class PluginsController
             return $back;
         }
 
+        if (($refused = $this->gate->Check($request, 'theme upload: ' . basename((string)$file['name']))) !== null)
+        {
+            $this->session->Flash('danger', $refused['message']);
+            @unlink($file['tmp_name']);
+            return $back;
+        }
         try
         {
             $result = (new ThemePackage($this->themes))->Install($file['tmp_name'], $request->Input('replace') === '1');
             $theme = $result['theme'];
             $this->plugins->Record($theme, 'upload', $this->auth->User()['id'] ?? null, $result['checksum'], $result['size'], trim($request->Input('notes')));
+            $this->gate->Log($request, 'theme.submit', $theme->slug, ($result['replaced'] ? 'Replaced' : 'Added') . " $theme->name $theme->version from " . basename((string)$file['name']) . ' (sha256 ' . substr($result['checksum'], 0, 12) . ').');
             $this->session->Flash('success', ($result['replaced'] ? "Updated $theme->name to $theme->version." : "Added $theme->name $theme->version to your themes.")
                 . ' Preview it, then activate it in Appearance.');
         }

@@ -6,6 +6,7 @@ use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\MediaRepository;
 use Xepress\Security\Auth;
+use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
 use Xepress\Theme\Blocks;
@@ -31,6 +32,7 @@ final class AppearanceController
         private readonly Csrf $csrf,
         private readonly Session $session,
         private readonly View $view,
+        private readonly CodeGate $gate,
     ) {
         $this->themes = $site->Themes();
     }
@@ -65,8 +67,9 @@ final class AppearanceController
 
     public function Activate(Request $request, string $slug): Response
     {
-        return $this->Act($request, $slug, function (Theme $theme) {
+        return $this->Act($request, $slug, function (Theme $theme) use ($request) {
             $this->site->Activate($theme);
+            $this->gate->Log($request, 'theme.activate', $theme->slug, "Made $theme->name $theme->version the site's theme.");
             return "$theme->name is now your site's theme.";
         });
     }
@@ -86,6 +89,7 @@ final class AppearanceController
             if ($this->site->HasCustomLayout($theme))
                 $this->site->SaveLayout($copy, $this->site->Layout($theme));
             $this->site->SaveCss($copy, $this->site->Css($theme));
+            $this->gate->Log($request, 'theme.copy', $copy->slug, "Copied $theme->name $theme->version as $copy->name.");
             $this->session->Flash('success', "Made $copy->name: a copy you can change. It isn't your site's theme until you activate it.");
             return Response::Redirect($request->Url("/admin/appearance/$copy->slug/editor"));
         }
@@ -109,6 +113,7 @@ final class AppearanceController
         {
             $name = $this->themes->Get($slug)?->name ?? $slug;
             $this->themes->Delete($slug);
+            $this->gate->Log($request, 'theme.delete', $slug, "Deleted $name and its files.");
             $this->session->Flash('success', "Deleted $name.");
         }
         catch (ThemeException $e)
@@ -296,7 +301,11 @@ final class AppearanceController
             'contents' => $contents,
             'readError' => $error,
             'mode' => match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) { 'html' => 'html', 'css' => 'css', 'js' => 'javascript', 'json' => 'json', default => 'text' },
-            'editable' => !$theme->bundled && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), Themes::EDITABLE, true),
+            'editable' => !$theme->bundled && $this->gate->Enabled() && in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), Themes::EDITABLE, true),
+            'codeEnabled' => $this->gate->Enabled(),
+            'confirmed' => $this->gate->Ready(),
+            'confirmAction' => $request->Url('/admin/confirm'),
+            'history' => $this->History($theme, $request),
             'action' => $request->Url("/admin/appearance/$theme->slug/editor"),
             'newAction' => $request->Url("/admin/appearance/$theme->slug/editor/new"),
             'deleteAction' => $request->Url("/admin/appearance/$theme->slug/editor/delete"),
@@ -316,7 +325,15 @@ final class AppearanceController
             return $this->Missing($request);
 
         $path = $request->Input('path');
-        $result = $this->WriteAndBuild($theme, $path, (string)($request->post['contents'] ?? ''));
+        if (($refused = $this->gate->Check($request, "$slug/$path")) !== null)
+        {
+            if ($request->WantsJson())
+                return Response::Json(['saved' => false, 'built' => false, 'message' => $refused['message'], 'error' => null,
+                    'needsConfirm' => $refused['reason'] === CodeGate::CONFIRM, 'off' => $refused['reason'] === CodeGate::OFF], 403);
+            $this->session->Flash('danger', $refused['message']);
+            return Response::Redirect($request->Url("/admin/appearance/$slug/editor") . '?file=' . rawurlencode($path));
+        }
+        $result = $this->WriteAndBuild($theme, $path, (string)($request->post['contents'] ?? ''), $request);
         if ($request->WantsJson())
             return Response::Json($result, $result['saved'] ? 200 : 422);
 
@@ -337,6 +354,11 @@ final class AppearanceController
             $path = (str_ends_with($path, '.html') ? 'components/' : 'assets/') . $path;
         if (pathinfo($path, PATHINFO_EXTENSION) === '' && str_starts_with($path, 'components/'))
             $path .= '.html';
+        if (($refused = $this->gate->Check($request, "$slug/$path")) !== null)
+        {
+            $this->session->Flash('danger', $refused['message']);
+            return Response::Redirect($request->Url("/admin/appearance/$slug/editor"));
+        }
         try
         {
             $existing = array_column($this->themes->Files($theme), 'path');
@@ -349,6 +371,7 @@ final class AppearanceController
                 default => '',
             };
             $this->themes->WriteFile($theme, $path, $starter);
+            $this->gate->Log($request, 'file.new', "$slug/$path", 'Added the file.');
             $this->session->Flash('success', "Created $path.");
         }
         catch (ThemeException $e)
@@ -367,9 +390,16 @@ final class AppearanceController
         if ($theme === null)
             return $this->Missing($request);
         $path = $request->Input('path');
+        if (($refused = $this->gate->Check($request, "$slug/$path")) !== null)
+        {
+            $this->session->Flash('danger', $refused['message']);
+            return Response::Redirect($request->Url("/admin/appearance/$slug/editor") . '?file=' . rawurlencode($path));
+        }
         try
         {
+            $before = is_file("$theme->directory/$path") ? (string)file_get_contents("$theme->directory/$path") : null;
             $this->themes->DeleteFile($theme, $path);
+            $this->gate->Log($request, 'file.delete', "$slug/$path", 'Deleted the file (was ' . \Xepress\Repository\AdminLog::Hash($before) . ').');
             $built = $this->TryBuild($theme);
             $this->session->Flash($built === null ? 'success' : 'warning', "Deleted $path." . ($built === null ? '' : " The theme no longer builds: $built"));
         }
@@ -381,10 +411,11 @@ final class AppearanceController
     }
 
     /** @return array{saved: bool, built: bool, message: string, error: ?string} */
-    private function WriteAndBuild(Theme $theme, string $path, string $contents): array
+    private function WriteAndBuild(Theme $theme, string $path, string $contents, Request $request): array
     {
         try
         {
+            $before = is_file("$theme->directory/$path") ? (string)file_get_contents("$theme->directory/$path") : null;
             $this->themes->WriteFile($theme, $path, $contents);
         }
         catch (ThemeException $e)
@@ -393,6 +424,9 @@ final class AppearanceController
         }
         $theme = $this->themes->Get($theme->slug) ?? $theme;   // theme.json may have changed
         $error = $this->TryBuild($theme);
+        $this->gate->Log($request, 'file.save', "$theme->slug/$path", sprintf('%s → %s, %d bytes; %s.',
+            \Xepress\Repository\AdminLog::Hash($before), \Xepress\Repository\AdminLog::Hash(str_replace("\r\n", "\n", $contents)), strlen($contents),
+            $error === null ? 'built' : 'doesn\'t build'));
         return $error === null
             ? ['saved' => true, 'built' => true, 'message' => "Saved $path and rebuilt the theme.", 'error' => null]
             : ['saved' => true, 'built' => false, 'message' => "Saved $path, but the theme doesn't build, so your site keeps its last good version until it does.", 'error' => $error];
@@ -414,6 +448,32 @@ final class AppearanceController
     // endregion
 
     // region Shared
+
+    /** POST /admin/confirm: the owner confirms their password before changing theme code. */
+    public function Confirm(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403) : $guard;
+        $ok = $this->gate->Confirm($request, (string)($request->post['password'] ?? ''));
+        if ($request->WantsJson())
+            return Response::Json(['ok' => $ok, 'error' => $ok ? null : 'That password isn\'t right.'], $ok ? 200 : 422);
+        $this->session->Flash($ok ? 'success' : 'danger', $ok ? 'Confirmed: you can change theme code for the next 15 minutes.' : 'That password isn\'t right.');
+        $back = $request->Input('back');
+        return Response::Redirect(str_starts_with($back, $request->Url('/admin')) ? $back : $request->Url('/admin/appearance'));
+    }
+
+    /** The last changes to a theme's files, for the editor. */
+    private function History(Theme $theme, Request $request): array
+    {
+        return array_map(fn(array $row) => [
+            'what' => \Xepress\Repository\AdminLog::LABELS[$row['action']] ?? $row['action'],
+            'subject' => str_starts_with($row['subject'], "$theme->slug/") ? substr($row['subject'], strlen($theme->slug) + 1) : $row['subject'],
+            'detail' => $row['detail'],
+            'who' => $row['user'] ?? '',
+            'when' => \Xepress\Database\Clock::Human($row['created_at']) . ' ' . substr($row['created_at'], 11, 5) . ' UTC',
+            'ip' => $row['ip'],
+        ], $this->gate->Recent(10, $theme->slug));
+    }
 
     /** A theme for the theme grid. */
     private function Card(Theme $theme, Request $request): array

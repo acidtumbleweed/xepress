@@ -32,6 +32,19 @@ final class Config
         return $this->installation !== null;
     }
 
+    /**
+     * Whether theme code (templates, CSS, scripts) can be changed from the admin: editing files and adding themes.
+     * On unless storage/config.php says 'theme_code' => false (or XEPRESS_THEME_CODE=0). Deliberately not a setting
+     * in the admin: someone who got into the admin can't switch it back on.
+     */
+    public function ThemeCode(): bool
+    {
+        $env = getenv('XEPRESS_THEME_CODE');
+        if ($env !== false && $env !== '')
+            return !in_array(strtolower($env), ['0', 'false', 'off', 'no'], true);
+        return (bool)($this->installation['theme_code'] ?? true);
+    }
+
     public function Build(): string
     {
         return "$this->root/build";

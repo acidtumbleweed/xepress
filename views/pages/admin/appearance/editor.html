@@ -18,6 +18,27 @@
         </article>
     </if>
 
+    <if cond="{codeEnabled}"><else />
+        <article class="message is-warning"><div class="message-body">
+            <strong>Changing theme code is switched off on this server</strong> (<code>'theme_code' => false</code> in <code>storage/config.php</code>).
+            Themes can still be customized, arranged and activated; their files are read-only.
+        </div></article>
+    </if>
+    <if cond="{editable}"><if cond="{confirmed}"><else />
+        <form method="post" action="{confirmAction}" class="box confirm-box" data-confirm-box>
+            <csrf-field />
+            <div>
+                <p class="has-text-weight-semibold mb-1">Confirm your password to save changes</p>
+                <p class="help mt-0">Theme code runs in your visitors' browsers, so changing it asks for your password (once every 15 minutes).</p>
+            </div>
+            <div class="field has-addons mb-0">
+                <div class="control"><input class="input is-small" type="password" name="password" autocomplete="current-password" placeholder="Your password" required data-confirm-password></div>
+                <div class="control"><button type="submit" class="button is-small is-primary">Confirm</button></div>
+            </div>
+            <p class="help is-danger mb-0" data-confirm-error></p>
+        </form>
+    </if></if>
+
     <div class="editor-shell">
         <aside class="file-tree">
             <foreach collection="{groups}" as="group">
@@ -28,9 +49,10 @@
                     </foreach>
                 </ul>
             </foreach>
-            <if cond="{theme[bundled]}"><else />
+            <if cond="{theme[bundled]}"><else /><if cond="{codeEnabled}">
                 <form method="post" action="{newAction}" class="new-file">
                     <csrf-field />
+                    <if cond="{confirmed}"><else /><input class="input is-small mb-1" type="password" name="password" placeholder="Your password" autocomplete="current-password" required></if>
                     <p class="file-group">New file</p>
                     <div class="field has-addons">
                         <div class="control is-expanded"><input class="input is-small" name="path" placeholder="components/sidebar-card.html" required></div>
@@ -38,7 +60,7 @@
                     </div>
                     <p class="help">A new <code>components/name.html</code> is used as <code>&lt;theme-name /&gt;</code>; <code>overrides/block.html</code> replaces how blocks are drawn.</p>
                 </form>
-            </if>
+            </if></if>
         </aside>
 
         <div class="editor-main">
@@ -69,9 +91,23 @@
                 <form method="post" action="{deleteAction}" class="mt-2" data-confirm="Delete {path}?">
                     <csrf-field />
                     <input type="hidden" name="path" value="{path}">
+                    <if cond="{confirmed}"><else /><input class="input is-small delete-password" type="password" name="password" placeholder="Your password" autocomplete="current-password" required></if>
                     <button type="submit" class="button is-small is-white has-text-danger">Delete this file</button>
                 </form>
             </if></if>
+
+            <if cond="{history}">
+                <details class="box mt-4">
+                    <summary class="has-text-weight-bold">Changes to this theme</summary>
+                    <table class="table is-fullwidth is-narrow is-size-7 mt-3">
+                        <tbody>
+                            <foreach collection="{history}" as="entry">
+                                <tr><td class="is-narrow">{entry[when]}</td><td><strong>{entry[what]}</strong> <code>{entry[subject]}</code><br><span class="has-text-grey">{entry[detail]}</span></td><td class="is-narrow has-text-grey">{entry[who]}<br>{entry[ip]}</td></tr>
+                            </foreach>
+                        </tbody>
+                    </table>
+                </details>
+            </if>
 
             <details class="box mt-4 cheat-sheet">
                 <summary class="has-text-weight-bold">What templates can use</summary>

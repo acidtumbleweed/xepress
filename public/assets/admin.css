@@ -221,3 +221,24 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .button.is-white.has-text-danger { color: var(--bulma-danger) !important; }
 .button.is-white.has-text-grey { color: var(--bulma-text-weak) !important; }
 .dropdown-content .dropdown-item .button.is-white { height: auto; font-size: inherit; color: inherit; }
+
+/* Confirming the password before changing theme code */
+.confirm-box { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; border-left: 4px solid var(--bulma-warning); }
+.delete-password { max-width: 12rem; margin-right: .4rem; }
+
+/* Readable in both schemes (WCAG AA, 4.5:1). Bulma's greys, its pale "is-light" tags and its pink danger text are
+   too faint on one scheme or the other, so the admin uses its own muted and danger text colours and tints tags from
+   the current background instead of painting them white. */
+:root { --xp-muted: #535b6e; --xp-danger-text: #c2183f; }
+@media (prefers-color-scheme: dark) { :root { --xp-muted: #a9b1c2; --xp-danger-text: #ff8aa2; } }
+.has-text-grey, .has-text-grey-light, .admin-footer, .button.is-white.has-text-grey,
+.jodit-status-bar, .jodit-status-bar * { color: var(--xp-muted) !important; }
+.has-text-danger, .help.is-danger, .button.is-white.has-text-danger, .button.is-ghost.has-text-danger { color: var(--xp-danger-text) !important; }
+.button.is-danger.is-outlined { color: var(--xp-danger-text); border-color: var(--xp-danger-text); }
+.button.is-danger.is-outlined:hover { color: #fff; background: var(--xp-danger-text); }
+.tag.is-light { background-color: var(--bulma-scheme-main-ter); color: var(--bulma-text-strong); }
+.tag.is-success.is-light { background-color: color-mix(in srgb, var(--bulma-success) 16%, var(--bulma-scheme-main)); color: color-mix(in srgb, var(--bulma-success) 45%, var(--bulma-text-strong)); }
+.tag.is-danger.is-light { background-color: color-mix(in srgb, var(--bulma-danger) 16%, var(--bulma-scheme-main)); color: var(--xp-danger-text); }
+.tag.is-warning.is-light { background-color: color-mix(in srgb, var(--bulma-warning) 18%, var(--bulma-scheme-main)); color: color-mix(in srgb, var(--bulma-warning) 35%, var(--bulma-text-strong)); }
+.tag.is-info.is-light, .tag.is-link.is-light, .tag.is-primary.is-light { background-color: color-mix(in srgb, var(--bulma-link) 16%, var(--bulma-scheme-main)); color: color-mix(in srgb, var(--bulma-link) 40%, var(--bulma-text-strong)); }
+.tool-card .tag.is-light { background-color: transparent; border: 1px dashed var(--bulma-border); color: var(--xp-muted); }

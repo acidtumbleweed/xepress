@@ -251,6 +251,108 @@ final class ThemeTest extends TestCase
 
     // endregion
 
+    // region Securing theme code
+
+    public function testChangingThemeCodeNeedsARecentPassword(): void
+    {
+        $this->Post('/admin/appearance/default/copy', ['name' => 'Guarded']);
+        $this->session->Set('_confirmed_until', time() - 1);   // the 15 minutes are up
+        $file = "$this->storage/themes/guarded/assets/theme.css";
+        $before = (string)file_get_contents($file);
+
+        $json = fn(array $data) => json_decode($this->app->Handle(new \Xepress\Http\Request('POST', '/admin/appearance/guarded/editor', ['format' => 'json'],
+            $data + ['_token' => $this->session->Get('_csrf'), 'path' => 'assets/theme.css'], '/site', '/site', false, '203.0.113.9'))->body, true);
+
+        $refused = $json(['contents' => 'body { color: red }']);
+        $this->assertFalse($refused['saved']);
+        $this->assertTrue($refused['needsConfirm']);
+        $this->assertSame($before, file_get_contents($file));
+
+        $this->assertFalse($json(['contents' => 'x', 'password' => 'wrong-password'])['saved']);
+        $this->assertTrue($json(['contents' => 'body { color: red }', 'password' => 'correct-horse-battery'])['saved'], 'the password can come with the change');
+        $this->assertTrue($json(['contents' => 'body { color: blue }'])['saved'], 'and lasts a while');
+
+        // The same through /admin/confirm.
+        $this->session->Set('_confirmed_until', time() - 1);
+        $this->assertSame(422, $this->app->Handle(new \Xepress\Http\Request('POST', '/admin/confirm', ['format' => 'json'], ['_token' => $this->session->Get('_csrf'), 'password' => 'nope'], '/site', '/site'))->status);
+        $this->assertSame(200, $this->app->Handle(new \Xepress\Http\Request('POST', '/admin/confirm', ['format' => 'json'], ['_token' => $this->session->Get('_csrf'), 'password' => 'correct-horse-battery'], '/site', '/site'))->status);
+
+        // Uploads and new files ask too.
+        $this->session->Set('_confirmed_until', time() - 1);
+        $this->PostFile('/admin/plugins/themes', 'tiny.zip', $this->Zip(self::ThemeFiles()));
+        $this->assertStringContainsString('Confirm your password', $this->session->TakeFlash()['text'] ?? '');
+        $this->Post('/admin/appearance/guarded/editor/new', ['path' => 'components/sneaky.html']);
+        $this->assertFileDoesNotExist("$this->storage/themes/guarded/components/sneaky.html");
+
+        // Everything is in the log, with the address it came from.
+        $log = $this->Database()->All('SELECT action, subject, ip FROM admin_log ORDER BY id');
+        $actions = array_column($log, 'action');
+        foreach (['theme.copy', 'confirm.failed', 'confirm.ok', 'file.save'] as $action)
+            $this->assertContains($action, $actions);
+        $this->assertContains('203.0.113.9', array_column($log, 'ip'));
+        $this->assertStringContainsString('Saved a theme file', $this->Get('/admin/tools')->body);
+        $this->assertStringContainsString('Changes to this theme', $this->Get('/admin/appearance/guarded/editor', ['file' => 'assets/theme.css'])->body);
+    }
+
+    public function testThemeCodeCanBeSwitchedOffOnTheServer(): void
+    {
+        $this->Post('/admin/appearance/default/copy', ['name' => 'Locked']);
+        putenv('XEPRESS_THEME_CODE=0');
+        try
+        {
+            $this->Boot();
+            $file = "$this->storage/themes/locked/assets/theme.css";
+            $before = (string)file_get_contents($file);
+            $this->Post('/admin/appearance/locked/editor', ['path' => 'assets/theme.css', 'contents' => 'x', 'password' => 'correct-horse-battery']);
+            $this->assertSame($before, file_get_contents($file), 'not even with the password');
+            $this->PostFile('/admin/plugins/themes', 'tiny.zip', $this->Zip(self::ThemeFiles()));
+            $this->assertStringContainsString('switched off', $this->session->TakeFlash()['text'] ?? '');
+            $this->assertDirectoryDoesNotExist("$this->storage/themes/tiny");
+            $this->assertStringContainsString('switched off', $this->Get('/admin/appearance/locked/editor')->body);
+
+            // Customizing and arranging still work: they aren't code.
+            $this->Post('/admin/appearance/locked/customize', ['settings' => ['accent' => '#111111']]);
+            $this->Post('/admin/appearance/locked/activate');
+            $this->assertStringContainsString('--theme-accent: #111111;', $this->Get('/')->body);
+        }
+        finally
+        {
+            putenv('XEPRESS_THEME_CODE');
+        }
+    }
+
+    /** Template text is data: whatever a theme writes, the compiled PHP never runs it. */
+    public function testHostileTemplatesCompileToHarmlessText(): void
+    {
+        $payloads = [
+            "'; \$GLOBALS['xepress_pwned'] = 1; '",
+            "\\'; \$GLOBALS['xepress_pwned'] = 1; //",
+            '"; $GLOBALS["xepress_pwned"] = 1; //',
+            '{$GLOBALS} $x {$x} \x41 \u0041 `id`',
+            "?> <?= 1 ?> <% echo 1 %>",
+        ];
+        $text = '';
+        foreach ($payloads as $payload)
+            $text .= '<p class="p" title="' . htmlspecialchars($payload) . '">' . htmlspecialchars($payload, ENT_NOQUOTES) . "</p>\n";
+        $text = str_replace(['<?=', '<%'], ['&lt;?=', '&lt;%'], $text);   // phpxe refuses PHP tags outright (tested below)
+        $files = ['components/home.html' => "<div>$text</div>"] + self::ThemeFiles();
+        $this->PostFile('/admin/plugins/themes', 'tiny.zip', $this->Zip($files));
+        $this->assertSame('success', $this->session->TakeFlash()['type'] ?? null);
+        $this->Post('/admin/appearance/tiny/activate');
+
+        unset($GLOBALS['xepress_pwned']);
+        $home = $this->Get('/')->body;
+        $this->assertArrayNotHasKey('xepress_pwned', $GLOBALS);
+        $this->assertStringContainsString("\$GLOBALS['xepress_pwned'] = 1;", html_entity_decode($home, ENT_QUOTES));
+        foreach (['<p><?php echo 1; ?></p>', '<p><?= 1 ?></p>', '<script language="php">echo 1;</script>'] as $php)
+        {
+            $this->Post('/admin/appearance/tiny/editor', ['path' => 'components/home.html', 'contents' => $php]);
+            $this->assertStringNotContainsString('<?php echo 1', (string)@file_get_contents(dirname(__DIR__) . '/build/themes/tiny/home.php'), $php);
+        }
+    }
+
+    // endregion
+
     // region Tools
 
     public function testToolsRunTheWebCommandsOnly(): void

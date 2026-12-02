@@ -14,12 +14,14 @@ use Xepress\Database\Schema;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Http\Router;
+use Xepress\Repository\AdminLog;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PluginRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
+use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
 use Xepress\Theme\SiteTheme;
@@ -127,9 +129,10 @@ final class App
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
 
-        $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view);
-        $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view);
-        $plugins = new PluginsController(new PluginRepository($db), $siteTheme, $auth, $csrf, $this->session, $view, $this->realUploads);
+        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
+        $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
+        $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
+        $plugins = new PluginsController(new PluginRepository($db), $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -163,6 +166,7 @@ final class App
             ->Post('/admin/appearance/{slug}/editor', fn(array $p) => $appearance->SaveFile($request, $p['slug']))
             ->Post('/admin/appearance/{slug}/editor/new', fn(array $p) => $appearance->NewFile($request, $p['slug']))
             ->Post('/admin/appearance/{slug}/editor/delete', fn(array $p) => $appearance->DeleteFile($request, $p['slug']))
+            ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
             ->Get('/admin/plugins', fn() => $plugins->Index($request))
             ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))
             ->Get('/admin/plugins/themes/{slug}/download', fn(array $p) => $plugins->DownloadTheme($request, $p['slug']))

@@ -14,7 +14,10 @@
         <div class="column is-5">
             <bulma-box>
                 <bulma-subtitle size="5">Submit a theme</bulma-subtitle>
-                <if cond="{zip}">
+                <if cond="{codeEnabled}"><else />
+                    <article class="message is-warning"><div class="message-body">Adding themes is switched off on this server (<code>'theme_code' => false</code> in <code>storage/config.php</code>).</div></article>
+                </if>
+                <if cond="{zip}"><if cond="{codeEnabled}">
                     <form method="post" action="{action}" enctype="multipart/form-data" data-confirm="">
                         <csrf-field />
                         <div class="file has-name is-fullwidth mb-3" data-file-field>
@@ -28,10 +31,15 @@
                             <textarea class="textarea is-small" name="notes" rows="2" maxlength="2000"></textarea>
                         </bulma-field>
                         <label class="checkbox mb-3 is-size-7"><input type="checkbox" name="replace" value="1"> Replace the installed theme with the same name (an update)</label>
+                        <if cond="{confirmed}"><else />
+                            <bulma-field label="Your password" help="A theme's code runs in your visitors' browsers, so adding one asks for your password (once every 15 minutes).">
+                                <input class="input" type="password" name="password" autocomplete="current-password" required>
+                            </bulma-field>
+                        </if>
                         <div><button type="submit" class="button is-primary" data-busy="Checking…">Check and add the theme</button></div>
                     </form>
                     <p class="help mt-3">At most 20 MB (and {maxSize} by this server's PHP settings). The theme is checked file by file and must build before it's added: nothing changes on your site until you activate it.</p>
-                <else />
+                </if><else />
                     <article class="message is-warning"><div class="message-body">This server's PHP has no zip support, which themes need. Install it (for example <code>sudo apt install php-zip</code>), restart the web server, and come back.</div></article>
                 </if>
             </bulma-box>

@@ -83,6 +83,7 @@ final class InstallController
 
         $this->session->Regenerate();
         $this->session->Set('_user', $userId);
+        $this->session->Set('_confirmed_until', time() + \Xepress\Security\Auth::CONFIRM_SECONDS);   // the password was just typed
         $this->session->Flash('success', 'Welcome to xepress! Write your first article.');
         return Response::Redirect($request->Url('/admin/articles/new'));
     }

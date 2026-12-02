@@ -7,6 +7,7 @@ use Xepress\Console\Commands;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Security\Auth;
+use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
 use Xepress\View\View;
@@ -23,6 +24,7 @@ final class ToolsController
         private readonly Csrf $csrf,
         private readonly Session $session,
         private readonly View $view,
+        private readonly CodeGate $gate,
     ) {}
 
     public function Index(Request $request): Response
@@ -64,6 +66,16 @@ final class ToolsController
             'runAs' => Commands::User(),
             'php' => PHP_VERSION,
             'root' => $this->config->root,
+            'codeEnabled' => $this->gate->Enabled(),
+            'log' => array_map(fn(array $row) => [
+                'what' => \Xepress\Repository\AdminLog::LABELS[$row['action']] ?? $row['action'],
+                'warn' => in_array($row['action'], ['confirm.failed', 'code.refused'], true),
+                'subject' => $row['subject'],
+                'detail' => $row['detail'],
+                'who' => $row['user'] ?? '',
+                'when' => \Xepress\Database\Clock::Human($row['created_at']) . ' ' . substr($row['created_at'], 11, 5) . ' UTC',
+                'ip' => $row['ip'],
+            ], $this->gate->Recent(30)),
         ]);
     }
 

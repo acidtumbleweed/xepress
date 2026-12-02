@@ -18,6 +18,13 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `ThemePackage` (allowlist of files, no PHP, read entry by entry, must build). New block type = `Blocks::Types()`
   + a branch in views/site-components/block.html + the theme README. New setting type = `Fields` + setting-field.html
   + appearance.js `fieldHtml` + the README table.
+- **Theme code changes go through `CodeGate`** (src/Security/CodeGate.php): server switch `Config::ThemeCode()`
+  ('theme_code' in storage/config.php, never an admin setting) + a password confirmation in the last
+  `Auth::CONFIRM_SECONDS` (sign-in and install count; a `password` field in the same POST confirms) + an `admin_log`
+  entry (`AdminLog`). A new action that changes theme code must call `$gate->Check()` and log what it did.
+  Customize/Layout/activate are data, not code: no gate.
+- Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag
+  colours or `has-text-grey-light` as they come (too faint in one scheme). Check new screens in light and dark.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

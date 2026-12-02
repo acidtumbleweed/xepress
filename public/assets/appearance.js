@@ -451,12 +451,42 @@
                     status(codeForm, result.built ? 'Saved and built ✓' : (result.saved ? 'Saved, but it doesn\'t build' : 'Not saved'), result.built ? 'ok' : 'error');
                     errorBox.hidden = !result.error;
                     errorBox.textContent = result.error || '';
-                    if (result.needsConfirm) window.location.reload();
+                    if (result.needsConfirm) askToConfirm(result.message);
                     markError(result.error);
                 })
                 .catch(function () { status(codeForm, 'It didn\'t save: check your connection.', 'error'); })
                 .finally(function () { if (button) button.classList.remove('is-loading'); });
         };
+
+        // Saving theme code needs a recent password confirmation: ask in place, then save again (no work is lost).
+        var confirmBox = document.querySelector('[data-confirm-box]');
+        var askToConfirm = function (message) {
+            status(codeForm, 'Confirm your password to save', 'error');
+            if (!confirmBox) return;
+            confirmBox.hidden = false;
+            confirmBox.querySelector('[data-confirm-error]').textContent = message && message.indexOf('isn') >= 0 ? message : '';
+            confirmBox.scrollIntoView({ block: 'center' });
+            confirmBox.querySelector('[data-confirm-password]').focus();
+        };
+        if (confirmBox) {
+            confirmBox.addEventListener('submit', function (event) {
+                event.preventDefault();
+                var button = confirmBox.querySelector('button');
+                button.classList.add('is-loading');
+                var url = confirmBox.action + (confirmBox.action.indexOf('?') < 0 ? '?' : '&') + 'format=json';
+                fetch(url, { method: 'POST', body: new FormData(confirmBox), credentials: 'same-origin' })
+                    .then(function (response) { return response.json(); })
+                    .then(function (result) {
+                        if (!result.ok) { confirmBox.querySelector('[data-confirm-error]').textContent = result.error || 'That didn\'t work.'; return; }
+                        confirmBox.hidden = true;
+                        confirmBox.querySelector('[data-confirm-password]').value = '';
+                        document.querySelectorAll('input[name=password]:not([data-confirm-password])').forEach(function (input) { input.remove(); });
+                        if (dirty) save(); else status(codeForm, 'Confirmed for 15 minutes', 'ok');
+                    })
+                    .catch(function () { confirmBox.querySelector('[data-confirm-error]').textContent = 'Check your connection and try again.'; })
+                    .finally(function () { button.classList.remove('is-loading'); });
+            });
+        }
 
         // A compile error names "file:line:column": mark that line when it's this file.
         var marked = null;
