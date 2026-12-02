@@ -2,6 +2,8 @@
 //
 // Folders and files load as JSON from MediaController and change without reloading the page. Folders only organise the
 // library: a file's address never changes when it's moved, so nothing here can break a link.
+//
+// Deleting puts things in the recycle bin (state.bin: the same view, read-only, with Restore and Delete forever).
 (function () {
     'use strict';
 
@@ -22,7 +24,8 @@
     };
 
     var state = {
-        folder: cfg.folder,            // the open folder's id, null = the top of the library
+        folder: cfg.folder,            // the open folder's id, null = the top of the library (or of the bin)
+        bin: !!cfg.listing.bin,        // looking in the recycle bin
         listing: cfg.listing,          // { folders, files, path, tree, topCount, search }
         selected: new Set(),           // keys: 'd12' (folder 12), 'f7' (file 7)
         anchor: null,                  // where a Shift+click range starts
@@ -73,6 +76,17 @@
     var folderParam = function (id) { return id == null ? '' : String(id); };
     var keyFolder = function (key) { return key[0] === 'd' ? Number(key.slice(1)) : null; };
     var keyFile = function (key) { return key[0] === 'f' ? Number(key.slice(1)) : null; };
+    var when = function (utc) {
+        if (!utc) return '';
+        var d = new Date(utc.replace(' ', 'T') + 'Z');
+        return isNaN(d) ? utc : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    };
+    var pageUrl = function () {
+        var q = [];
+        if (state.bin) q.push('bin=1');
+        if (state.folder != null) q.push('folder=' + state.folder);
+        return cfg.urls.base + (q.length ? '?' + q.join('&') : '');
+    };
 
     var treeIndex = function () {
         var byId = {}, children = {};
@@ -107,7 +121,7 @@
             return compare(a, b, key === 'size' ? function (f) { return f.count + f.folders; } : function (f) { return f.name; });
         });
         var files = state.listing.files.slice().sort(function (a, b) {
-            return compare(a, b, { name: function (f) { return f.name; }, type: function (f) { return f.type; }, size: function (f) { return f.bytes; }, date: function (f) { return f.created; } }[key]);
+            return compare(a, b, { name: function (f) { return f.name; }, type: function (f) { return f.type; }, size: function (f) { return f.bytes; }, date: function (f) { return state.bin ? f.deleted : f.created; } }[key]);
         });
         return folders.map(function (f) { return { key: 'd' + f.id, folder: f, name: f.name }; })
             .concat(files.map(function (f) { return { key: 'f' + f.id, file: f, name: f.name }; }));
@@ -125,37 +139,47 @@
 
     var load = function (folder, options) {
         options = options || {};
-        var url = cfg.urls.base + '?format=json&folder=' + folderParam(folder) + (state.search ? '&q=' + encodeURIComponent(state.search) : '');
+        var bin = options.bin === undefined ? state.bin : options.bin;
+        var url = cfg.urls.base + '?format=json&folder=' + folderParam(folder) + (bin ? '&bin=1' : (state.search ? '&q=' + encodeURIComponent(state.search) : ''));
         return fetch(url, { credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (listing) {
                 if (listing.error) { toast(listing.error, true); return; }
-                var changedFolder = folder !== state.folder;
+                var changedFolder = folder !== state.folder || !!listing.bin !== state.bin;
                 state.folder = listing.folder;
+                state.bin = !!listing.bin;
+                if (state.bin) state.clipboard = null;
                 state.listing = listing;
                 if (changedFolder || !options.keepSelection) { state.selected.clear(); state.anchor = null; }
                 else state.selected.forEach(function (key) { if (!itemByKey(key)) state.selected.delete(key); });
                 (options.select || []).forEach(function (key) { state.selected.add(key); });
                 listing.path.forEach(function (f) { state.expanded.add(f.id); });
-                if (options.push) history.pushState({ folder: state.folder }, '', cfg.urls.base + (state.folder == null ? '' : '?folder=' + state.folder));
+                if (options.push) history.pushState({ folder: state.folder, bin: state.bin }, '', pageUrl());
                 render();
             });
     };
     var go = function (folder) {
         if (state.search) { state.search = ''; el.search.value = ''; }
-        return load(folder, { push: folder !== state.folder });
+        return load(folder, { push: folder !== state.folder || state.bin, bin: false });
+    };
+    var goBin = function (folder) {
+        if (state.search) { state.search = ''; el.search.value = ''; }
+        folder = folder === undefined ? null : folder;
+        return load(folder, { push: folder !== state.folder || !state.bin, bin: true });
     };
     var refresh = function (select) { return load(state.folder, { keepSelection: true, select: select }); };
     var up = function () {
         if (state.search) { state.search = ''; el.search.value = ''; return load(state.folder); }
         var path = state.listing.path;
-        if (path.length) go(path.length > 1 ? path[path.length - 2].id : null);
+        if (path.length) (state.bin ? goBin : go)(path.length > 1 ? path[path.length - 2].id : null);
     };
     window.addEventListener('popstate', function (event) {
-        var folder = event.state && 'folder' in event.state ? event.state.folder : (new URLSearchParams(location.search).get('folder') || null);
-        load(folder === null ? null : Number(folder));
+        var params = new URLSearchParams(location.search);
+        var folder = event.state && 'folder' in event.state ? event.state.folder : (params.get('folder') || null);
+        var bin = event.state && 'bin' in event.state ? event.state.bin : params.get('bin') === '1';
+        load(folder === null ? null : Number(folder), { bin: !!bin });
     });
-    history.replaceState({ folder: state.folder }, '', location.href);
+    history.replaceState({ folder: state.folder, bin: state.bin }, '', location.href);
 
     // endregion
 
@@ -170,12 +194,21 @@
         root.querySelectorAll('[data-view]').forEach(function (b) { b.classList.toggle('is-selected', b.dataset.view === state.view); b.classList.toggle('is-link', b.dataset.view === state.view); });
         $('[data-act=up]').disabled = !state.listing.path.length && !state.search;
         $('[data-act=details]').classList.toggle('is-selected', state.details);
+        root.classList.toggle('is-bin', state.bin);
+        $('[data-act=new-folder]').disabled = state.bin;
+        el.search.disabled = state.bin;
         root.classList.toggle('has-details', state.details);
         // Redrawing removes the element that had focus: keep the keyboard in the file manager.
         if (!document.activeElement || document.activeElement === document.body) root.focus({ preventScroll: true });
     };
 
     var renderAddress = function () {
+        if (state.bin) {
+            el.address.innerHTML = [{ id: null, name: 'Recycle bin' }].concat(state.listing.path).map(function (p, i) {
+                return (i ? '<span class="explorer-sep">›</span>' : '') + '<button type="button" class="explorer-crumb" data-bin-go="' + folderParam(p.id) + '">' + (i ? '' : '🗑 ') + esc(p.name) + '</button>';
+            }).join('');
+            return;
+        }
         if (state.search) {
             el.address.innerHTML = '<span class="explorer-crumb is-search">Search results for “' + esc(state.search) + '” in every folder</span>';
             return;
@@ -194,15 +227,17 @@
             return list.map(function (f) {
                 var kids = (index.children[f.id] || []).length > 0;
                 var open = state.expanded.has(f.id);
-                return '<li><div class="tree-row' + (f.id === state.folder && !state.search ? ' is-current' : '') + (state.clipboard && state.clipboard.keys.indexOf('d' + f.id) >= 0 ? ' is-cut' : '') + '" style="--depth:' + depth + '" data-go="' + f.id + '" data-drop="' + f.id + '" title="' + esc(pathOf(f.id)) + '">'
+                return '<li><div class="tree-row' + (f.id === state.folder && !state.search && !state.bin ? ' is-current' : '') + (state.clipboard && state.clipboard.keys.indexOf('d' + f.id) >= 0 ? ' is-cut' : '') + '" style="--depth:' + depth + '" data-go="' + f.id + '" data-drop="' + f.id + '" title="' + esc(pathOf(f.id)) + '">'
                     + (kids ? '<button type="button" class="tree-toggle" data-toggle="' + f.id + '" aria-label="' + (open ? 'Collapse' : 'Expand') + '">' + (open ? '▾' : '▸') + '</button>' : '<span class="tree-toggle"></span>')
                     + '<span class="tree-icon">' + (open && kids ? '📂' : '📁') + '</span><span class="tree-name">' + esc(f.name) + '</span><span class="tree-count">' + (f.count || '') + '</span></div>'
                     + (kids && open ? '<ul>' + branch(f.id, depth + 1) + '</ul>' : '') + '</li>';
             }).join('');
         };
-        el.tree.innerHTML = '<ul><li><div class="tree-row' + (state.folder == null && !state.search ? ' is-current' : '') + '" style="--depth:0" data-go="" data-drop="">'
+        el.tree.innerHTML = '<ul><li><div class="tree-row' + (state.folder == null && !state.search && !state.bin ? ' is-current' : '') + '" style="--depth:0" data-go="" data-drop="">'
             + '<span class="tree-toggle"></span><span class="tree-icon">🗂</span><span class="tree-name">Library</span><span class="tree-count">' + (state.listing.topCount || '') + '</span></div>'
-            + '<ul>' + branch(null, 1) + '</ul></li></ul>';
+            + '<ul>' + branch(null, 1) + '</ul></li></ul>'
+            + '<ul class="tree-bin"><li><div class="tree-row' + (state.bin ? ' is-current' : '') + '" style="--depth:0" data-bin-go="" data-drop-bin title="Deleted files and folders: restore them, or delete them for good">'
+            + '<span class="tree-toggle"></span><span class="tree-icon">🗑</span><span class="tree-name">Recycle bin</span><span class="tree-count">' + (state.listing.binCount || '') + '</span></div></li></ul>';
     };
 
     var thumb = function (item, big) {
@@ -216,12 +251,12 @@
         var items = ordered();
         el.main.classList.toggle('is-list', state.view === 'list');
         if (!items.length) {
-            el.items.innerHTML = '<div class="explorer-empty">' + (state.search ? 'No files match “' + esc(state.search) + '”.' : 'This folder is empty.<br><span class="help">Drop files here to upload them, or drag files and folders in from elsewhere.</span>') + '</div>';
+            el.items.innerHTML = '<div class="explorer-empty">' + (state.bin ? (state.folder == null ? 'The recycle bin is empty.<br><span class="help">Files and folders you delete wait here until you restore them or delete them for good.</span>' : 'Nothing else from this folder is in the bin.') : state.search ? 'No files match “' + esc(state.search) + '”.' : 'This folder is empty.<br><span class="help">Drop files here to upload them, or drag files and folders in from elsewhere.</span>') + '</div>';
             return;
         }
         var classes = function (item) { return 'x-item' + (state.selected.has(item.key) ? ' is-selected' : '') + (cut(item.key) ? ' is-cut' : '') + (item.folder ? ' is-folder' : ''); };
         var attrs = function (item) {
-            return ' data-key="' + item.key + '" draggable="true" tabindex="-1"' + (item.folder ? ' data-drop="' + item.folder.id + '"' : '') + ' title="' + esc(item.name) + '"';
+            return ' data-key="' + item.key + '" draggable="' + (state.bin ? 'false' : 'true') + '" tabindex="-1"' + (item.folder ? ' data-drop="' + item.folder.id + '"' : '') + ' title="' + esc(item.name) + '"';
         };
         if (state.view === 'list') {
             var arrow = function (key) { return state.sort.key === key ? (state.sort.dir > 0 ? ' ▲' : ' ▼') : ''; };
@@ -230,7 +265,7 @@
                 + (state.search ? '<th>Folder</th>' : '')
                 + '<th><button type="button" data-sort="type">Type' + arrow('type') + '</button></th>'
                 + '<th class="x-num"><button type="button" data-sort="size">Size' + arrow('size') + '</button></th>'
-                + '<th><button type="button" data-sort="date">Added' + arrow('date') + '</button></th></tr></thead><tbody>'
+                + '<th><button type="button" data-sort="date">' + (state.bin ? 'Deleted' : 'Added') + arrow('date') + '</button></th></tr></thead><tbody>'
                 + items.map(function (item) {
                     var f = item.file;
                     return '<tr class="' + classes(item) + '"' + attrs(item) + '>'
@@ -238,7 +273,7 @@
                         + (state.search ? '<td class="x-dim">' + esc(f ? pathOf(f.folder) : '') + '</td>' : '')
                         + '<td class="x-dim">' + (item.folder ? 'Folder' : esc(f.type) + (f.isImage ? ' image' : ' file')) + '</td>'
                         + '<td class="x-num x-dim">' + (item.folder ? (function (n) { return n + (n === 1 ? ' item' : ' items'); })(item.folder.count + item.folder.folders) : esc(f.size)) + '</td>'
-                        + '<td class="x-dim">' + (item.folder ? '' : esc(f.date)) + '</td></tr>';
+                        + '<td class="x-dim">' + (state.bin ? esc(when((item.folder || f).deleted)) : item.folder ? '' : esc(f.date)) + '</td></tr>';
                 }).join('') + '</tbody></table>';
         } else {
             el.items.innerHTML = '<div class="x-grid">' + items.map(function (item) {
@@ -250,6 +285,7 @@
 
     var renderDetails = function () {
         if (!state.details) { el.details.innerHTML = ''; return; }
+        if (state.bin) { el.details.innerHTML = binDetails(); return; }
         var keys = Array.from(state.selected);
         var html;
         if (keys.length === 0) {
@@ -291,6 +327,36 @@
         el.details.innerHTML = html;
     };
 
+    var binButtons = '<div class="buttons mt-3"><button type="button" class="button is-small is-primary" data-do="restore">Restore</button>'
+        + '<button type="button" class="button is-small is-danger is-outlined" data-do="purge">Delete forever</button></div>';
+    var binDetails = function () {
+        var keys = Array.from(state.selected);
+        if (keys.length === 0) {
+            var l = state.listing;
+            return '<div class="x-detail-icon">🗑</div><p class="x-detail-name">' + esc(state.folder == null ? 'Recycle bin' : l.path[l.path.length - 1].name) + '</p>'
+                + (state.folder == null
+                    ? '<p class="x-dim">' + (l.binFiles === 1 ? '1 file' : (l.binFiles || 0) + ' files') + ' · ' + esc(l.binSize || '0 B') + '</p>'
+                        + '<p class="help mt-3">Deleted files still work where they\'re used until they\'re deleted for good. Restore puts things back where they were.</p>'
+                        + (l.binCount ? '<button type="button" class="button is-small is-danger is-outlined mt-3" data-do="empty">Empty the recycle bin</button>' : '')
+                    : '<p class="help mt-3">What was in this folder when it was deleted. Restoring something from inside puts it back where it was if that folder is in the library, else at the top.</p>');
+        }
+        if (keys.length === 1 && itemByKey(keys[0])) {
+            var item = itemByKey(keys[0]);
+            if (item.folder)
+                return '<div class="x-detail-icon">📁</div><p class="x-detail-name">' + esc(item.name) + '</p>'
+                    + '<p class="x-dim">' + item.folder.count + ' files · ' + item.folder.folders + ' folders</p>'
+                    + '<p class="x-dim">Deleted ' + esc(when(item.folder.deleted)) + '</p>'
+                    + '<div class="buttons mt-3"><button type="button" class="button is-small" data-do="open">Open</button></div>' + binButtons;
+            var f = item.file;
+            return '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
+                + '<p class="x-detail-name">' + esc(f.name) + '</p>'
+                + '<p class="x-dim">' + esc(f.type) + (f.isImage ? ' image' : ' file') + ' · ' + esc(f.size) + (f.dimensions ? ' · ' + esc(f.dimensions) : '') + '</p>'
+                + '<p class="x-dim">Deleted ' + esc(when(f.deleted)) + (f.folder != null && state.folder == null ? ' from “' + esc(pathOf(f.folder)) + '”' : '') + '</p>'
+                + '<div class="buttons mt-3"><a class="button is-small" href="' + esc(f.url) + '" target="_blank" rel="noopener">Open ↗</a></div>' + binButtons;
+        }
+        return '<div class="x-detail-icon">🗃</div><p class="x-detail-name">' + keys.length + ' items selected</p>' + binButtons;
+    };
+
     var renderStatus = function () {
         var items = ordered().length, chosen = state.selected.size;
         var text = items + (items === 1 ? ' item' : ' items');
@@ -298,6 +364,7 @@
             var size = Array.from(state.selected).reduce(function (n, key) { var it = itemByKey(key); return n + (it && it.file ? it.file.bytes : 0); }, 0);
             text += ' · ' + chosen + ' selected' + (size ? ' (' + bytes(size) + ')' : '');
         }
+        if (state.bin) text += ' in the recycle bin';
         if (state.clipboard) text += ' · ' + state.clipboard.keys.length + ' cut: open a folder and press Ctrl+V to move ' + (state.clipboard.keys.length === 1 ? 'it' : 'them') + ' there';
         el.status.textContent = text;
     };
@@ -393,7 +460,7 @@
     var open = function (key) {
         var item = itemByKey(key);
         if (!item) return;
-        if (item.folder) go(item.folder.id);
+        if (item.folder) (state.bin ? goBin : go)(item.folder.id);
         else window.open(item.file.url, '_blank', 'noopener');
     };
 
@@ -411,16 +478,32 @@
             .then(function () { state.clipboard = null; return refresh(); });
     };
 
+    /** In the library: to the recycle bin (no question: it can be undone). In the bin: for good. */
     var remove = function (keys) {
+        if (!keys.length) return;
+        if (state.bin) { purge(keys); return; }
+        var parts = foldersAndFiles(keys);
+        post(cfg.urls.delete, { ids: parts.ids.join(','), folders: parts.folders.join(','), from: folderParam(state.folder) }).then(function () { refresh(); });
+    };
+    var restore = function (keys) {
+        if (!keys.length) return;
+        var parts = foldersAndFiles(keys);
+        post(cfg.urls.restore, { ids: parts.ids.join(','), folders: parts.folders.join(',') }).then(function () { refresh(); });
+    };
+    var purge = function (keys) {
         if (!keys.length) return;
         var parts = foldersAndFiles(keys);
         var what = [];
         if (parts.ids.length) what.push(parts.ids.length === 1 ? 'this file' : parts.ids.length + ' files');
-        if (parts.folders.length) what.push(parts.folders.length === 1 ? 'this folder' : parts.folders.length + ' folders');
-        var note = parts.ids.length ? '\n\nFiles are deleted for good: articles that use them will show a broken image or link.' : '';
-        if (parts.folders.length) note += '\n\nWhat\'s inside a deleted folder moves up a level; it isn\'t deleted.';
-        if (!confirm('Delete ' + what.join(' and ') + '?' + note)) return;
-        post(cfg.urls.delete, { ids: parts.ids.join(','), folders: parts.folders.join(','), from: folderParam(state.folder) }).then(function () { refresh(); });
+        if (parts.folders.length) what.push(parts.folders.length === 1 ? 'this folder and everything in it' : parts.folders.length + ' folders and everything in them');
+        if (!confirm('Delete ' + what.join(' and ') + ' for good?\n\nThe files are removed from the server: articles and pages that use them will show a broken image or link. This can\'t be undone.')) return;
+        post(cfg.urls.purge, { ids: parts.ids.join(','), folders: parts.folders.join(',') }).then(function () { refresh(); });
+    };
+    var emptyBin = function () {
+        var l = state.listing;
+        if (!l.binCount) return;
+        if (!confirm('Empty the recycle bin?\n\n' + (l.binFiles === 1 ? '1 file' : l.binFiles + ' files') + ' (' + l.binSize + ') and every deleted folder will be removed for good. Articles and pages that use them will show a broken image or link. This can\'t be undone.')) return;
+        post(cfg.urls.purge, { all: '1' }).then(function () { goBin(null); });
     };
 
     var rename = function (key) {
@@ -454,7 +537,7 @@
     };
 
     var newFolder = function () {
-        if (state.search) return;
+        if (state.search || state.bin) return;
         var names = state.listing.folders.map(function (f) { return f.name.toLowerCase(); });
         var name = 'New folder';
         for (var n = 2; names.indexOf(name.toLowerCase()) >= 0; n++) name = 'New folder (' + n + ')';
@@ -467,6 +550,7 @@
     var upload = function (files, target) {
         files = Array.prototype.slice.call(files || []);
         if (!files.length) return;
+        if (state.bin && target === undefined) { toast('Open a folder in the library to upload into it.', true); return; }
         var big = files.filter(function (f) { return f.size > cfg.maxBytes; });
         if (big.length) toast(big.map(function (f) { return f.name; }).join(', ') + ' ' + (big.length === 1 ? 'is' : 'are') + ' larger than ' + cfg.maxSize + ' and can\'t be uploaded.', true);
         files = files.filter(function (f) { return f.size <= cfg.maxBytes; });
@@ -488,20 +572,21 @@
     };
 
     var cutKeys = function (keys) {
-        if (!keys.length) return;
+        if (!keys.length || state.bin) return;
         state.clipboard = { keys: keys.slice() };
         renderItems(); renderTree(); renderStatus();
         toast('Cut ' + (keys.length === 1 ? '1 item' : keys.length + ' items') + ': open a folder and press Ctrl+V (or right-click → Paste).');
     };
     var paste = function (target) {
-        if (!state.clipboard) return;
+        if (!state.clipboard || (state.bin && target === undefined)) return;
         moveTo(state.clipboard.keys, target === undefined ? state.folder : target);
     };
 
     // Buttons in the toolbar and the details pane
     root.addEventListener('click', function (event) {
-        var button = event.target.closest('[data-act], [data-view], [data-do], [data-go], [data-toggle]');
+        var button = event.target.closest('[data-act], [data-view], [data-do], [data-go], [data-bin-go], [data-toggle]');
         if (!button || event.target.closest('[data-menu]')) return;
+        if (button.dataset.binGo !== undefined) { goBin(button.dataset.binGo === '' ? null : Number(button.dataset.binGo)); return; }
         if (button.dataset.toggle) {
             event.stopPropagation();
             var id = Number(button.dataset.toggle);
@@ -520,8 +605,11 @@
             case 'new-folder': newFolder(); break;
             case 'details': state.details = !state.details; store.set('details', state.details); render(); break;
             case 'open': if (keys.length === 1) open(keys[0]); break;
-            case 'rename': if (keys.length === 1) rename(keys[0]); break;
+            case 'rename': if (keys.length === 1 && !state.bin) rename(keys[0]); break;
             case 'delete': remove(keys); break;
+            case 'restore': restore(keys); break;
+            case 'purge': purge(keys); break;
+            case 'empty': emptyBin(); break;
             case 'cut': cutKeys(keys); break;
             case 'copy': if (keys.length === 1) copyLink(keys[0]); break;
             case 'alt':
@@ -546,6 +634,9 @@
     // region Drag and drop: moving inside the library, and uploading from the computer
 
     var dropTarget = function (event) {
+        var bin = event.target.closest('[data-drop-bin]');
+        if (bin) return { node: bin, bin: true };
+        if (state.bin) return null;
         var node = event.target.closest('[data-drop]');
         if (!node && event.target.closest('[data-drop-up]')) {
             var path = state.listing.path;
@@ -558,7 +649,7 @@
 
     root.addEventListener('dragstart', function (event) {
         var node = event.target.closest && event.target.closest('[data-key]');
-        if (!node) return;
+        if (!node || state.bin) return;
         if (!state.selected.has(node.dataset.key)) { state.anchor = node.dataset.key; select([node.dataset.key]); }
         state.drag = Array.from(state.selected);
         event.dataTransfer.effectAllowed = 'move';
@@ -575,12 +666,14 @@
         if (state.drag) {
             if (!target) return;
             var keys = state.drag;
+            if (target.bin) { event.preventDefault(); event.dataTransfer.dropEffect = 'move'; target.node.classList.add('is-drop-target'); return; }
             var bad = target.folder !== null && keys.some(function (k) { var id = keyFolder(k); return id !== null && inside(target.folder, id); });
             if (bad) { event.dataTransfer.dropEffect = 'none'; return; }
             event.preventDefault();
             event.dataTransfer.dropEffect = 'move';
             target.node.classList.add('is-drop-target');
         } else {
+            if (state.bin || (target && target.bin)) return;
             event.preventDefault();
             event.dataTransfer.dropEffect = 'copy';
             if (target && !target.node.closest('[data-address]')) target.node.classList.add('is-drop-target');
@@ -597,10 +690,11 @@
         if (dragged) {
             event.preventDefault();
             state.drag = null;
-            if (target) moveTo(dragged, target.folder);
+            if (target && target.bin) remove(dragged);
+            else if (target) moveTo(dragged, target.folder);
             return;
         }
-        if (hasFiles(event)) {
+        if (hasFiles(event) && !state.bin && !(target && target.bin)) {
             event.preventDefault();
             upload(event.dataTransfer.files, target ? target.folder : state.folder);
         }
@@ -631,6 +725,35 @@
         var node = event.target.closest('[data-key]');
         var treeNode = event.target.closest('.tree-row, .explorer-crumb');
         event.preventDefault();
+        if (state.bin) {
+            if (node) {
+                if (!state.selected.has(node.dataset.key)) { state.anchor = node.dataset.key; select([node.dataset.key]); }
+                var picked = Array.from(state.selected), single = picked.length === 1 ? itemByKey(picked[0]) : null;
+                menuTarget = { keys: picked };
+                showMenu(event.clientX, event.clientY, [
+                    ['open', single && single.folder ? 'Open' : 'Open in a new tab', 'Enter', !single],
+                    '-',
+                    ['restore', 'Restore', ''],
+                    ['purge', 'Delete forever', 'Del']
+                ]);
+            } else {
+                menuTarget = { keys: [] };
+                showMenu(event.clientX, event.clientY, [
+                    ['select-all', 'Select all', 'Ctrl+A'],
+                    ['empty', 'Empty the recycle bin', '', !state.listing.binCount],
+                    '-',
+                    ['view-grid', 'View: large icons', ''],
+                    ['view-list', 'View: details', ''],
+                    ['refresh', 'Refresh', '']
+                ]);
+            }
+            return;
+        }
+        if (treeNode && treeNode.hasAttribute('data-drop-bin')) {
+            menuTarget = { keys: [] };
+            showMenu(event.clientX, event.clientY, [['bin', 'Open', ''], ['empty', 'Empty the recycle bin', '', !state.listing.binCount]]);
+            return;
+        }
         if (node) {
             if (!state.selected.has(node.dataset.key)) { state.anchor = node.dataset.key; select([node.dataset.key]); }
             var keys = Array.from(state.selected), one = keys.length === 1 ? itemByKey(keys[0]) : null;
@@ -645,7 +768,7 @@
                 ['copy', 'Copy link', '', !(one && one.file)],
                 ['download', 'Download', '', !(one && one.file)],
                 '-',
-                ['delete', 'Delete', 'Del']
+                ['delete', 'Move to the recycle bin', 'Del']
             ]);
         } else if (treeNode) {
             var folder = treeNode.dataset.drop === '' ? null : Number(treeNode.dataset.drop);
@@ -687,6 +810,10 @@
                 var a = document.createElement('a'); a.href = item.file.url; a.download = item.file.name; document.body.appendChild(a); a.click(); a.remove();
                 break;
             case 'delete': remove(t.keys); break;
+            case 'restore': restore(t.keys); break;
+            case 'purge': purge(t.keys); break;
+            case 'empty': emptyBin(); break;
+            case 'bin': goBin(null); break;
             case 'new-folder': newFolder(); break;
             case 'new-in': go(t.folder).then(newFolder); break;
             case 'upload': el.upload.click(); break;
@@ -724,7 +851,7 @@
         else if (ctrl && k.toLowerCase() === 'x') { cutKeys(keys); event.preventDefault(); }
         else if (ctrl && k.toLowerCase() === 'v') { paste(); event.preventDefault(); }
         else if (k === 'Delete') { remove(keys); event.preventDefault(); }
-        else if (k === 'F2') { if (keys.length === 1) rename(keys[0]); event.preventDefault(); }
+        else if (k === 'F2') { if (keys.length === 1 && !state.bin) rename(keys[0]); event.preventDefault(); }
         else if (k === 'Enter') { if (keys.length === 1) open(keys[0]); event.preventDefault(); }
         else if (k === 'Backspace' || (event.altKey && k === 'ArrowUp')) { up(); event.preventDefault(); }
         else if (event.altKey && k === 'ArrowLeft') { history.back(); event.preventDefault(); }

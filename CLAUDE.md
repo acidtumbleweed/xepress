@@ -38,6 +38,9 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `category` on articles/feed pages/menu items (`categories`, a list, on feed pages), `category:<slug>` links, import option `categories` (a list of slugs =
   only those articles; CLI `--category=`).
 - **Media folders** are virtual (`media_folders`, `media.folder_id`): never move files on disk when filing them.
+  Deleting = the **recycle bin** (`deleted_at` on media/media_folders; a folder takes everything inside with the same
+  time, so Restore brings back exactly that); only Purge/Empty removes files (`MediaStore::Remove`). Every query for
+  the library, pickers, totals, search, export and import reuse must skip binned rows (`deleted_at IS NULL`).
 - **Plugins** (`src/Plugin/`, docs/PLUGINS.md): folders with plugin.json + PHP; `Plugins` loads the enabled ones
   (list in storage/plugins.json; safe mode = none) on every request into a `Registry` via `Api`. Everything a plugin
   may do goes through `Api`: never hand plugins the Database, sessions, users' rows or Config. A failing Register()

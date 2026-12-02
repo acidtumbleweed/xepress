@@ -17,6 +17,9 @@ use Xepress\View\View;
  * Admin → Media: the library of uploaded files, in folders and sub-folders, as a file manager (public/assets/media.js).
  * Folders only organise the library (a file's address never changes), so files and folders can be moved freely.
  *
+ * Deleting puts files and folders in the recycle bin (?bin=1): a folder goes with everything inside it, files stay on
+ * disk (and keep working where they're used) until the bin is emptied or they're deleted from it for good.
+ *
  * Every action answers JSON with ?format=json (the file manager and the editors' pickers) and redirects otherwise.
  */
 final class MediaController
@@ -38,9 +41,14 @@ final class MediaController
             return $request->WantsJson() ? Response::Json(['files' => [], 'folders' => [], 'error' => 'Please sign in again.'], 403) : $guard;
 
         $folderId = $this->FolderParam($request->Query('folder'));
-        if ($folderId !== null && $this->folders->Find($folderId) === null)
-            $folderId = null;
-        $listing = $this->Listing($request, $folderId, trim($request->Query('q')), $request->Query('type') === 'images');
+        if ($request->Query('bin') === '1')
+            $listing = $this->BinListing($request, $folderId !== null && $this->folders->FindBinned($folderId) !== null ? $folderId : null);
+        else
+        {
+            if ($folderId !== null && $this->folders->Find($folderId) === null)
+                $folderId = null;
+            $listing = $this->Listing($request, $folderId, trim($request->Query('q')), $request->Query('type') === 'images');
+        }
 
         if ($request->WantsJson())
             return Response::Json($listing);
@@ -52,7 +60,7 @@ final class MediaController
             'listing' => $listing,
             'urls' => [
                 'base' => $base, 'upload' => $base . '?format=json', 'folders' => "$base/folders", 'move' => "$base/move",
-                'delete' => "$base/delete", 'file' => "$base/",
+                'delete' => "$base/delete", 'file' => "$base/", 'restore' => "$base/restore", 'purge' => "$base/purge",
             ],
             'token' => $this->csrf->Token(),
             'maxBytes' => $this->store->MaxBytes(),
@@ -84,7 +92,47 @@ final class MediaController
             'path' => array_map(fn(array $f) => ['id' => $f['id'], 'name' => $f['name']], $this->folders->Path($folderId)),
             'tree' => array_map($folderView, array_values($this->folders->All())),
             'topCount' => $counts[0] ?? 0,
+            'bin' => false,
+            'binCount' => $this->BinCount(),
         ];
+    }
+
+    /**
+     * What's in the recycle bin: at its top (null), what was deleted from the library; in a binned folder, what was
+     * in it. Files carry when they were deleted.
+     */
+    private function BinListing(Request $request, ?int $folderId): array
+    {
+        $counts = $this->folders->FileCounts();
+        $binned = $this->folders->AllBinned();
+        $folderView = fn(array $f) => [
+            'id' => $f['id'], 'name' => $f['name'], 'parent' => $f['parent_id'], 'count' => $counts[$f['id']] ?? 0,
+            'folders' => count($this->folders->Children($f['id'])),
+        ];
+        $binFolder = fn(array $f) => [
+            'id' => $f['id'], 'name' => $f['name'], 'parent' => $f['parent_id'], 'deleted' => $f['deleted_at'],
+            'count' => count($this->media->BinnedIn($f['id'], $binned)), 'folders' => count($this->folders->BinnedIn($f['id'])),
+        ];
+        $totals = $this->media->BinTotals();
+        return [
+            'folder' => $folderId,
+            'search' => '',
+            'bin' => true,
+            'folders' => array_map($binFolder, $this->folders->BinnedIn($folderId)),
+            'files' => array_map(fn(array $row) => Present::Media($row, $request) + ['deleted' => $row['deleted_at']], $this->media->BinnedIn($folderId, $binned)),
+            'path' => array_map(fn(array $f) => ['id' => $f['id'], 'name' => $f['name']], $this->folders->BinPath($folderId)),
+            'tree' => array_map($folderView, array_values($this->folders->All())),
+            'topCount' => $counts[0] ?? 0,
+            'binCount' => $this->BinCount(),
+            'binFiles' => $totals['count'],
+            'binSize' => MediaStore::Bytes($totals['bytes']),
+        ];
+    }
+
+    /** Things at the top of the bin (a deleted folder counts once, whatever's inside it). */
+    private function BinCount(): int
+    {
+        return count($this->folders->BinnedIn(null)) + count($this->media->BinnedIn(null, $this->folders->AllBinned()));
     }
 
     /**
@@ -153,30 +201,21 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        $row = $this->media->Find($id);
+        $row = $this->media->FindLive($id);
         if ($row === null)
             return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
-        $this->DeleteFile($row);
-        return $this->Answer($request, true, "Deleted “{$row['original_name']}”.", $this->Folder($row));
+        $this->media->Bin([$id]);
+        return $this->Answer($request, true, "Moved “{$row['original_name']}” to the recycle bin.", $this->Folder($row));
     }
 
     /**
-     * Deletes several things at once: files ("ids") for good, and folders ("folders"), whose contents move up a level.
+     * Puts several things in the recycle bin at once: files ("ids") and folders ("folders", with everything inside).
      */
     public function DeleteMany(Request $request): Response
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        $files = 0;
-        foreach (self::IdList($request->post['ids'] ?? []) as $id)
-        {
-            $row = $this->media->Find($id);
-            if ($row !== null)
-            {
-                $this->DeleteFile($row);
-                $files++;
-            }
-        }
+        $files = $this->media->Bin(self::IdList($request->post['ids'] ?? []));
         $folders = 0;
         foreach (self::IdList($request->post['folders'] ?? []) as $id)
         {
@@ -186,8 +225,83 @@ final class MediaController
                 $folders++;
             }
         }
-        $what = array_filter([$files ? ($files === 1 ? '1 file' : "$files files") : '', $folders ? ($folders === 1 ? '1 folder' : "$folders folders") : '']);
-        return $this->Answer($request, true, 'Deleted ' . (implode(' and ', $what) ?: 'nothing') . '.', $this->FolderParam($request->Input('from')));
+        $what = self::Things($files, $folders);
+        return $this->Answer($request, true, $what === '' ? 'Nothing to delete.' : "Moved $what to the recycle bin.", $this->FolderParam($request->Input('from')));
+    }
+
+    /**
+     * Takes files ("ids") and folders ("folders") out of the recycle bin, back where they were (the top of the
+     * library when that folder is gone or still in the bin).
+     */
+    public function Restore(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $this->JsonGuard($request, $guard);
+        $files = 0;
+        foreach (self::IdList($request->post['ids'] ?? []) as $id)
+        {
+            $row = $this->media->Find($id);
+            if ($row === null || $row['deleted_at'] === null)
+                continue;
+            $folder = $row['folder_id'] !== null && $this->folders->Find((int)$row['folder_id']) !== null ? (int)$row['folder_id'] : null;
+            $this->media->Restore($id, $folder);
+            $files++;
+        }
+        $folders = 0;
+        foreach (self::IdList($request->post['folders'] ?? []) as $id)
+        {
+            if ($this->folders->FindBinned($id) !== null)
+            {
+                $this->folders->Restore($id);
+                $folders++;
+            }
+        }
+        $what = self::Things($files, $folders);
+        return $this->Answer($request, $what !== '', $what === '' ? 'Nothing to restore: it isn\'t in the bin anymore.' : "Restored $what.", null, ['bin' => true]);
+    }
+
+    /**
+     * Deletes for good: files ("ids") and folders ("folders", with everything inside) from the recycle bin, or the
+     * whole bin ("all" = 1). Their files are removed from the server: pages using them lose them.
+     */
+    public function Purge(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $this->JsonGuard($request, $guard);
+        if ($request->Input('all') === '1')
+        {
+            $folderIds = $this->folders->AllBinned();
+            $fileRows = $this->media->AllBinned();
+        }
+        else
+        {
+            $folderIds = [];
+            foreach (self::IdList($request->post['folders'] ?? []) as $id)
+                if ($this->folders->FindBinned($id) !== null)
+                    array_push($folderIds, ...$this->folders->AllInside($id));
+            $fileRows = [];
+            foreach (self::IdList($request->post['ids'] ?? []) as $id)
+                if (($row = $this->media->Find($id)) !== null && $row['deleted_at'] !== null)
+                    $fileRows[] = $row;
+        }
+        $folderIds = array_values(array_unique($folderIds));
+        $gone = [];
+        foreach ([...$fileRows, ...$this->media->InFolders($folderIds)] as $row)
+        {
+            if (isset($gone[$row['id']]))
+                continue;
+            $gone[$row['id']] = true;
+            $this->DeleteFile($row);
+        }
+        $this->folders->Purge($folderIds);
+        $what = self::Things(count($gone), count($folderIds));
+        return $this->Answer($request, true, $what === '' ? 'The bin is already empty.' : "Deleted $what for good.", null, ['bin' => true]);
+    }
+
+    /** "2 files and 1 folder" ('' for nothing) */
+    private static function Things(int $files, int $folders): string
+    {
+        return implode(' and ', array_filter([$files ? ($files === 1 ? '1 file' : "$files files") : '', $folders ? ($folders === 1 ? '1 folder' : "$folders folders") : '']));
     }
 
     // region Folders
@@ -239,7 +353,7 @@ final class MediaController
         if ($folder === null)
             return $this->Answer($request, false, 'That folder doesn\'t exist anymore.', null);
         $this->folders->Delete($id);
-        return $this->Answer($request, true, "Deleted the folder “{$folder['name']}”. What was in it is now " . ($folder['parent_id'] === null ? 'at the top of the library.' : 'in the folder above.'), $folder['parent_id']);
+        return $this->Answer($request, true, "Moved the folder “{$folder['name']}” and everything in it to the recycle bin.", $folder['parent_id']);
     }
 
     /**
@@ -292,6 +406,8 @@ final class MediaController
         if ($request->WantsJson())
             return Response::Json(['ok' => $ok, 'message' => $message, 'error' => $ok ? null : $message] + $extra, $ok || isset($extra['moved']) ? 200 : 422);
         $this->session->Flash($ok ? 'success' : (isset($extra['moved']) && $extra['moved'] > 0 ? 'warning' : 'danger'), $message);
+        if (!empty($extra['bin']))
+            return Response::Redirect($request->Url('/admin/media') . '?bin=1');
         return $this->Back($request, $folder);
     }
 

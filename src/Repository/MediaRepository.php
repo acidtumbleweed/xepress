@@ -42,6 +42,7 @@ final class MediaRepository
         }
         if ($imagesOnly)
             $where[] = "mime LIKE 'image/%'";
+        $where[] = 'deleted_at IS NULL';
         return $this->db->All('SELECT * FROM media WHERE ' . implode(' AND ', $where) . ' ORDER BY created_at DESC, id DESC', $params);
     }
 
@@ -51,18 +52,25 @@ final class MediaRepository
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
         if ($ids === [])
             return 0;
-        return $this->db->Run('UPDATE media SET folder_id = ? WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [$folder, ...$ids]);
+        return $this->db->Run('UPDATE media SET folder_id = ? WHERE deleted_at IS NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [$folder, ...$ids]);
     }
 
+    /** A file, in the library or in the bin (its address works either way). */
     public function Find(int $id): ?array
     {
         return $this->db->One('SELECT * FROM media WHERE id = ?', [$id]);
     }
 
+    /** A file in the library (not in the bin). */
+    public function FindLive(int $id): ?array
+    {
+        return $this->db->One('SELECT * FROM media WHERE id = ? AND deleted_at IS NULL', [$id]);
+    }
+
     /** @return array<int, array> Newest first, optionally only images. */
     public function All(bool $imagesOnly = false): array
     {
-        return $this->db->All('SELECT * FROM media' . ($imagesOnly ? " WHERE mime LIKE 'image/%'" : '') . ' ORDER BY created_at DESC, id DESC');
+        return $this->db->All('SELECT * FROM media WHERE deleted_at IS NULL' . ($imagesOnly ? " AND mime LIKE 'image/%'" : '') . ' ORDER BY created_at DESC, id DESC');
     }
 
     public function SetAlt(int $id, string $alt): void
@@ -76,15 +84,70 @@ final class MediaRepository
         $this->db->Run('UPDATE media SET original_name = ? WHERE id = ?', [$name, $id]);
     }
 
+    /** Removes the row for good (the caller removes the file). */
     public function Delete(int $id): void
     {
         $this->db->Run('DELETE FROM media WHERE id = ?', [$id]);
     }
 
-    /** @return array{count: int, bytes: int} */
+    /** @return array{count: int, bytes: int} files in the library (not the bin) */
     public function Totals(): array
     {
-        $row = $this->db->One('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM media');
+        $row = $this->db->One('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM media WHERE deleted_at IS NULL');
         return ['count' => (int)$row['c'], 'bytes' => (int)$row['b']];
     }
+
+    // region Recycle bin
+
+    /** Puts files in the bin. Returns how many went. */
+    public function Bin(array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($id) => $id > 0)));
+        if ($ids === [])
+            return 0;
+        return $this->db->Run('UPDATE media SET deleted_at = ? WHERE deleted_at IS NULL AND id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', [Clock::Now(), ...$ids]);
+    }
+
+    /**
+     * Binned files directly in a place in the bin: null = the bin's top (files whose folder is in the library or the
+     * top of it), else a binned folder.
+     *
+     * @param int[] $binnedFolders every folder in the bin
+     */
+    public function BinnedIn(?int $folder, array $binnedFolders): array
+    {
+        if ($folder !== null)
+            return $this->db->All('SELECT * FROM media WHERE deleted_at IS NOT NULL AND folder_id = ? ORDER BY deleted_at DESC, id DESC', [$folder]);
+        $rows = $this->db->All('SELECT * FROM media WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id DESC');
+        return array_values(array_filter($rows, fn(array $r) => $r['folder_id'] === null || !in_array((int)$r['folder_id'], $binnedFolders, true)));
+    }
+
+    /** Takes a file out of the bin, into $folder (null = the top). */
+    public function Restore(int $id, ?int $folder): void
+    {
+        $this->db->Run('UPDATE media SET deleted_at = NULL, folder_id = ? WHERE id = ?', [$folder, $id]);
+    }
+
+    /** @return array<int, array> every file in these folders, binned or not (for purging them) */
+    public function InFolders(array $folders): array
+    {
+        if ($folders === [])
+            return [];
+        return $this->db->All('SELECT * FROM media WHERE folder_id IN (' . implode(',', array_fill(0, count($folders), '?')) . ')', array_values($folders));
+    }
+
+    /** @return array<int, array> every file in the bin */
+    public function AllBinned(): array
+    {
+        return $this->db->All('SELECT * FROM media WHERE deleted_at IS NOT NULL');
+    }
+
+    /** @return array{count: int, bytes: int} files in the bin */
+    public function BinTotals(): array
+    {
+        $row = $this->db->One('SELECT COUNT(*) AS c, COALESCE(SUM(size), 0) AS b FROM media WHERE deleted_at IS NOT NULL');
+        return ['count' => (int)$row['c'], 'bytes' => (int)$row['b']];
+    }
+
+    // endregion
 }

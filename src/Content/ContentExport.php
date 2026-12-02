@@ -52,7 +52,7 @@ final class ContentExport
         $keys = [];
         $files = [];
         $data['media'] = [];
-        foreach ($this->db->All('SELECT * FROM media ORDER BY id') as $row)
+        foreach ($this->db->All('SELECT * FROM media WHERE deleted_at IS NULL ORDER BY id') as $row)
         {
             $file = $this->config->Uploads() . '/' . $row['path'];
             if (!is_file($file))

@@ -135,7 +135,11 @@ final class AdminTest extends TestCase
         $this->Post('/admin/media/' . $rows[0]['id'], ['alt' => 'A beach']);
         $this->assertSame('A beach', $this->Database()->Value('SELECT alt FROM media WHERE id = ?', [$rows[0]['id']]));
 
+        // Deleting puts it in the recycle bin (the file stays until it's purged).
         $this->Post('/admin/media/' . $rows[0]['id'] . '/delete');
+        $this->assertFileExists("$this->storage/uploads/{$rows[0]['path']}");
+        $this->assertSame(1, (int)$this->Database()->Value('SELECT COUNT(*) FROM media WHERE deleted_at IS NULL'));
+        $this->Post('/admin/media/purge', ['ids' => (string)$rows[0]['id']]);
         $this->assertFileDoesNotExist("$this->storage/uploads/{$rows[0]['path']}");
         $this->assertSame(1, (int)$this->Database()->Value('SELECT COUNT(*) FROM media'));
     }

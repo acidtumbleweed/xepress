@@ -8,8 +8,8 @@ A content system's database changes as the software grows: a new feature needs a
 | `articles` | each article: slug, title, summary, cleaned HTML body, word count, status, publish date, author, cover, category |
 | `categories` | each category: slug, name, description, parent, sort order, position |
 | `pages` | each page: slug, title, kind (page or feed), body, description, status, options (a feed's category and page size) |
-| `media` | each file in the library: its path on disk, name, type, size, dimensions, description, folder |
-| `media_folders` | the library's virtual folders, each with its parent |
+| `media` | each file in the library: its path on disk, name, type, size, dimensions, description, folder, and `deleted_at` while it's in the recycle bin |
+| `media_folders` | the library's virtual folders, each with its parent (and `deleted_at` while in the recycle bin) |
 | `settings` | named values: the site's title and tagline, the active theme, each theme's settings, layout and Additional CSS, the menu, the front page, plugins' settings and storage |
 | `plugins` | the directory of themes the site knows: where each came from, its status, and the fingerprint of the `.zip` it came in |
 | `admin_log` | the record of code changes, password confirmations and imports |

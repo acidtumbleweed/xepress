@@ -168,7 +168,7 @@ final class ContentController
 
     private function Render(Request $request, ?array $check, ?array $result): Response
     {
-        $counts = ['pages' => (int)$this->db->Value('SELECT COUNT(*) FROM pages'), 'articles' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'), 'media' => (int)$this->db->Value('SELECT COUNT(*) FROM media')];
+        $counts = ['pages' => (int)$this->db->Value('SELECT COUNT(*) FROM pages'), 'articles' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'), 'media' => (int)$this->db->Value('SELECT COUNT(*) FROM media WHERE deleted_at IS NULL')];
         $plan = $check['plan'] ?? null;
         return $this->view->Render('admin/content', [
             'packs' => array_values(array_map(fn(array $p) => ['name' => $p['name'], 'title' => $p['title'], 'summary' => $p['summary']], ContentPackage::Bundled($this->config->root))),

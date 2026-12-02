@@ -39,7 +39,7 @@ serves them as a clean, responsive blog.
   - a settings panel that can be hidden for more writing room (remembered per browser);
   - cover images for articles, shown on the home page and the article page;
   - a media library: drag-and-drop uploads (images, PDFs, office documents, audio, video, ZIP and text), image
-    descriptions, copy link and delete; **folders and sub-folders** in a file manager like Windows Explorer: a folder
+    descriptions, copy link, a **recycle bin** (restore, or delete for good); **folders and sub-folders** in a file manager like Windows Explorer: a folder
     tree, an address bar with back/forward/up, large icons or a sortable details list, a details pane (preview, address,
     description), click/Ctrl/Shift/box selection, drag and drop of files and folders onto any folder (and files from
     your computer to upload them there), right-click menus, inline rename (F2), cut and paste (Ctrl+X, Ctrl+V), Delete,

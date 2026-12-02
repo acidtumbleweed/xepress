@@ -215,6 +215,9 @@ final class CategoriesTest extends TestCase
         $pdo->exec('DROP INDEX articles_category');
         $pdo->exec('ALTER TABLE articles DROP COLUMN category_id');
         $pdo->exec('DROP TABLE categories');
+        $pdo->exec('DROP INDEX media_deleted');
+        $pdo->exec('ALTER TABLE media DROP COLUMN deleted_at');
+        $pdo->exec('ALTER TABLE media_folders DROP COLUMN deleted_at');
         $pdo->exec('DELETE FROM schema_history WHERE migration > 0');
 
         $lines = [];

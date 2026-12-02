@@ -378,7 +378,7 @@ final class ContentImport
     private function ExistingMedia(string $name, string $bytes): ?array
     {
         $hash = sha1($bytes);
-        foreach ($this->db->All('SELECT id, path FROM media WHERE original_name = ? AND size = ?', [$name, strlen($bytes)]) as $row)
+        foreach ($this->db->All('SELECT id, path FROM media WHERE original_name = ? AND size = ? AND deleted_at IS NULL', [$name, strlen($bytes)]) as $row)
         {
             $file = $this->config->Uploads() . '/' . $row['path'];
             if (is_file($file) && sha1_file($file) === $hash)

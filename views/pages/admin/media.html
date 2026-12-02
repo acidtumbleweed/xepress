@@ -20,7 +20,7 @@
             </div>
             <div class="buttons mb-0">
                 <button type="button" class="button is-small" data-act="new-folder" title="New folder (Ctrl+Shift+N)">＋ Folder</button>
-                <label class="button is-small is-primary" title="Upload files into this folder (or drop them anywhere here)">
+                <label class="button is-small is-primary explorer-upload" title="Upload files into this folder (or drop them anywhere here)">
                     <input type="file" multiple hidden data-upload-input>⇪ Upload
                 </label>
                 <div class="buttons has-addons mb-0" role="group" aria-label="View">
@@ -54,6 +54,7 @@
     </div>
 
     <p class="help mt-3">Folders only organise your library: a file keeps its address wherever it's filed, so moving one never breaks an image or link in your articles.
+        Deleted files and folders go to the 🗑 Recycle bin (at the bottom of the folder list), where you can restore them or delete them for good; until then they keep working wherever they're used.
         Tips: drag files and folders onto a folder to move them · drop files from your computer to upload · right-click for more · Ctrl+click or drag a box to select several · F2 renames · Ctrl+X then Ctrl+V moves.</p>
 
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/media.js"></script></slot>

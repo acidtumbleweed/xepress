@@ -8,7 +8,7 @@ This was a deliberate choice. Every picture in every article is an address. If f
 
 - **Moving never breaks anything.** Reorganise as often as you like.
 - **Renaming a folder is instant**, however many files it holds.
-- **Deleting a folder never loses files.** Its files and sub-folders move up into its parent first.
+- **Deleting a folder never loses files by accident.** It goes to the recycle bin with everything in it, and can be restored in one click.
 
 The help line under the library says it in one sentence: a file keeps its address wherever it's filed.
 
@@ -25,7 +25,7 @@ The help line under the library says it in one sentence: a file keeps its addres
 - **New folder** (or **Ctrl+Shift+N**) makes a folder inside the current one, with its name ready to type. Press Enter to keep it, or Escape to cancel.
 - **Rename** a file or folder with **F2**, or from the right-click menu.
 - **Move** files and folders by **dragging** them onto a folder, in the main area or in the tree. Or **cut** them (**Ctrl+X**), open the destination and **paste** (**Ctrl+V**). A cut item is shown faded until you paste. Escape cancels.
-- **Delete** with the **Delete** key or the menu, after a confirmation. A deleted folder's contents move up to its parent. A deleted file is gone for good (see [The media library](article:the-media-library)).
+- **Delete** with the **Delete** key or the menu. Files and folders go to the **🗑 Recycle bin** (a folder with everything in it), where you can restore them or delete them for good (see [The media library](article:the-media-library)). You can also drag things onto the Recycle bin in the tree.
 - **Upload** into the current folder with the Upload button, or by dropping files from your computer onto the page.
 
 ## Selecting
@@ -51,7 +51,8 @@ Right-click on:
 
 - **a file**: open in a new tab, download, copy its link, rename, cut, delete;
 - **a folder**: open, new folder inside, rename, cut, delete;
-- **an empty spot**: new folder, paste into this folder, upload files.
+- **an empty spot**: new folder, paste into this folder, upload files;
+- **something in the recycle bin**: open, restore, delete forever; an empty spot there offers **Empty the recycle bin**.
 
 Each menu shows its keyboard shortcut beside the action, so the menus teach you the keys.
 

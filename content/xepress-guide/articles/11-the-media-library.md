@@ -37,13 +37,21 @@ Select a file to see its details beside the list:
 - a **Description** for images (their alternative text): what screen readers say and browsers show when a picture can't load. Set it once here, and the editor fills it in each time you insert the picture;
 - **Open ↗** and **Download**;
 - **Rename**: the name shown in the library and used for download links. The address doesn't change;
-- **Delete**.
+- **Delete** (to the recycle bin).
 
 To move a file into another folder, drag it there or cut and paste it (see the next article).
 
-## Deleting
+## Deleting and the recycle bin
 
-Deleting a file removes it from the library and from the disk, after asking. It can't be undone, and articles that used it will show a broken picture, because xepress doesn't track where every file is used. Before deleting something old, check the articles that might use it, or simply leave it: unused files cost only disk space.
+Deleting a file or a folder moves it to the **🗑 Recycle bin**, at the bottom of the folder tree. Nothing is removed from the server yet: the files keep their addresses, so articles that use them still show them, and you can **Restore** anything back to where it was.
+
+In the bin you can:
+
+- **open a deleted folder** to see what was in it (read-only);
+- **Restore** files and folders. A folder comes back with everything that went in with it. If its old place is gone, or a folder with the same name is there now, it comes back at the top of the library, or with " (2)" after its name;
+- **Delete forever** the ones you pick, or **Empty the recycle bin**. This removes the files from the server and can't be undone. Articles that used them will then show a broken picture, because xepress doesn't track where every file is used.
+
+Deleted files don't count in the library's totals or show up in searches and pickers, but they still take disk space until the bin is emptied.
 
 ## Pictures and performance
 

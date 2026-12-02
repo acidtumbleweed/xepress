@@ -102,13 +102,15 @@ final class MediaFoldersTest extends TestCase
         $this->assertSame($path, $this->Database()->Value('SELECT path FROM media WHERE id = ?', [$two]));
         $this->assertFalse($this->Json("/admin/media/$two", ['name' => '  '])['ok']);
 
-        // Deleting several things: files go, folders' contents move up.
+        // Deleting several things puts them in the recycle bin, a folder with what's in it.
         $this->Upload(['deep.png' => self::Png()], ['folder' => (string)$inner]);
         $deep = max($this->Ids());
         $deleted = $this->Json('/admin/media/delete', ['ids' => "$two", 'folders' => "$inner"]);
         $this->assertTrue($deleted['ok']);
-        $this->assertNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$two]));
-        $this->assertSame($a, $this->FolderOf($deep), 'the deleted folder\'s file moved up into A');
+        $this->assertStringContainsString('recycle bin', $deleted['message']);
+        $this->assertNotNull($this->Database()->Value('SELECT deleted_at FROM media WHERE id = ?', [$two]));
+        $this->assertNotNull($this->Database()->Value('SELECT deleted_at FROM media WHERE id = ?', [$deep]));
+        $this->assertSame($inner, $this->FolderOf($deep), 'it stays in its folder, in the bin');
     }
 
     public function testFolderNamesAndMoves(): void
@@ -127,21 +129,92 @@ final class MediaFoldersTest extends TestCase
         $this->assertSame(['name' => 'Customers', 'parent_id' => null], $row);
     }
 
-    public function testDeletingAFolderKeepsWhatsInIt(): void
+    public function testDeletedFoldersGoToTheRecycleBinWithEverythingInThem(): void
     {
         $outer = $this->Folder('Outer');
         $inner = $this->Folder('Inner', $outer);
         $deep = $this->Folder('Deep', $inner);
-        $this->Folder('Deep', $outer);   // the same name, one level up
         $this->Upload(['a.png' => self::Png()], ['folder' => (string)$inner]);
-        [$file] = $this->Ids();
+        $this->Upload(['b.png' => self::Png()], ['folder' => (string)$deep]);
+        $this->Upload(['loose.png' => self::Png()]);
+        [$a, $b, $loose] = $this->Ids();
+        $path = fn(int $id) => "$this->storage/uploads/" . $this->Database()->Value('SELECT path FROM media WHERE id = ?', [$id]);
 
+        // A file deleted earlier from inside the folder keeps its own place in the bin.
+        $this->Json('/admin/media/delete', ['ids' => "$a"]);
+        $this->Database()->Run("UPDATE media SET deleted_at = '2026-01-01 00:00:00' WHERE id = ?", [$a]);   // a while ago
         $this->Post("/admin/media/folders/$inner/delete");
-        $this->assertSame($outer, $this->FolderOf($file), 'its files move up');
-        $this->assertFileExists("$this->storage/uploads/" . $this->Database()->Value('SELECT path FROM media WHERE id = ?', [$file]));
-        $moved = $this->Database()->One('SELECT name, parent_id FROM media_folders WHERE id = ?', [$deep]);
-        $this->assertSame($outer, (int)$moved['parent_id'], 'and its folders');
-        $this->assertSame('Deep (2)', $moved['name'], 'renamed rather than clashing');
+        $this->assertStringContainsString('recycle bin', $this->session->TakeFlash()['text'] ?? '');
+
+        // Gone from the library, everything inside it too; the files are still there.
+        $library = $this->Listing(['folder' => (string)$outer]);
+        $this->assertSame([], $library['folders']);
+        $this->assertSame([], array_values(array_intersect([$inner, $deep], array_column($library['tree'], 'id'))));
+        $this->assertNotContains($b, array_column($this->Listing(['q' => 'b'])['files'], 'id'), 'search skips the bin');
+        $this->assertFileExists($path($b));
+        $this->assertSame(1, $library['binCount'], 'the folder counts once, with what was in it');
+
+        // The bin's top: the folder, not what's in it.
+        $bin = $this->Listing(['bin' => '1']);
+        $this->assertTrue($bin['bin']);
+        $this->assertSame(['Inner'], array_column($bin['folders'], 'name'));
+        $this->assertSame([], $bin['files']);
+        $this->assertSame(1, $bin['binCount']);
+        $this->assertSame(2, $bin['binFiles']);
+        // Inside the deleted folder, read-only.
+        $inside = $this->Listing(['bin' => '1', 'folder' => (string)$inner]);
+        $this->assertSame(['Deep'], array_column($inside['folders'], 'name'));
+        $this->assertSame([$a], array_column($inside['files'], 'id'));
+        $this->assertSame([['id' => $inner, 'name' => 'Inner']], $inside['path']);
+
+        // Moving and uploading into a binned folder isn't possible.
+        $this->assertFalse($this->Json('/admin/media/move', ['ids' => "$loose", 'folder' => (string)$inner])['ok']);
+
+        // Restoring the folder brings back what went in with it, not the file deleted before.
+        $this->Folder('Inner', $outer);   // the name's been taken since
+        $restored = $this->Json('/admin/media/restore', ['folders' => "$inner"]);
+        $this->assertTrue($restored['ok']);
+        $row = $this->Database()->One('SELECT name, parent_id, deleted_at FROM media_folders WHERE id = ?', [$inner]);
+        $this->assertSame(['name' => 'Inner (2)', 'parent_id' => $outer, 'deleted_at' => null], $row);
+        $this->assertNull($this->Database()->Value('SELECT deleted_at FROM media_folders WHERE id = ?', [$deep]));
+        $this->assertNull($this->Database()->Value('SELECT deleted_at FROM media WHERE id = ?', [$b]));
+        $this->assertNotNull($this->Database()->Value('SELECT deleted_at FROM media WHERE id = ?', [$a]));
+        $this->assertSame([$a], array_column($this->Listing(['bin' => '1'])['files'], 'id'), 'and is now at the top of the bin');
+        // ... which now restores into the folder it came from.
+        $this->Json('/admin/media/restore', ['ids' => "$a"]);
+        $this->assertSame($inner, $this->FolderOf($a));
+        $this->assertNull($this->Database()->Value('SELECT deleted_at FROM media WHERE id = ?', [$a]));
+
+        // A file whose folder is gone comes back at the top.
+        $this->Json('/admin/media/delete', ['ids' => "$a"]);
+        $this->Json('/admin/media/delete', ['folders' => "$inner"]);
+        $this->Json('/admin/media/restore', ['ids' => "$a"]);
+        $this->assertNull($this->FolderOf($a));
+
+        // Deleting for good removes the files from disk, the folder and everything inside it.
+        $this->Json('/admin/media/delete', ['ids' => "$loose"]);
+        $bPath = $path($b);
+        $purged = $this->Json('/admin/media/purge', ['folders' => "$inner"]);
+        $this->assertTrue($purged['ok']);
+        $this->assertFileDoesNotExist($bPath);
+        $this->assertNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$b]));
+        $this->assertNull($this->Database()->Value('SELECT id FROM media_folders WHERE id = ?', [$deep]));
+        $this->assertNotNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$loose]), 'only what was chosen');
+        $this->assertNotNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$a]), 'a restored file is safe');
+
+        // Live files can't be purged, and emptying the bin takes the rest.
+        $this->Json('/admin/media/purge', ['ids' => "$a"]);
+        $this->assertNotNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$a]));
+        $loosePath = $path($loose);
+        $this->assertTrue($this->Json('/admin/media/purge', ['all' => '1'])['ok']);
+        $this->assertFileDoesNotExist($loosePath);
+        $this->assertSame(0, $this->Listing(['bin' => '1'])['binCount']);
+        $this->assertSame(1, (int)$this->Database()->Value('SELECT COUNT(*) FROM media'));
+    }
+
+    private function Listing(array $query): array
+    {
+        return json_decode($this->Get('/admin/media', ['format' => 'json'] + $query)->body, true);
     }
 
     public function testFoldersNeedSigningIn(): void
