@@ -168,3 +168,11 @@ a:hover { text-decoration: underline; }
 .footer-blocks .block { margin: 0; }
 .footer-blocks p { margin: 0; }
 .footer-inner { align-items: center; }
+
+/* The footer's anchor (Customize → Layout → Footer): at the bottom of the window on short pages, always in view, or
+   right after the content. */
+body.footer-bottom, body.footer-sticky { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body.footer-bottom > .page, body.footer-sticky > .page { flex: 1 0 auto; }
+body.footer-bottom > .site-footer, body.footer-sticky > .site-footer { flex-shrink: 0; }
+body.footer-sticky > .site-footer { position: sticky; bottom: 0; z-index: 5; margin-top: 72px; padding: 14px 0; box-shadow: 0 -4px 16px rgb(0 0 0 / .06); }
+.has-sidebar .page { width: min(calc(var(--width) + var(--sidebar) + 48px), 100% - 32px); }

@@ -44,6 +44,7 @@
         { "group": "Front page", "key": "lead", "label": "Run the newest article as the lead story", "type": "toggle", "default": true },
         { "group": "Front page", "key": "columns", "label": "Columns of stories", "type": "select", "options": { "3": "Three", "2": "Two", "1": "One" } },
         { "group": "Front page", "key": "kicker", "label": "Kicker above headlines", "type": "text", "default": "Dispatch", "help": "The small word over each headline, like a section name. Empty = none." },
+        { "group": "Front page", "key": "footer", "label": "Footer", "type": "select", "options": { "bottom": "At the bottom of the window on short pages", "sticky": "Always in view at the bottom of the screen", "flow": "Right after the content" }, "help": "Where the footer sits when a page is shorter than the screen, or always." },
 
         { "group": "Articles", "key": "drop_cap", "label": "Drop cap on the first paragraph", "type": "toggle", "default": true },
         { "group": "Articles", "key": "rail_on_articles", "label": "Show the rail beside articles", "type": "toggle", "default": true }

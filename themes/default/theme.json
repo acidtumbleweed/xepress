@@ -36,6 +36,7 @@
         { "group": "Layout", "key": "width", "label": "Content width", "type": "number", "min": 600, "max": 1200, "step": 20, "unit": "px", "default": 760, "help": "With a sidebar, the page grows by the sidebar's width." },
         { "group": "Layout", "key": "sidebar_side", "label": "Sidebar on the", "type": "select", "options": { "right": "Right", "left": "Left" } },
         { "group": "Layout", "key": "cards", "label": "Article list", "type": "select", "options": { "cards": "Cards", "list": "A simple list", "grid": "A grid of cards" } },
+        { "group": "Layout", "key": "footer", "label": "Footer", "type": "select", "options": { "bottom": "At the bottom of the window on short pages", "sticky": "Always in view at the bottom of the screen", "flow": "Right after the content" }, "help": "Where the footer sits when a page is shorter than the screen, or always." },
 
         { "group": "Front page", "key": "show_hero", "label": "Big heading on the front page", "type": "toggle", "default": true },
         { "group": "Front page", "key": "hero_title", "label": "Heading", "type": "text", "placeholder": "The site's title" },

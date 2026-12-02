@@ -120,3 +120,10 @@ main.sheet { padding: 28px 0 0; }
 .colophon-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 26px; }
 .colophon-blocks .block { margin: 0; }
 .colophon-line { text-align: center; margin: 26px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: .1em; color: var(--grey); }
+
+/* The footer's anchor (Customize → Front page → Footer) */
+body.footer-bottom, body.footer-sticky { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body.footer-bottom > main, body.footer-sticky > main { flex: 1 0 auto; }
+body.footer-sticky > .colophon { position: sticky; bottom: 0; z-index: 5; background: var(--paper); padding: 12px 0 14px; }
+body.footer-sticky > .colophon .colophon-blocks { display: none; }
+body.footer-sticky > .colophon .colophon-line { margin: 0; }
