@@ -39,6 +39,21 @@ final class Migrations
                     value TEXT NOT NULL
                 )',
             ],
+            // Media library, and cover images for articles. Article bodies are rich HTML from here on.
+            2 => [
+                'CREATE TABLE media (
+                    id INTEGER PRIMARY KEY,
+                    path VARCHAR(255) NOT NULL UNIQUE,
+                    original_name VARCHAR(255) NOT NULL,
+                    mime VARCHAR(100) NOT NULL,
+                    size INTEGER NOT NULL,
+                    width INTEGER NULL,
+                    height INTEGER NULL,
+                    alt VARCHAR(255) NOT NULL DEFAULT \'\',
+                    created_at VARCHAR(19) NOT NULL
+                )',
+                'ALTER TABLE articles ADD COLUMN cover_id INTEGER NULL REFERENCES media(id) ON DELETE SET NULL',
+            ],
         ];
     }
 

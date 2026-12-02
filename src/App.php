@@ -2,6 +2,7 @@
 
 namespace Xepress;
 
+use Xepress\Content\MediaStore;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\InstallController;
 use Xepress\Controller\SiteController;
@@ -11,6 +12,7 @@ use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Http\Router;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\MediaRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
@@ -27,9 +29,13 @@ final class App
 
     private ?Database $db = null;
 
+    /**
+     * @param bool $realUploads False only in tests, where "uploaded" files are ordinary files.
+     */
     public function __construct(
         private Config $config,
-        private readonly Session $session
+        private readonly Session $session,
+        private readonly bool $realUploads = true
     ) {}
 
     public function Handle(Request $request): Response
@@ -88,11 +94,13 @@ final class App
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', [
             ['text' => 'Articles', 'url' => $request->Url('/admin')],
             ['text' => 'New article', 'url' => $request->Url('/admin/articles/new')],
+            ['text' => 'Media', 'url' => $request->Url('/admin/media')],
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings')],
         ]);
 
         $site = new SiteController($articles, $settings, $view);
-        $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view);
+        $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
+            new MediaRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -107,7 +115,10 @@ final class App
             ->Get('/admin/articles/{id}/edit', fn(array $p) => $admin->EditArticle($request, (int)$p['id']))
             ->Post('/admin/articles/{id}', fn(array $p) => $admin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/{id}/delete', fn(array $p) => $admin->Delete($request, (int)$p['id']))
-            ->Post('/admin/preview', fn() => $admin->Preview($request))
+            ->Get('/admin/media', fn() => $admin->Media($request))
+            ->Post('/admin/media', fn() => $admin->Upload($request))
+            ->Post('/admin/media/{id}', fn(array $p) => $admin->UpdateMedia($request, (int)$p['id']))
+            ->Post('/admin/media/{id}/delete', fn(array $p) => $admin->DeleteMedia($request, (int)$p['id']))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
             ->Post('/admin/settings', fn() => $admin->SaveSettings($request));
 

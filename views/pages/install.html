@@ -4,7 +4,7 @@
     </foreach>
     <form-errors errors="{errors}" />
 
-    <form method="post" action="{action}">
+    <form method="post" action="{action}" novalidate data-password-form>
         <csrf-field />
         <h2 class="subtitle is-6 mb-3">Your site</h2>
         <bulma-field label="Site title">
@@ -23,13 +23,13 @@
         </bulma-field>
         <bulma-columns>
             <bulma-column>
-                <bulma-field label="Password">
-                    <bulma-input type="password" name="password" autocomplete="new-password" minlength="10" required />
+                <bulma-field label="Password" help="At least 10 characters.">
+                    <bulma-input type="password" name="password" autocomplete="new-password" minlength="10" required data-password />
                 </bulma-field>
             </bulma-column>
             <bulma-column>
-                <bulma-field label="Repeat password">
-                    <bulma-input type="password" name="password_confirm" autocomplete="new-password" minlength="10" required />
+                <bulma-field label="Repeat password" help="Type it again to be sure.">
+                    <bulma-input type="password" name="password_confirm" autocomplete="new-password" minlength="10" required data-password-confirm />
                 </bulma-field>
             </bulma-column>
         </bulma-columns>

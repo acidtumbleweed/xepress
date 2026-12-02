@@ -48,7 +48,11 @@ a:hover { text-decoration: underline; }
 .hero-title { font-family: var(--serif); font-size: clamp(36px, 6vw, 56px); line-height: 1.1; margin: 0 0 12px; }
 .hero-lead { font-size: 20px; color: var(--muted); margin: 0; }
 .page { padding-top: 32px; }
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; margin-bottom: 20px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); margin-bottom: 20px; overflow: hidden; }
+.card-body { padding: 28px; }
+.card-cover img { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
+.article-cover { margin: 0 0 32px; }
+.article-cover img { display: block; width: 100%; border-radius: var(--radius); }
 .card-title { font-family: var(--serif); font-size: 27px; line-height: 1.25; margin: 0 0 6px; }
 .card-title a { color: var(--text); }
 .card-excerpt { margin: 12px 0; }
@@ -89,3 +93,18 @@ a:hover { text-decoration: underline; }
 .prose hr { border: 0; border-top: 1px solid var(--border); margin: 2.5em 0; }
 .prose li + li { margin-top: .3em; }
 .prose input[type=checkbox] { margin-right: 6px; }
+
+/* Rich content from the editor */
+.prose::after { content: ""; display: block; clear: both; }
+.prose img { max-width: 100%; height: auto; }
+.prose img[style*="float: left"], .prose img[style*="float:left"] { margin: 4px 24px 12px 0; }
+.prose img[style*="float: right"], .prose img[style*="float:right"] { margin: 4px 0 12px 24px; }
+.prose p[style*="text-align: center"] img, .prose p[style*="text-align:center"] img { margin-inline: auto; }
+.prose figure { margin: 0 0 1.2em; }
+.prose figcaption { font-size: 14px; color: var(--muted); text-align: center; margin-top: 6px; }
+.prose iframe { display: block; width: 100%; max-width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin: 0 0 1.2em; }
+.prose table { display: block; overflow-x: auto; }
+.prose table td, .prose table th { min-width: 60px; }
+.prose a[download]::before { content: "⬇ "; }
+.prose h1 { font-size: 34px; }
+.prose ul ul, .prose ol ol { margin-bottom: 0; }

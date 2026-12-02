@@ -87,7 +87,7 @@ final class InstallController
         return Response::Redirect($request->Url('/admin/articles/new'));
     }
 
-    /** Things that would stop installation, e.g. storage/ not writable. */
+    /** Things that would stop installation, e.g. storage/ or public/uploads/ not writable. */
     private function Problems(): array
     {
         $problems = [];
@@ -96,6 +96,11 @@ final class InstallController
             $problems[] = "Create the folder $storage and make it writable by the web server.";
         elseif (!is_writable($storage))
             $problems[] = "Make $storage writable by the web server (for example: chown www-data $storage).";
+        $uploads = $this->config->Uploads();
+        if (!is_dir($uploads) && !@mkdir($uploads, 0775, true))
+            $problems[] = "Create the folder $uploads and make it writable by the web server, for uploaded images and files.";
+        elseif (!is_writable($uploads))
+            $problems[] = "Make $uploads writable by the web server (for example: chown www-data $uploads), for uploaded images and files.";
         if (!extension_loaded('pdo_sqlite'))
             $problems[] = 'Enable the pdo_sqlite PHP extension (for example: apt install php-sqlite3).';
         return $problems;

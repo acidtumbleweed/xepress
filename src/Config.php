@@ -37,6 +37,12 @@ final class Config
         return "$this->root/build";
     }
 
+    /** Where uploaded media is stored: public/uploads (served directly by the web server). */
+    public function Uploads(): string
+    {
+        return getenv('XEPRESS_UPLOADS') ?: "$this->root/public/uploads";
+    }
+
     public function DatabaseFile(): string
     {
         $file = $this->installation['database'] ?? '';

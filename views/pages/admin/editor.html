@@ -1,5 +1,8 @@
 <admin-layout title="Editor">
-    <form method="post" action="{action}" id="editor" data-preview="{previewAction}" data-token="{csrf}">
+    <slot name="head"><link rel="stylesheet" href="{assets}/assets/vendor/jodit/jodit.min.css"></slot>
+
+    <form method="post" action="{action}" id="editor" novalidate
+          data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
         <csrf-field />
         <input type="hidden" name="status" value="{form[status]}">
 
@@ -13,35 +16,15 @@
         <bulma-columns>
             <bulma-column size="two-thirds">
                 <bulma-field>
-                    <bulma-input name="title" value="{form[title]}" placeholder="Article title" size="large" required maxlength="255" autofocus />
+                    <bulma-input name="title" value="{form[title]}" placeholder="Article title" size="large" maxlength="255" autofocus />
                 </bulma-field>
-
-                <div class="tabs is-boxed mb-0 editor-tabs">
-                    <ul>
-                        <li class="is-active" data-tab="write"><a>Write</a></li>
-                        <li data-tab="preview"><a>Preview</a></li>
-                    </ul>
-                </div>
-                <div class="editor-pane" data-pane="write">
-                    <bulma-textarea name="body" rows="22" data-markdown placeholder="Write in Markdown: **bold**, _italic_, ## headings, - lists, [links](https://example.com), ```code```">{form[body]}</bulma-textarea>
-                </div>
-                <div class="editor-pane box content preview" data-pane="preview" hidden><p class="has-text-grey">Loading preview…</p></div>
-                <p class="help mt-2">Markdown, GitHub flavour: tables, task lists and fenced code blocks work.</p>
+                <textarea name="body" data-editor>{form[body]}</textarea>
+                <p class="help mt-2">Paste or drag images straight into the editor. Use <strong>Media</strong> in the toolbar to insert images and downloadable files from your library.</p>
             </bulma-column>
 
             <bulma-column>
                 <bulma-box>
-                    <bulma-field label="Publish date" help="Leave empty to use the moment you publish. A future date schedules the article. Times are UTC.">
-                        <bulma-input type="datetime-local" name="published_at" value="{form[published_at]}" />
-                    </bulma-field>
-                    <bulma-field label="URL" help="Leave empty to generate it from the title.">
-                        <bulma-input name="slug" value="{form[slug]}" placeholder="my-article" />
-                    </bulma-field>
-                    <bulma-field label="Summary" help="Shown on the home page. Leave empty to use the opening of the article.">
-                        <bulma-textarea name="excerpt" rows="3">{form[excerpt]}</bulma-textarea>
-                    </bulma-field>
-
-                    <div class="buttons is-flex-direction-column is-align-items-stretch">
+                    <div class="buttons is-flex-direction-column is-align-items-stretch mb-4">
                         <if cond="{form[status]}" eq="published">
                             <bulma-button type="submit" name="action" value="save" color="primary">Update</bulma-button>
                             <bulma-button type="submit" name="action" value="unpublish">Unpublish (back to draft)</bulma-button>
@@ -50,9 +33,33 @@
                             <bulma-button type="submit" name="action" value="draft">Save draft</bulma-button>
                         </if>
                     </div>
+
+                    <div class="field">
+                        <label class="label">Cover image</label>
+                        <input type="hidden" name="cover_id" value="{form[cover_id]}" data-cover-input>
+                        <figure class="cover-preview" data-cover-preview>
+                            <if cond="{cover?}"><img src="{cover[url]}" alt="{cover[alt]}"></if>
+                        </figure>
+                        <div class="buttons">
+                            <button type="button" class="button is-small" data-cover-choose>Choose image</button>
+                            <button type="button" class="button is-small is-danger is-light" data-cover-remove>Remove</button>
+                        </div>
+                        <p class="help">Shown on the home page and at the top of the article.</p>
+                    </div>
+
+                    <bulma-field label="Publish date" help="Leave empty to use the moment you publish. A future date schedules the article. Times are UTC.">
+                        <bulma-input type="datetime-local" name="published_at" value="{form[published_at]}" />
+                    </bulma-field>
+                    <bulma-field label="URL" help="Leave empty to generate it from the title.">
+                        <bulma-input name="slug" value="{form[slug]}" placeholder="my-article" />
+                    </bulma-field>
+                    <bulma-field label="Summary" help="Shown on the home page. Leave empty to use the article's first paragraph.">
+                        <bulma-textarea name="excerpt" rows="3">{form[excerpt]}</bulma-textarea>
+                    </bulma-field>
+
                     <if cond="{article?}">
-                        <if cond="{article[state]}" eq="published"><p class="mt-3"><a href="{article[url]}" target="_blank" rel="noopener">View article ↗</a></p></if>
-                        <p class="is-size-7 has-text-grey mt-3">{article[words]} words · last saved {article[updated]}</p>
+                        <if cond="{article[state]}" eq="published"><p><a href="{article[url]}" target="_blank" rel="noopener">View article ↗</a></p></if>
+                        <p class="is-size-7 has-text-grey mt-2">{article[words]} words · last saved {article[updated]}</p>
                     </if>
                 </bulma-box>
             </bulma-column>
@@ -66,5 +73,10 @@
         </form>
     </if>
 
-    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+    <media-picker />
+
+    <slot name="scripts">
+        <script src="{assets}/assets/vendor/jodit/jodit.min.js"></script>
+        <script src="{assets}/assets/admin.js"></script>
+    </slot>
 </admin-layout>

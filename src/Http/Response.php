@@ -18,6 +18,11 @@ final class Response
         return new self($html, $status, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 
+    public static function Json(array $data, int $status = 200): self
+    {
+        return new self(json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $status, ['Content-Type' => 'application/json; charset=utf-8']);
+    }
+
     public static function Redirect(string $url): self
     {
         return new self('', 303, ['Location' => $url]);

@@ -23,6 +23,7 @@ final class Request
         public readonly string $assetBase = '',
         public readonly bool $secure = false,
         public readonly string $ip = '',
+        public readonly array $files = [],
     ) {}
 
     public static function FromGlobals(): self
@@ -54,7 +55,43 @@ final class Request
             $scriptDir,
             ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off',
             $_SERVER['REMOTE_ADDR'] ?? '',
+            self::Files($_FILES),
         );
+    }
+
+    /**
+     * Flattens $_FILES into a list of single-file arrays, however the fields were named (file, files[], files[0]...).
+     *
+     * @return array<int, array{name: string, type: string, tmp_name: string, error: int, size: int}>
+     */
+    public static function Files(array $files): array
+    {
+        $list = [];
+        foreach ($files as $field)
+        {
+            if (!is_array($field['name'] ?? null))
+            {
+                if (($field['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)
+                    $list[] = $field;
+                continue;
+            }
+            $flat = fn(array $values) => iterator_to_array(new \RecursiveIteratorIterator(new \RecursiveArrayIterator($values)), false);
+            $names = $flat($field['name']);
+            $types = $flat($field['type']);
+            $tmps = $flat($field['tmp_name']);
+            $errors = $flat($field['error']);
+            $sizes = $flat($field['size']);
+            foreach ($names as $i => $name)
+                if ($errors[$i] !== UPLOAD_ERR_NO_FILE)
+                    $list[] = ['name' => $name, 'type' => $types[$i], 'tmp_name' => $tmps[$i], 'error' => $errors[$i], 'size' => $sizes[$i]];
+        }
+        return $list;
+    }
+
+    /** True for requests made by the admin's scripts (they ask for JSON). */
+    public function WantsJson(): bool
+    {
+        return ($this->query['format'] ?? '') === 'json';
     }
 
     public function IsPost(): bool

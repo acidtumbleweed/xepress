@@ -42,7 +42,7 @@ final class View
         return Response::Html($html . sprintf("\n<!-- rendered by phpxe in %.2f ms -->\n", $ms), $status);
     }
 
-    /** Trusted HTML (rendered Markdown) that templates print without escaping. */
+    /** Trusted HTML (cleaned article content) that templates print without escaping. */
     public static function Html(string $html): HtmlVariable
     {
         return new HtmlVariable($html);

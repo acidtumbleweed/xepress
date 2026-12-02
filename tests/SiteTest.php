@@ -47,7 +47,7 @@ final class SiteTest extends TestCase
 
     public function testUserContentIsEscaped(): void
     {
-        $this->Write('<img src=x onerror=alert(1)> & co', "Hi <script>alert(2)</script>\n\n[x](javascript:alert(3))");
+        $this->Write('<img src=x onerror=alert(1)> & co', 'Hi <script>alert(2)</script><a href="javascript:alert(3)">x</a>');
         $home = $this->Get('/');
         $this->assertStringNotContainsString('<img src=x', $home->body);
         $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt; &amp; co', $home->body);

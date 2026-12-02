@@ -8,3 +8,10 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^ index.php [L,QSA]
 </IfModule>
+
+# Uploads: PHP's default limit (2 MB) is too small for photos. Used by Apache's mod_php.
+<IfModule mod_php.c>
+    php_value upload_max_filesize 32M
+    php_value post_max_size 64M
+    php_value max_file_uploads 50
+</IfModule>

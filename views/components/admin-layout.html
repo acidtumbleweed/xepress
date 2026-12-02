@@ -7,6 +7,7 @@
     <title>{title} · {site[title]} admin</title>
     <bulma-stylesheet href="{bulma}" />
     <link rel="stylesheet" href="{assets}/assets/admin.css">
+    <children slot="head" />
 </head>
 <body>
     <bulma-navbar brand="{site[title]}" href="{base}/admin" items="{adminMenu}" current="{path}" color="dark">

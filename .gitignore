@@ -4,6 +4,8 @@
 !/storage/.htaccess
 !/storage/README.md
 /public/plugins/
+/public/uploads/*
+!/public/uploads/.htaccess
 /.phpunit.cache/
 # Local development against a phpxe checkout: COMPOSER=composer.local.json composer install
 /composer.local.json

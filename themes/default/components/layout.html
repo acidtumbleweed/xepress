@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{title?} · {site[title]}</title>
     <meta name="description" content="{description?}">
+    <if cond="{image?}"><meta property="og:image" content="{image}"></if>
     <link rel="stylesheet" href="{theme[assets]}/theme.css">
     <link rel="alternate" type="text/html" href="{base}/">
     <children slot="head" />

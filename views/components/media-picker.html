@@ -1,0 +1,18 @@
+<div class="modal" id="media-picker" aria-hidden="true">
+    <div class="modal-background" data-picker-close></div>
+    <div class="modal-card">
+        <header class="modal-card-head">
+            <p class="modal-card-title">Media library</p>
+            <button type="button" class="delete" aria-label="Close" data-picker-close></button>
+        </header>
+        <section class="modal-card-body">
+            <div class="picker-toolbar">
+                <label class="button is-primary is-small">
+                    <input type="file" multiple hidden data-picker-upload>Upload files…
+                </label>
+                <span class="help" data-picker-status></span>
+            </div>
+            <div class="media-grid" data-picker-grid><p class="has-text-grey">Loading…</p></div>
+        </section>
+    </div>
+</div>

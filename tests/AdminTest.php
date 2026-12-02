@@ -55,10 +55,10 @@ final class AdminTest extends TestCase
 
     public function testPublishEditUnpublish(): void
     {
-        $id = $this->Write('Hello World', "# Hi\n\nSome **bold** text.");
+        $id = $this->Write('Hello World', '<h2>Hi</h2><p style="text-align: center">Some <strong>bold</strong> text.</p>');
         $article = $this->Get('/article/hello-world');
         $this->assertSame(200, $article->status);
-        $this->assertStringContainsString('<strong>bold</strong>', $article->body);
+        $this->assertStringContainsString('<p style="text-align: center">Some <strong>bold</strong> text.</p>', $article->body);
 
         $this->Post("/admin/articles/$id", ['title' => 'Hello Again', 'slug' => 'hello-world', 'body' => 'Changed.', 'action' => 'save', 'status' => 'published']);
         $this->assertStringContainsString('Hello Again', $this->Get('/article/hello-world')->body);
@@ -102,10 +102,84 @@ final class AdminTest extends TestCase
         $this->assertSame(404, $this->Get('/article/short-lived')->status);
     }
 
-    public function testPreview(): void
+    public function testRichContentIsSanitized(): void
     {
-        $response = $this->Post('/admin/preview', ['body' => "**hi** <script>x</script>"]);
-        $this->assertStringContainsString('<strong>hi</strong> &lt;script&gt;x&lt;/script&gt;', $response->body);
+        $this->Write('Rich', '<p style="color: red; position: fixed">Hi <a href="javascript:alert(1)">x</a></p><script>alert(2)</script><img src="/a.png" onerror="alert(3)"><iframe src="https://www.youtube.com/embed/abc"></iframe><iframe src="https://evil.example/"></iframe>');
+        $body = $this->Database()->Value('SELECT body_html FROM articles');
+        $this->assertStringContainsString('<p style="color: red">', $body);
+        $this->assertStringNotContainsString('position', $body);
+        $this->assertStringNotContainsString('javascript:', $body);
+        $this->assertStringNotContainsString('<script', $body);
+        $this->assertStringNotContainsString('onerror', $body);
+        $this->assertStringContainsString('<iframe src="https://www.youtube.com/embed/abc"', $body);
+        $this->assertStringNotContainsString('evil.example', $body);
+    }
+
+    public function testUploadAndManageMedia(): void
+    {
+        $response = $this->Upload(['Holiday Photo.png' => self::Png(40, 30), 'notes.txt' => "hello\n"]);
+        $this->assertSame('/site/admin/media', $response->headers['Location']);
+
+        $rows = $this->Database()->All('SELECT * FROM media ORDER BY id');
+        $this->assertCount(2, $rows);
+        $this->assertSame('image/png', $rows[0]['mime']);
+        $this->assertSame(40, (int)$rows[0]['width']);
+        $this->assertMatchesRegularExpression('#^\d{4}/\d{2}/holiday-photo-[0-9a-f]{6}\.png$#', $rows[0]['path']);
+        $this->assertFileExists("$this->storage/uploads/{$rows[0]['path']}");
+        $this->assertSame('text/plain', $rows[1]['mime']);
+
+        $page = $this->Get('/admin/media');
+        $this->assertStringContainsString('Uploaded 2 files.', self::Text($page));
+        $this->assertStringContainsString('/site/uploads/' . $rows[0]['path'], $page->body);
+
+        $this->Post('/admin/media/' . $rows[0]['id'], ['alt' => 'A beach']);
+        $this->assertSame('A beach', $this->Database()->Value('SELECT alt FROM media WHERE id = ?', [$rows[0]['id']]));
+
+        $this->Post('/admin/media/' . $rows[0]['id'] . '/delete');
+        $this->assertFileDoesNotExist("$this->storage/uploads/{$rows[0]['path']}");
+        $this->assertSame(1, (int)$this->Database()->Value('SELECT COUNT(*) FROM media'));
+    }
+
+    public function testDangerousFilesAreRefused(): void
+    {
+        // A PHP script disguised as an image, and an SVG (which can carry scripts).
+        $response = $this->Upload(['shell.php.png' => '<?php system($_GET["c"]); ?>', 'logo.svg' => '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'], ['format' => 'json']);
+        $this->assertSame(422, $response->status);
+        $json = json_decode($response->body, true);
+        $this->assertFalse($json['ok']);
+        $this->assertStringContainsString('can\'t be uploaded', $json['error']);
+        $this->assertSame(0, (int)$this->Database()->Value('SELECT COUNT(*) FROM media'));
+        $this->assertSame([], glob("$this->storage/uploads/*/*/*") ?: []);
+    }
+
+    public function testEditorUploadsAndLibraryUseJson(): void
+    {
+        $json = json_decode($this->Upload(['pic.png' => self::Png()], ['format' => 'json'])->body, true);
+        $this->assertTrue($json['ok']);
+        $this->assertTrue($json['files'][0]['isImage']);
+        $this->assertStringStartsWith('/site/uploads/', $json['files'][0]['url']);
+
+        $this->Upload(['doc.txt' => 'text']);
+        $all = json_decode($this->Get('/admin/media', ['format' => 'json'])->body, true)['files'];
+        $images = json_decode($this->Get('/admin/media', ['format' => 'json', 'type' => 'images'])->body, true)['files'];
+        $this->assertCount(2, $all);
+        $this->assertCount(1, $images);
+    }
+
+    public function testCoverImage(): void
+    {
+        $this->Upload(['cover.png' => self::Png(800, 400)]);
+        $mediaId = (int)$this->Database()->Value('SELECT id FROM media');
+        $this->Write('With a cover', '<p>Text</p>', 'publish', ['cover_id' => (string)$mediaId]);
+
+        $home = $this->Get('/');
+        $this->assertStringContainsString('class="card has-cover"', $home->body);
+        $this->assertMatchesRegularExpression('#<img src="/site/uploads/\d{4}/\d{2}/cover-[0-9a-f]{6}\.png" alt="cover"#', $home->body);
+        $this->assertStringContainsString('class="article-cover"', $this->Get('/article/with-a-cover')->body);
+
+        $bad = $this->Post('/admin/articles', ['title' => 'Bad cover', 'body' => 'x', 'action' => 'publish', 'cover_id' => '999']);
+        $this->assertSame(422, $bad->status);
+        $this->assertStringContainsString('cover image no longer exists', self::Text($bad));
     }
 
     public function testSettingsAndPasswordChange(): void

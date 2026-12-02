@@ -1,0 +1,16 @@
+# Uploaded files are data, never code. xepress only stores allow-listed types with safe extensions;
+# this is a second line of defence in case anything else ever lands here.
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php7.c>
+    php_flag engine off
+</IfModule>
+RemoveHandler .php .phtml .phar .php3 .php4 .php5 .pht
+RemoveType .php .phtml .phar .php3 .php4 .php5 .pht
+<FilesMatch "(?i)\.(php|phtml|phar|php\d|pht|phps|html?|svgz?|js)$">
+    Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

@@ -26,6 +26,12 @@ final class InstallTest extends TestCase
         $this->assertStringContainsString('at least 10 characters', $text);
         $this->assertFileDoesNotExist("$this->storage/config.php");
 
+        // The form doesn't rely on the browser's own validation (it can block submitting silently); the server's
+        // errors are always shown, and the requirement is visible before typing.
+        $form = $this->Get('/install')->body;
+        $this->assertStringContainsString('novalidate', $form);
+        $this->assertStringContainsString('At least 10 characters.', $form);
+
         $mismatch = $this->Post('/install', ['title' => 'T', 'name' => 'N', 'email' => 'a@b.co', 'password' => 'long-enough-1', 'password_confirm' => 'long-enough-2']);
         $this->assertStringContainsString('The two passwords don\'t match.', self::Text($mismatch));
     }

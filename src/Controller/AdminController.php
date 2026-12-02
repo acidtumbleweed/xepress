@@ -2,11 +2,12 @@
 
 namespace Xepress\Controller;
 
-use Xepress\Content\Markdown;
+use Xepress\Content\MediaStore;
 use Xepress\Database\Clock;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\MediaRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
@@ -27,7 +28,9 @@ final class AdminController
         private readonly Auth $auth,
         private readonly Csrf $csrf,
         private readonly Session $session,
-        private readonly View $view
+        private readonly View $view,
+        private readonly MediaRepository $media,
+        private readonly MediaStore $store
     ) {}
 
     // region Signing in
@@ -75,7 +78,7 @@ final class AdminController
     public function NewArticle(Request $request): Response
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
-            'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '',
+            'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '', 'cover_id' => '',
         ]);
     }
 
@@ -91,7 +94,8 @@ final class AdminController
             'title' => $row['title'],
             'slug' => $row['slug'],
             'excerpt' => $row['excerpt'],
-            'body' => $row['body_markdown'],
+            'body' => $row['body_html'],
+            'cover_id' => $row['cover_id'] === null ? '' : (string)$row['cover_id'],
             'status' => $row['status'],
             'published_at' => Clock::ToInput($row['published_at']),
         ]);
@@ -113,6 +117,7 @@ final class AdminController
             'status' => $request->Input('action') === 'publish' || ($request->Input('action') === 'save' && $request->Input('status') === ArticleRepository::PUBLISHED)
                 ? ArticleRepository::PUBLISHED : ArticleRepository::DRAFT,
             'published_at' => $request->Input('published_at'),
+            'cover_id' => $request->Input('cover_id'),
         ];
         if ($request->Input('action') === 'unpublish')
             $form['status'] = ArticleRepository::DRAFT;
@@ -125,10 +130,13 @@ final class AdminController
         $publishedAt = $form['published_at'] === '' ? null : Clock::FromInput($form['published_at']);
         if ($form['published_at'] !== '' && $publishedAt === null)
             $errors[] = 'The publish date isn\'t a valid date and time.';
+        $cover = ctype_digit($form['cover_id']) ? $this->media->Find((int)$form['cover_id']) : null;
+        if ($form['cover_id'] !== '' && ($cover === null || !str_starts_with($cover['mime'], 'image/')))
+            $errors[] = 'The cover image no longer exists. Choose another one.';
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
-        $id = $this->articles->Save($id, $form + ['published_at' => $publishedAt], (int)$this->auth->User()['id']);
+        $id = $this->articles->Save($id, ['published_at' => $publishedAt, 'cover_id' => $cover === null ? null : (int)$cover['id']] + $form, (int)$this->auth->User()['id']);
         $saved = $this->articles->Find($id);
 
         $this->session->Flash('success', match (true)
@@ -150,26 +158,106 @@ final class AdminController
         return Response::Redirect($request->Url('/admin'));
     }
 
-    /** Live preview of the editor's Markdown (called by the editor's script). */
-    public function Preview(Request $request): Response
-    {
-        if ($guard = $this->Guard($request, true))
-            return $guard;
-        return Response::Html((new Markdown())->ToHtml((string)($request->post['body'] ?? '')));
-    }
-
     private function Editor(Request $request, ?array $row, array $form, array $errors = []): Response
     {
         $article = $row === null ? null : Present::Article($row, $request);
+        $cover = ctype_digit((string)$form['cover_id']) ? $this->media->Find((int)$form['cover_id']) : null;
         return $this->view->Render('admin/editor', [
             'article' => $article,
             'form' => $form,
+            'cover' => $cover === null ? null : Present::Media($cover, $request),
+            'libraryUrl' => $request->Url('/admin/media') . '?format=json',
+            'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'errors' => $errors,
             'action' => $request->Url($row === null ? '/admin/articles' : '/admin/articles/' . $row['id']),
             'deleteAction' => $row === null ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
-            'previewAction' => $request->Url('/admin/preview'),
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
         ], $errors === [] ? 200 : 422);
+    }
+
+    // endregion
+
+    // region Media
+
+    public function Media(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+
+        $items = array_map(fn(array $row) => Present::Media($row, $request), $this->media->All($request->Query('type') === 'images'));
+        if ($request->WantsJson())
+            return Response::Json(['files' => $items]);
+
+        $totals = $this->media->Totals();
+        return $this->view->Render('admin/media', [
+            'items' => $items,
+            'totals' => ['count' => $totals['count'], 'size' => MediaStore::Bytes($totals['bytes'])],
+            'maxSize' => MediaStore::Bytes($this->store->MaxBytes()),
+            'action' => $request->Url('/admin/media'),
+        ]);
+    }
+
+    /**
+     * Uploads one or more files. The media page posts a normal form; the editor posts with ?format=json and gets
+     * the stored files back (with any errors) to insert them.
+     */
+    public function Upload(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.', 'files' => []], 403) : $guard;
+
+        $stored = [];
+        $errors = [];
+        foreach ($request->files as $file)
+        {
+            try
+            {
+                $saved = $this->store->Store($file);
+                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height']);
+                $stored[] = Present::Media($this->media->Find($id), $request);
+            }
+            catch (\RuntimeException $e)
+            {
+                $errors[] = $e->getMessage();
+            }
+        }
+        if ($request->files === [])
+            $errors[] = 'Choose at least one file to upload. (If you did, it may be larger than the server allows: ' . MediaStore::Bytes($this->store->MaxBytes()) . '.)';
+
+        if ($request->WantsJson())
+            return Response::Json(['ok' => $errors === [], 'error' => implode(' ', $errors), 'files' => $stored], $stored === [] && $errors !== [] ? 422 : 200);
+
+        if ($stored !== [])
+            $this->session->Flash($errors === [] ? 'success' : 'warning', count($stored) === 1 ? 'Uploaded “' . $stored[0]['name'] . '”.' . ($errors ? ' ' . implode(' ', $errors) : '') : 'Uploaded ' . count($stored) . ' files.' . ($errors ? ' ' . implode(' ', $errors) : ''));
+        else
+            $this->session->Flash('danger', implode(' ', $errors));
+        return Response::Redirect($request->Url('/admin/media'));
+    }
+
+    public function UpdateMedia(Request $request, int $id): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        if ($this->media->Find($id) !== null)
+        {
+            $this->media->SetAlt($id, mb_substr($request->Input('alt'), 0, 255));
+            $this->session->Flash('success', 'Description saved.');
+        }
+        return Response::Redirect($request->Url('/admin/media'));
+    }
+
+    public function DeleteMedia(Request $request, int $id): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $row = $this->media->Find($id);
+        if ($row !== null)
+        {
+            $this->media->Delete($id);
+            $this->store->Remove($row['path']);
+            $this->session->Flash('success', "Deleted “{$row['original_name']}”.");
+        }
+        return Response::Redirect($request->Url('/admin/media'));
     }
 
     // endregion

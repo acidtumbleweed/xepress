@@ -16,3 +16,32 @@ textarea[data-markdown] { font-family: ui-monospace, SFMono-Regular, Menlo, Cons
 .admin-footer { text-align: center; color: #8a8f98; font-size: .8rem; padding: 1.5rem; }
 .auth .auth-brand { text-align: center; font-weight: 800; font-size: 1.6rem; letter-spacing: -.02em; margin: 2rem 0 1rem; }
 @media (prefers-color-scheme: dark) { body { background: #14161a; } }
+
+/* Editor */
+.jodit-container:not(.jodit_inline) { border-radius: 8px; background: #fff; }
+.jodit-wysiwyg img { max-width: 100%; height: auto; }
+.cover-preview { margin: 0 0 .6rem; }
+.cover-preview img { display: block; width: 100%; max-height: 180px; object-fit: cover; border-radius: 6px; }
+.cover-preview:empty { display: none; }
+
+/* Media library */
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.media-card .card-image img { display: block; width: 100%; height: 150px; object-fit: cover; background: #f0f1f4; }
+.media-card .card-content { padding: .75rem; }
+.media-card .card-footer-item { padding: .45rem; font-size: .85rem; }
+.media-card .card-footer form { margin: 0; }
+.media-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-thumb { display: flex; align-items: center; justify-content: center; height: 150px; background: #eef1f6; color: #4a5568; }
+.file-thumb span { font-weight: 800; font-size: 1.1rem; letter-spacing: .05em; border: 2px solid currentColor; border-radius: 6px; padding: .4rem .7rem; }
+.dropzone { text-align: center; border: 2px dashed #c6ccd6; background: #fbfcfd; padding: 2.5rem 1rem; transition: border-color .15s, background .15s; }
+.dropzone.is-dragging { border-color: #485fc7; background: #eef1fe; }
+
+/* Picker dialog */
+#media-picker .modal-card { width: min(960px, 96vw); }
+.picker-toolbar { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
+.picker-toolbar .help { margin: 0; }
+#media-picker .media-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.picker-item { display: flex; flex-direction: column; gap: .3rem; padding: .4rem; border: 2px solid transparent; border-radius: 8px; background: #f5f6f8; cursor: pointer; text-align: left; font: inherit; }
+.picker-item:hover, .picker-item:focus { border-color: #485fc7; outline: none; }
+.picker-item img, .picker-item .file-thumb { width: 100%; height: 110px; object-fit: cover; border-radius: 4px; }
+.picker-name { font-size: .75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -31,7 +31,41 @@ final class Present
             'state' => $state,
             'url' => $request->Url('/article/' . rawurlencode($row['slug'])),
             'editUrl' => $request->Url('/admin/articles/' . $row['id'] . '/edit'),
+            'cover' => ($row['cover_path'] ?? null) === null ? null : [
+                'id' => (int)$row['cover_id'],
+                'url' => self::UploadUrl($row['cover_path'], $request),
+                'alt' => $row['cover_alt'] ?? '',
+                'width' => $row['cover_width'],
+                'height' => $row['cover_height'],
+            ],
         ];
+    }
+
+    /** A media library item for templates and the editor's picker. */
+    public static function Media(array $row, Request $request): array
+    {
+        $image = str_starts_with($row['mime'], 'image/');
+        return [
+            'id' => (int)$row['id'],
+            'url' => self::UploadUrl($row['path'], $request),
+            'name' => $row['original_name'],
+            'alt' => $row['alt'],
+            'mime' => $row['mime'],
+            'type' => strtoupper(pathinfo($row['path'], PATHINFO_EXTENSION)),
+            'isImage' => $image,
+            'size' => \Xepress\Content\MediaStore::Bytes((int)$row['size']),
+            'dimensions' => $image && $row['width'] ? "{$row['width']} × {$row['height']}" : '',
+            'width' => $row['width'] === null ? null : (int)$row['width'],
+            'height' => $row['height'] === null ? null : (int)$row['height'],
+            'date' => Clock::Human($row['created_at']),
+            'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
+            'updateUrl' => $request->Url('/admin/media/' . $row['id']),
+        ];
+    }
+
+    public static function UploadUrl(string $path, Request $request): string
+    {
+        return $request->assetBase . '/uploads/' . implode('/', array_map('rawurlencode', explode('/', $path)));
     }
 
     /** @return array<int, array> */

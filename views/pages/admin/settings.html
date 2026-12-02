@@ -2,7 +2,7 @@
     <bulma-title size="3">Settings</bulma-title>
     <form-errors errors="{errors}" />
 
-    <form method="post" action="{action}">
+    <form method="post" action="{action}" novalidate data-password-form>
         <csrf-field />
         <bulma-columns>
             <bulma-column size="half">
@@ -27,10 +27,10 @@
                         <bulma-input type="password" name="current_password" autocomplete="current-password" />
                     </bulma-field>
                     <bulma-field label="New password" help="At least 10 characters.">
-                        <bulma-input type="password" name="new_password" autocomplete="new-password" minlength="10" />
+                        <bulma-input type="password" name="new_password" autocomplete="new-password" minlength="10" data-password />
                     </bulma-field>
                     <bulma-field label="Repeat new password">
-                        <bulma-input type="password" name="new_password_confirm" autocomplete="new-password" />
+                        <bulma-input type="password" name="new_password_confirm" autocomplete="new-password" data-password-confirm />
                     </bulma-field>
                 </bulma-box>
             </bulma-column>

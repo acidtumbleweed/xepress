@@ -2,7 +2,7 @@
 
 namespace Xepress\Tests;
 
-use Xepress\Content\Markdown;
+use Xepress\Content\Html;
 use Xepress\Content\Slug;
 use Xepress\Database\Clock;
 use Xepress\Http\Router;
@@ -18,9 +18,9 @@ final class UnitTest extends \PHPUnit\Framework\TestCase
 
     public function testExcerptsUseTheFirstParagraph(): void
     {
-        $markdown = new Markdown();
-        $this->assertSame('First paragraph here.', $markdown->Excerpt("# Title\n\nFirst paragraph here.\n\n| a | b |\n|---|---|\n| 1 | 2 |"));
-        $this->assertSame('one two…', $markdown->Excerpt('one two three', 9));
+        $this->assertSame('First paragraph here.', Html::Excerpt('<h1>Title</h1><p><img src="x"></p><p>First <b>paragraph</b> here.</p><table><tr><td>1</td></tr></table>'));
+        $this->assertSame('one two…', Html::Excerpt('<p>one two three</p>', 9));
+        $this->assertSame(4, Html::Words('<p>one two</p><ul><li>three</li><li>four</li></ul>'));
     }
 
     public function testClock(): void

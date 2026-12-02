@@ -23,6 +23,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
     {
         $this->storage = sys_get_temp_dir() . '/xepress-test-' . bin2hex(random_bytes(4));
         mkdir($this->storage);
+        putenv("XEPRESS_UPLOADS=$this->storage/uploads");
         $this->session = new ArraySession();
         $this->Boot();
     }
@@ -38,7 +39,30 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         $root = dirname(__DIR__);
         $file = "$this->storage/config.php";
         $config = new Config($root, is_file($file) ? require $file : null, $this->storage, true);
-        $this->app = new App($config, $this->session);
+        $this->app = new App($config, $this->session, false);
+    }
+
+    /** POSTs files as if uploaded: name => contents. */
+    protected function Upload(array $files, array $query = []): Response
+    {
+        $list = [];
+        foreach ($files as $name => $contents)
+        {
+            $tmp = tempnam($this->storage, 'upload');
+            file_put_contents($tmp, $contents);
+            $list[] = ['name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($contents)];
+        }
+        $data = ['_token' => $this->session->Get('_csrf') ?? $this->Token()];
+        return $this->app->Handle(new Request('POST', '/admin/media', $query, $data, '/site', '/site', false, '', $list));
+    }
+
+    /** A small real PNG image. */
+    protected static function Png(int $width = 4, int $height = 3): string
+    {
+        $image = imagecreatetruecolor($width, $height);
+        ob_start();
+        imagepng($image);
+        return ob_get_clean();
     }
 
     protected function Get(string $route, array $query = []): Response
