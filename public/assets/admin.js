@@ -8,11 +8,23 @@
         });
     };
 
+    // region File inputs: show the chosen file's name
+
+    document.querySelectorAll('[data-file-field]').forEach(function (field) {
+        var input = field.querySelector('[data-file-input]');
+        var name = field.querySelector('[data-file-name]');
+        input.addEventListener('change', function () { name.textContent = input.files.length ? input.files[0].name : 'No file chosen'; });
+    });
+
+    // endregion
+
     // region Confirmations
 
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {
         form.addEventListener('submit', function (event) {
-            if (!confirm(form.dataset.confirm)) event.preventDefault();
+            if (form.dataset.confirm && !confirm(form.dataset.confirm)) { event.preventDefault(); return; }
+            var busy = form.querySelector('[data-busy]');
+            if (busy) { busy.classList.add('is-loading'); }
         });
     });
 
@@ -65,13 +77,15 @@
 
     var picker = document.getElementById('media-picker');
     var editorForm = document.getElementById('editor');
-    var token = editorForm ? editorForm.dataset.token : '';
+    // Any page with a media library declares where it is: data-library, data-upload and data-token on one element.
+    var pickerHost = document.querySelector('[data-library][data-upload]');
+    var token = pickerHost ? pickerHost.dataset.token : '';
 
     var upload = function (files) {
         var data = new FormData();
         data.append('_token', token);
         Array.prototype.forEach.call(files, function (file) { data.append('files[]', file); });
-        return fetch(editorForm.dataset.upload, { method: 'POST', body: data, credentials: 'same-origin' })
+        return fetch(pickerHost.dataset.upload, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); });
     };
 
@@ -81,7 +95,7 @@
 
         var load = function () {
             grid.innerHTML = '<p class="has-text-grey">Loading…</p>';
-            fetch(editorForm.dataset.library + (imagesOnly ? '&type=images' : ''), { credentials: 'same-origin' })
+            fetch(pickerHost.dataset.library + (imagesOnly && pickerHost.dataset.library.indexOf('type=images') < 0 ? '&type=images' : ''), { credentials: 'same-origin' })
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
                     if (!data.files.length) {
@@ -127,6 +141,9 @@
         picker.setAttribute('aria-hidden', 'false');
         load();
     };
+
+    // Other admin scripts (appearance.js) use the same picker.
+    window.xepress = { openPicker: function (imagesOnly, choose) { if (picker && pickerHost) openPicker(imagesOnly, choose); }, escape: escape };
 
     // endregion
 

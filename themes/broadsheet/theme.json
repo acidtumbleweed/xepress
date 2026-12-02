@@ -1,0 +1,51 @@
+{
+    "name": "Broadsheet",
+    "version": "1.0.0",
+    "author": "xepress",
+    "homepage": "https://github.com/acidtumbleweed/xepress",
+    "description": "A newspaper front page: a masthead with the date, a lead story, columns of stories and a rail of blocks beside them. Serif type, ruled lines, an optional night edition.",
+    "screenshot": "assets/screenshot.svg",
+
+    "regions": {
+        "menu": { "label": "Section bar", "help": "The ruled bar under the masthead." },
+        "notice": { "label": "Front page notice", "help": "Above the lead story: an announcement, a subscribe box." },
+        "rail": { "label": "Rail", "help": "The narrow column beside the stories and articles." },
+        "footer": { "label": "Footer", "help": "Columns at the bottom of every page." }
+    },
+
+    "layout": {
+        "menu": [
+            { "type": "links", "links": "Front page | /", "style": "inline" }
+        ],
+        "rail": [
+            { "type": "recent", "title": "Latest", "count": 6, "dates": true }
+        ],
+        "footer": [
+            { "type": "text", "title": "About", "body": "<p>Printed with xepress, set in phpxe.</p>" },
+            { "type": "links", "title": "Elsewhere", "links": "Front page | /", "style": "list" }
+        ]
+    },
+
+    "settings": [
+        { "group": "Paper and ink", "key": "paper", "label": "Paper", "type": "color", "default": "#f6f1e7" },
+        { "group": "Paper and ink", "key": "ink", "label": "Ink", "type": "color", "default": "#1b1b1b" },
+        { "group": "Paper and ink", "key": "accent", "label": "Accent", "type": "color", "default": "#9f1239", "help": "Kickers, links and the rules' highlights." },
+        { "group": "Paper and ink", "key": "night", "label": "Night edition", "type": "toggle", "help": "Light ink on dark paper, whatever the colours above." },
+
+        { "group": "Type", "key": "headline_font", "label": "Headlines", "type": "font", "default": "didone" },
+        { "group": "Type", "key": "text_font", "label": "Text", "type": "font", "default": "old-style" },
+        { "group": "Type", "key": "text_size", "label": "Text size", "type": "number", "min": 15, "max": 22, "unit": "px", "default": 18 },
+
+        { "group": "Masthead", "key": "motto", "label": "Motto", "type": "text", "placeholder": "The site's tagline", "help": "The line under the name." },
+        { "group": "Masthead", "key": "show_date", "label": "Print today's date", "type": "toggle", "default": true },
+        { "group": "Masthead", "key": "ornament", "label": "Ornament", "type": "image", "help": "A small emblem beside the name (optional)." },
+        { "group": "Masthead", "key": "rule", "label": "Rules", "type": "select", "options": { "double": "Double", "thick": "Thick and thin", "single": "Single" } },
+
+        { "group": "Front page", "key": "lead", "label": "Run the newest article as the lead story", "type": "toggle", "default": true },
+        { "group": "Front page", "key": "columns", "label": "Columns of stories", "type": "select", "options": { "3": "Three", "2": "Two", "1": "One" } },
+        { "group": "Front page", "key": "kicker", "label": "Kicker above headlines", "type": "text", "default": "Dispatch", "help": "The small word over each headline, like a section name. Empty = none." },
+
+        { "group": "Articles", "key": "drop_cap", "label": "Drop cap on the first paragraph", "type": "toggle", "default": true },
+        { "group": "Articles", "key": "rail_on_articles", "label": "Show the rail beside articles", "type": "toggle", "default": true }
+    ]
+}

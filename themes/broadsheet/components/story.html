@@ -1,0 +1,7 @@
+<article class="story">
+    <if cond="{article[cover]}"><a class="story-photo" href="{article[url]}"><img src="{article[cover][url]}" alt="{article[cover][alt]}" loading="lazy"></a></if>
+    <if cond="{theme[kicker]}"><p class="kicker">{theme[kicker]}</p></if>
+    <h3 class="story-headline"><a href="{article[url]}">{article[title]}</a></h3>
+    <p class="story-text">{article[excerpt]}</p>
+    <theme-byline article="{article}" />
+</article>

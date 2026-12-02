@@ -1,0 +1,23 @@
+<theme-layout title="{site[tagline]}" description="{site[tagline]}">
+    <div class="front" class:has-rail="{layout[rail]}">
+        <div class="front-main">
+            <if cond="{pagination[current]}" eq="1"><if cond="{layout[notice]}"><div class="notice"><region blocks="{layout[notice]}" /></div></if></if>
+            <div class="stories columns-{theme[columns]}">
+                <foreach collection="{articles}" as="article">
+                    <is_first>
+                        <if cond="{theme[lead]}"><if cond="{pagination[current]}" eq="1"><theme-lead article="{article}" /><else /><theme-story article="{article}" /></if><else /><theme-story article="{article}" /></if>
+                    </is_first>
+                    <is_first not><theme-story article="{article}" /></is_first>
+                <else />
+                    <div class="stop-press">
+                        <p class="kicker">Stop the presses</p>
+                        <p class="headline">Nothing has been published yet.</p>
+                        <if cond="{user?}"><p><a href="{base}/admin/articles/new">File the first story →</a></p></if>
+                    </div>
+                </foreach>
+            </div>
+            <theme-pages info="{pagination}" />
+        </div>
+        <if cond="{layout[rail]}"><aside class="rail"><region blocks="{layout[rail]}" /></aside></if>
+    </div>
+</theme-layout>

@@ -1,0 +1,107 @@
+<?php
+
+namespace Xepress\Controller;
+
+use Xepress\Config;
+use Xepress\Console\Commands;
+use Xepress\Http\Request;
+use Xepress\Http\Response;
+use Xepress\Security\Auth;
+use Xepress\Security\Csrf;
+use Xepress\Security\Session;
+use Xepress\View\View;
+
+/**
+ * Admin → Tools: xepress's commands (bin/xepress) from the browser. They run as the web server's user, in this
+ * request, with a fixed list of commands: nothing typed here reaches a shell.
+ */
+final class ToolsController
+{
+    public function __construct(
+        private readonly Config $config,
+        private readonly Auth $auth,
+        private readonly Csrf $csrf,
+        private readonly Session $session,
+        private readonly View $view,
+    ) {}
+
+    public function Index(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+
+        $run = $this->session->Get('_tool_run');
+        $this->session->Remove('_tool_run');
+
+        $commands = [];
+        foreach (Commands::All() as $name => $info)
+        {
+            $commands[] = $info + [
+                'name' => $name,
+                'cli' => Commands::CommandLine($name),
+                'ran' => is_array($run) && $run['name'] === $name,
+            ];
+        }
+
+        $checks = [];
+        foreach (['storage/' => $this->config->storage, 'public/uploads/' => $this->config->Uploads(), 'build/' => $this->config->Build(), 'storage/themes/' => $this->config->storage . '/themes'] as $label => $dir)
+        {
+            $exists = is_dir($dir);
+            $checks[] = [
+                'label' => $label,
+                'path' => $dir,
+                'ok' => $exists ? is_writable($dir) : is_writable(dirname($dir)),
+                'note' => $exists ? '' : '(created when needed)',
+            ];
+        }
+
+        return $this->view->Render('admin/tools', [
+            'commands' => $commands,
+            'run' => is_array($run) ? $run : null,
+            'action' => $request->Url('/admin/tools'),
+            'checks' => $checks,
+            'allWritable' => !in_array(false, array_column($checks, 'ok'), true),
+            'runAs' => Commands::User(),
+            'php' => PHP_VERSION,
+            'root' => $this->config->root,
+        ]);
+    }
+
+    public function Run(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+
+        $name = $request->Input('command');
+        $info = Commands::All()[$name] ?? null;
+        if ($info === null || !$info['web'])
+        {
+            $this->session->Flash('warning', 'That command can only be run on the command line.');
+            return Response::Redirect($request->Url('/admin/tools'));
+        }
+
+        @set_time_limit(300);
+        $lines = [];
+        $start = hrtime(true);
+        $code = (new Commands($this->config))->Run($name, [], function (string $line) use (&$lines) { $lines[] = $line; });
+        $this->session->Set('_tool_run', [
+            'name' => $name,
+            'title' => $info['title'],
+            'ok' => $code === 0,
+            'class' => $code === 0 ? 'is-success' : 'is-danger',
+            'output' => implode("\n", $lines),
+            'ms' => (int)((hrtime(true) - $start) / 1e6),
+            'at' => gmdate('H:i:s') . ' UTC',
+        ]);
+        return Response::Redirect($request->Url('/admin/tools') . '#output');
+    }
+
+    private function Guard(Request $request, bool $post = false): ?Response
+    {
+        if ($this->auth->User() === null)
+            return Response::Redirect($request->Url('/admin/login'));
+        if ($post && !$this->csrf->Valid($request))
+            return Response::Text('Your session expired. Go back, reload the page and try again.', 419);
+        return null;
+    }
+}

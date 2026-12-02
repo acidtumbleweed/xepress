@@ -39,4 +39,12 @@ final class UnitTest extends \PHPUnit\Framework\TestCase
         $this->assertNull($router->Match('GET', '/admin/articles/1'));
         $this->assertTrue($router->Exists('/admin/articles/1'));
     }
+
+    public function testRouterParameters(): void
+    {
+        $router = (new \Xepress\Http\Router())->Get('/a/{id}', fn() => 1)->Get('/theme/{slug}/{v}/{path*}', fn() => 2);
+        $this->assertSame(['id' => '5'], $router->Match('GET', '/a/5')[1]);
+        $this->assertNull($router->Match('GET', '/a/5/6'), 'a parameter is one segment');
+        $this->assertSame(['slug' => 'x', 'v' => '1', 'path' => 'fonts/a.woff2'], $router->Match('GET', '/theme/x/1/fonts/a.woff2')[1]);
+    }
 }

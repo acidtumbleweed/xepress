@@ -1,0 +1,39 @@
+<admin-layout title="Layout · {theme[name]}">
+    <appearance-head />
+
+    <if cond="{hasRegions}">
+        <div class="columns appearance-columns">
+            <div class="column is-5">
+                <p class="help mb-3">Each box is a <strong>region</strong> of the theme. Add blocks to it, drag them to reorder or move them to another region, and click one to change it.</p>
+                <form method="post" action="{action}" id="layout-form" data-layout="{data}" data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
+                    <csrf-field />
+                    <input type="hidden" name="layout" value="" data-layout-input>
+                    <div data-layout-root><p class="has-text-grey">Loading the layout…</p></div>
+                    <div class="sticky-actions">
+                        <button type="submit" class="button is-primary" data-busy="Saving…">Save layout</button>
+                        <span class="help" data-live-status></span>
+                    </div>
+                </form>
+                <if cond="{custom}">
+                    <form method="post" action="{resetAction}" class="mt-3" data-confirm="Throw away your layout and use the theme's own?">
+                        <csrf-field />
+                        <button type="submit" class="button is-small is-white has-text-grey">Back to the theme's layout</button>
+                    </form>
+                </if>
+            </div>
+            <div class="column">
+                <preview-frame url="{theme[previewUrl]}" />
+            </div>
+        </div>
+    <else />
+        <article class="message is-info">
+            <div class="message-body">
+                {theme[name]} has no regions, so there's nothing to arrange. A theme lists its regions in <code>theme.json</code>
+                and draws each one with <code>&lt;region blocks="&#123;layout[name]}" /&gt;</code>: see <a href="{theme[editorUrl]}">Edit files</a>.
+            </div>
+        </article>
+    </if>
+
+    <media-picker />
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/appearance.js"></script></slot>
+</admin-layout>

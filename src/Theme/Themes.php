@@ -128,6 +128,12 @@ final class Themes
         return is_file($file) ? (string)file_get_contents($file) : null;
     }
 
+    /** Forgets a theme's last build error (when the theme itself is gone). */
+    public function ClearError(string $slug): void
+    {
+        @unlink($this->config->Build() . "/themes/$slug.error");
+    }
+
     /** A version for asset URLs that changes whenever the theme is built, so browsers fetch the new files. */
     public function AssetVersion(string $slug): string
     {
@@ -268,7 +274,7 @@ final class Themes
             throw new ThemeException('Only themes you installed or copied can be deleted.');
         self::Remove($this->InstalledDirectory() . "/$slug");
         self::Remove($this->BuildDirectory($slug));
-        @unlink($this->config->Build() . "/themes/$slug.error");
+        $this->ClearError($slug);
         $this->Forget();
     }
 

@@ -1,0 +1,100 @@
+<admin-layout title="Edit {theme[name]}">
+    <appearance-head />
+
+    <if cond="{theme[bundled]}">
+        <article class="message is-info">
+            <div class="message-body editor-copy">
+                <div>
+                    <strong>{theme[name]} ships with xepress</strong>, so its files are read-only here: an update would undo your changes.
+                    Make a copy, change anything in it, then activate the copy.
+                </div>
+                <form method="post" action="{copyAction}" class="field has-addons mb-0">
+                    <csrf-field />
+                    <div class="control"><input class="input is-small" name="name" placeholder="{theme[name]} (copy)" maxlength="60"></div>
+                    <div class="control"><button type="submit" class="button is-small is-primary">Make a copy</button></div>
+                </form>
+            </div>
+        </article>
+    </if>
+
+    <div class="editor-shell">
+        <aside class="file-tree">
+            <foreach collection="{groups}" as="group">
+                <p class="file-group">{group[name]}</p>
+                <ul>
+                    <foreach collection="{group[files]}" as="file">
+                        <li><a href="{file[url]}" class:is-current="{file[current]}" class:is-binary="{file[editable]} eq 0" title="{file[path]}">{file[name]}</a></li>
+                    </foreach>
+                </ul>
+            </foreach>
+            <if cond="{theme[bundled]}"><else />
+                <form method="post" action="{newAction}" class="new-file">
+                    <csrf-field />
+                    <p class="file-group">New file</p>
+                    <div class="field has-addons">
+                        <div class="control is-expanded"><input class="input is-small" name="path" placeholder="components/sidebar-card.html" required></div>
+                        <div class="control"><button class="button is-small" type="submit">Add</button></div>
+                    </div>
+                    <p class="help">A new <code>components/name.html</code> is used as <code>&lt;theme-name /&gt;</code>; <code>overrides/block.html</code> replaces how blocks are drawn.</p>
+                </form>
+            </if>
+        </aside>
+
+        <div class="editor-main">
+            <form method="post" action="{action}" data-code-form>
+                <csrf-field />
+                <input type="hidden" name="path" value="{path}">
+                <div class="code-bar">
+                    <code class="code-path">{path}</code>
+                    <span class="help mb-0" data-live-status></span>
+                    <span class="code-bar-end">
+                        <if cond="{editable}">
+                            <button type="submit" class="button is-small is-primary" data-busy="Saving…" title="Ctrl+S">Save &amp; build</button>
+                        <else />
+                            <span class="tag is-light">Read-only</span>
+                        </if>
+                    </span>
+                </div>
+                <pre class="theme-error" data-code-error hidden></pre>
+                <if cond="{readError}"><div class="notification is-warning is-light">{readError}</div></if>
+                <if cond="{editable}">
+                    <textarea class="code-area" name="contents" data-code spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off">{contents}</textarea>
+                <else />
+                    <textarea class="code-area" name="contents" data-code spellcheck="false" wrap="off" readonly>{contents}</textarea>
+                </if>
+            </form>
+
+            <if cond="{editable}"><if cond="{required}"><else />
+                <form method="post" action="{deleteAction}" class="mt-2" data-confirm="Delete {path}?">
+                    <csrf-field />
+                    <input type="hidden" name="path" value="{path}">
+                    <button type="submit" class="button is-small is-white has-text-danger">Delete this file</button>
+                </form>
+            </if></if>
+
+            <details class="box mt-4 cheat-sheet">
+                <summary class="has-text-weight-bold">What templates can use</summary>
+                <div class="content is-small mt-3">
+                    <p>Templates are HTML with phpxe syntax: <code>&#123;name}</code> prints a value (escaped), <code>&#123;a[b]}</code> indexes, <code>&#123;name?}</code> is optional,
+                    <code>&lt;if cond="&#123;x}"&gt;…&lt;elseif … /&gt;&lt;else /&gt;&lt;/if&gt;</code>, <code>&lt;foreach collection="&#123;list}" as="item"&gt;…&lt;else /&gt;&lt;/foreach&gt;</code>,
+                    <code>class:active="&#123;a} eq &#123;b}"</code>, and components: <code>&lt;theme-card title="…"&gt;…&lt;children /&gt;</code>. PHP isn't allowed.</p>
+                    <table>
+                        <tbody>
+                            <tr><td><code>&#123;site[title]}</code>, <code>&#123;site[tagline]}</code></td><td>The site's settings.</td></tr>
+                            <tr><td><code>&#123;theme[…]}</code></td><td>This theme's settings (from <code>theme.json</code>), plus <code>name</code>, <code>version</code>, <code>assets</code> (URL of <code>assets/</code>) and <code>style</code> (print it in <code>&lt;head&gt;</code>: the settings as <code>--theme-*</code> CSS variables and the owner's CSS).</td></tr>
+                            <tr><td><code>&lt;region blocks="&#123;layout[sidebar]}" /&gt;</code></td><td>Draws a region's blocks. <code>&lt;if cond="&#123;layout[sidebar]}"&gt;</code> is true when it has any.</td></tr>
+                            <tr><td><code>&#123;page}</code></td><td><code>home</code>, <code>article</code> or <code>not-found</code>.</td></tr>
+                            <tr><td><code>&#123;base}</code>, <code>&#123;home}</code>, <code>&#123;path}</code></td><td>Link prefix, front page URL, this page's URL.</td></tr>
+                            <tr><td><code>&#123;user?}</code></td><td>The signed-in owner, if any (show an Edit link).</td></tr>
+                            <tr><td><code>home</code></td><td><code>&#123;articles}</code> (each: title, url, excerpt, body, author, date, datetime, minutes, cover[url, alt]), <code>&#123;pagination}</code> (current, total, prev, next).</td></tr>
+                            <tr><td><code>article</code></td><td><code>&#123;article}</code>, <code>&#123;newer?}</code>, <code>&#123;older?}</code> (title, url), <code>&#123;hasNeighbours}</code>.</td></tr>
+                        </tbody>
+                    </table>
+                    <p>The full guide is <code>themes/default/README.md</code>.</p>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/appearance.js"></script></slot>
+</admin-layout>

@@ -1,0 +1,23 @@
+<div class="page-head">
+    <div>
+        <p class="is-size-7 has-text-grey mb-1"><a href="{base}/admin/appearance">Appearance</a> · {theme[slug]}</p>
+        <bulma-title size="3">{theme[name]} <span class="has-text-grey-light is-size-5">{theme[version]}</span></bulma-title>
+    </div>
+    <div class="buttons mb-0">
+        <if cond="{theme[active]}"><span class="tag is-success">Your site's theme</span></if>
+        <if cond="{theme[bundled]}"><span class="tag is-light" title="Ships with xepress: copy it to change its files.">Built in</span></if>
+        <a class="button is-small" href="{theme[previewUrl]}" target="_blank" rel="noopener">Preview ↗</a>
+        <if cond="{theme[active]}"><else />
+            <form method="post" action="{theme[activateAction]}"><csrf-field /><button class="button is-small is-primary" type="submit">Activate</button></form>
+        </if>
+    </div>
+</div>
+<if cond="{theme[error]}">
+    <article class="message is-warning">
+        <div class="message-body">
+            <strong>The theme's last build failed</strong>, so your site uses its previous build:
+            <pre class="theme-error">{theme[error]}</pre>
+        </div>
+    </article>
+</if>
+<bulma-tabs items="{tabs}" current="{tabCurrent}" />

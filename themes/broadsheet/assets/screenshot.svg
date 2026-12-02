@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260">
+  <rect width="400" height="260" fill="#f6f1e7"/>
+  <rect x="20" y="12" width="360" height="1" fill="#bdb6a8"/>
+  <text x="200" y="48" text-anchor="middle" font-family="Didot, Bodoni MT, serif" font-size="30" fill="#1b1b1b">The Daily Notes</text>
+  <rect x="20" y="60" width="360" height="2" fill="#1b1b1b"/><rect x="20" y="64" width="360" height="1" fill="#1b1b1b"/>
+  <rect x="20" y="78" width="160" height="92" fill="#9aa5ad"/>
+  <rect x="192" y="80" width="30" height="4" fill="#9f1239"/>
+  <rect x="192" y="90" width="150" height="12" fill="#1b1b1b"/><rect x="192" y="106" width="120" height="12" fill="#1b1b1b"/>
+  <rect x="192" y="126" width="140" height="5" fill="#77706a"/><rect x="192" y="135" width="130" height="5" fill="#77706a"/>
+  <rect x="20" y="182" width="360" height="1" fill="#1b1b1b"/>
+  <rect x="20" y="194" width="100" height="8" fill="#1b1b1b"/><rect x="20" y="208" width="100" height="4" fill="#77706a"/><rect x="20" y="216" width="90" height="4" fill="#77706a"/>
+  <rect x="140" y="194" width="100" height="8" fill="#1b1b1b"/><rect x="140" y="208" width="100" height="4" fill="#77706a"/><rect x="140" y="216" width="80" height="4" fill="#77706a"/>
+  <rect x="270" y="192" width="1" height="50" fill="#bdb6a8"/>
+  <rect x="282" y="194" width="60" height="4" fill="#1b1b1b"/><rect x="282" y="204" width="90" height="6" fill="#1b1b1b"/><rect x="282" y="216" width="80" height="6" fill="#1b1b1b"/>
+</svg>

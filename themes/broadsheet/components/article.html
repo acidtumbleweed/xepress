@@ -1,0 +1,22 @@
+<theme-layout title="{article[title]}" description="{article[excerpt]}" image="{article[cover][url]?}">
+    <div class="front" class:has-rail="{theme[rail_on_articles]}">
+        <article class="feature" class:drop-cap="{theme[drop_cap]}">
+            <header class="feature-head">
+                <if cond="{theme[kicker]}"><p class="kicker">{theme[kicker]}</p></if>
+                <h1 class="feature-headline">{article[title]}</h1>
+                <p class="standfirst">{article[excerpt]}</p>
+                <theme-byline article="{article}" />
+                <if cond="{user?}"><p class="edit"><a href="{article[editUrl]}">Edit this story</a></p></if>
+            </header>
+            <if cond="{article[cover]}"><figure class="feature-photo"><img src="{article[cover][url]}" alt="{article[cover][alt]}"><if cond="{article[cover][alt]}"><figcaption>{article[cover][alt]}</figcaption></if></figure></if>
+            <div class="copy">{article[body]}</div>
+            <if cond="{hasNeighbours}">
+                <nav class="turn" aria-label="More stories">
+                    <if cond="{older?}"><a href="{older[url]}"><span>Earlier</span>{older[title]}</a><else /><span></span></if>
+                    <if cond="{newer?}"><a class="turn-newer" href="{newer[url]}"><span>Later</span>{newer[title]}</a></if>
+                </nav>
+            </if>
+        </article>
+        <if cond="{theme[rail_on_articles]}"><if cond="{layout[rail]}"><aside class="rail"><region blocks="{layout[rail]}" /></aside></if></if>
+    </div>
+</theme-layout>

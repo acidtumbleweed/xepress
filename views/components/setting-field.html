@@ -1,0 +1,55 @@
+<div class="field setting-field" data-type="{field[type]}">
+    <if cond="{field[type]}" eq="toggle">
+        <label class="checkbox setting-toggle">
+            <input type="hidden" name="{field[name]}" value="0">
+            <if cond="{field[checked]}"><input type="checkbox" name="{field[name]}" value="1" checked><else /><input type="checkbox" name="{field[name]}" value="1"></if>
+            <span>{field[label]}</span>
+        </label>
+    <else />
+        <label class="label">{field[label]}</label>
+        <div class="control">
+            <if cond="{field[type]}" eq="textarea">
+                <textarea class="textarea" name="{field[name]}" rows="3" placeholder="{field[placeholder]}">{field[value]}</textarea>
+            <elseif cond="{field[type]}" eq="html" />
+                <textarea class="textarea is-family-code is-size-7" name="{field[name]}" rows="4" placeholder="{field[placeholder]}">{field[value]}</textarea>
+            <elseif cond="{field[type]}" eq="links" />
+                <textarea class="textarea is-family-code is-size-7" name="{field[name]}" rows="4" placeholder="Home | /">{field[value]}</textarea>
+            <elseif cond="{field[type]}" eq="color" />
+                <div class="color-field" data-color-field>
+                    <input type="color" value="{field[value]}" aria-label="{field[label]}" data-color-picker>
+                    <input class="input is-small is-family-code" type="text" name="{field[name]}" value="{field[value]}" maxlength="7" data-color-text>
+                </div>
+            <elseif cond="{field[type]}" eq="select" />
+                <div class="select is-fullwidth">
+                    <select name="{field[name]}">
+                        <foreach collection="{field[options]}" as="option"><if cond="{option[selected]}"><option value="{option[value]}" selected>{option[label]}</option><else /><option value="{option[value]}">{option[label]}</option></if></foreach>
+                    </select>
+                </div>
+            <elseif cond="{field[type]}" eq="font" />
+                <div class="select is-fullwidth">
+                    <select name="{field[name]}" data-font-select>
+                        <foreach collection="{field[options]}" as="option"><if cond="{option[selected]}"><option value="{option[value]}" data-stack="{option[stack]}" selected>{option[label]}</option><else /><option value="{option[value]}" data-stack="{option[stack]}">{option[label]}</option></if></foreach>
+                    </select>
+                </div>
+                <p class="font-sample" data-font-sample>The quick brown fox jumps over the lazy dog</p>
+            <elseif cond="{field[type]}" eq="number" />
+                <div class="range-field">
+                    <input type="range" name="{field[name]}" value="{field[value]}" min="{field[min]}" max="{field[max]}" step="{field[step]}" data-range>
+                    <output data-range-out data-unit="{field[unitLabel]}">{field[value]}{field[unitLabel]}</output>
+                </div>
+            <elseif cond="{field[type]}" eq="image" />
+                <div class="image-field" data-image-field>
+                    <input type="hidden" name="{field[name]}" value="{field[value]}" data-image-input>
+                    <figure class="cover-preview" data-image-preview><if cond="{field[preview]}"><img src="{field[preview]}" alt=""></if></figure>
+                    <div class="buttons">
+                        <button type="button" class="button is-small" data-image-choose>Choose image</button>
+                        <button type="button" class="button is-small is-danger is-light" data-image-remove>Remove</button>
+                    </div>
+                </div>
+            <else />
+                <input class="input" type="text" name="{field[name]}" value="{field[value]}" placeholder="{field[placeholder]}" maxlength="300">
+            </if>
+        </div>
+    </if>
+    <if cond="{field[help]}"><p class="help">{field[help]}</p></if>
+</div>

@@ -1,0 +1,64 @@
+<admin-layout title="Appearance">
+    <div class="page-head">
+        <bulma-title size="3">Appearance</bulma-title>
+        <a class="button is-small" href="{pluginsUrl}">Add a theme…</a>
+    </div>
+    <p class="mb-5 has-text-grey">Pick your site's theme, then make it yours: <strong>Customize</strong> its colours, fonts and options, arrange its <strong>Layout</strong> (menus, sidebars, banners), or <strong>Edit</strong> its templates and CSS.</p>
+
+    <div class="theme-grid">
+        <foreach collection="{themes}" as="theme">
+            <div class="card theme-card" class:is-active-theme="{theme[active]}">
+                <div class="card-image theme-shot">
+                    <if cond="{theme[screenshot]}"><img src="{theme[screenshot]}" alt="" loading="lazy"><else /><span>{theme[name]}</span></if>
+                </div>
+                <div class="card-content">
+                    <p class="title is-5 mb-1">{theme[name]} <span class="has-text-grey-light is-size-6 has-text-weight-normal">{theme[version]}</span></p>
+                    <p class="is-size-7 has-text-grey mb-2">
+                        <if cond="{theme[author]}">by {theme[author]} · </if>
+                        <if cond="{theme[bundled]}">built in<else />installed</if>
+                        · {theme[regions]} regions · {theme[settings]} settings
+                    </p>
+                    <div class="tags mb-2">
+                        <if cond="{theme[active]}"><span class="tag is-success">Your site's theme</span></if>
+                        <if cond="{theme[built]}"><else /><span class="tag is-danger is-light">Not built</span></if>
+                        <if cond="{theme[error]}"><span class="tag is-warning is-light" title="{theme[error]}">Last build failed</span></if>
+                    </div>
+                    <p class="is-size-7">{theme[description]}</p>
+                </div>
+                <footer class="card-footer theme-actions">
+                    <if cond="{theme[active]}">
+                        <a class="card-footer-item" href="{theme[customizeUrl]}">Customize</a>
+                    <else />
+                        <form method="post" action="{theme[activateAction]}" class="card-footer-item"><csrf-field /><button type="submit" class="button is-small is-primary">Activate</button></form>
+                        <a class="card-footer-item" href="{theme[previewUrl]}" target="_blank" rel="noopener">Preview ↗</a>
+                    </if>
+                    <div class="card-footer-item dropdown is-hoverable is-up is-right theme-more">
+                        <div class="dropdown-trigger"><button type="button" class="button is-small is-white" aria-haspopup="true">More ▾</button></div>
+                        <div class="dropdown-menu"><div class="dropdown-content">
+                            <a class="dropdown-item" href="{theme[customizeUrl]}">Customize</a>
+                            <a class="dropdown-item" href="{theme[layoutUrl]}">Layout</a>
+                            <a class="dropdown-item" href="{theme[editorUrl]}">Edit files</a>
+                            <a class="dropdown-item" href="{theme[downloadUrl]}">Download .zip</a>
+                            <hr class="dropdown-divider">
+                            <form method="post" action="{theme[copyAction]}" class="dropdown-item"><csrf-field /><button type="submit" class="button is-small is-white p-0">Make a copy to change</button></form>
+                            <form method="post" action="{theme[buildAction]}" class="dropdown-item"><csrf-field /><button type="submit" class="button is-small is-white p-0">Rebuild</button></form>
+                            <if cond="{theme[bundled]}"><else /><if cond="{theme[active]}"><else />
+                                <form method="post" action="{theme[deleteAction]}" class="dropdown-item" data-confirm="Delete {theme[name]}? Its files are removed for good."><csrf-field /><button type="submit" class="button is-small is-white p-0 has-text-danger">Delete</button></form>
+                            </if></if>
+                        </div></div>
+                    </div>
+                </footer>
+            </div>
+        </foreach>
+    </div>
+
+    <if cond="{broken}">
+        <article class="message is-danger mt-5">
+            <div class="message-header"><p>Folders that aren't working themes</p></div>
+            <div class="message-body">
+                <foreach collection="{broken}" as="item"><p><strong>{item[slug]}</strong>: {item[error]}</p></foreach>
+            </div>
+        </article>
+    </if>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

@@ -4,8 +4,11 @@ namespace Xepress;
 
 use Xepress\Content\MediaStore;
 use Xepress\Controller\AdminController;
+use Xepress\Controller\AppearanceController;
 use Xepress\Controller\InstallController;
+use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
+use Xepress\Controller\ToolsController;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Http\Request;
@@ -13,6 +16,7 @@ use Xepress\Http\Response;
 use Xepress\Http\Router;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaRepository;
+use Xepress\Repository\PluginRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
@@ -72,6 +76,7 @@ final class App
             'csrf' => $csrf->Token(),
             'flash' => $this->session->TakeFlash(),
             'year' => (int)gmdate('Y'),
+            'today' => gmdate('l, F j, Y'),
             'version' => Config::VERSION,
             'bulma' => $request->assetBase . '/plugins/bulma/bulma.min.css',
         ]);
@@ -102,12 +107,18 @@ final class App
         $settings = new SettingsRepository($db);
         $auth = new Auth($this->session, $users);
 
-        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', [
+        $menu = [
             ['text' => 'Articles', 'url' => $request->Url('/admin')],
             ['text' => 'New article', 'url' => $request->Url('/admin/articles/new')],
             ['text' => 'Media', 'url' => $request->Url('/admin/media')],
+            ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance')],
+            ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins')],
+            ['text' => 'Tools', 'url' => $request->Url('/admin/tools')],
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings')],
-        ]);
+        ];
+        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu);
+        if (str_starts_with($request->route, '/admin'))
+            $view->Share('path', self::MenuSection($menu, $request->Url($request->route)));
 
         $media = new MediaRepository($db);
         $themes = new Themes($this->config);
@@ -115,6 +126,10 @@ final class App
         $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
+
+        $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view);
+        $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view);
+        $plugins = new PluginsController(new PluginRepository($db), $siteTheme, $auth, $csrf, $this->session, $view, $this->realUploads);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -133,6 +148,26 @@ final class App
             ->Post('/admin/media', fn() => $admin->Upload($request))
             ->Post('/admin/media/{id}', fn(array $p) => $admin->UpdateMedia($request, (int)$p['id']))
             ->Post('/admin/media/{id}/delete', fn(array $p) => $admin->DeleteMedia($request, (int)$p['id']))
+            ->Get('/admin/appearance', fn() => $appearance->Index($request))
+            ->Post('/admin/appearance/{slug}/activate', fn(array $p) => $appearance->Activate($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/copy', fn(array $p) => $appearance->Copy($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/delete', fn(array $p) => $appearance->Delete($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/build', fn(array $p) => $appearance->Rebuild($request, $p['slug']))
+            ->Get('/admin/appearance/{slug}/customize', fn(array $p) => $appearance->Customize($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/customize', fn(array $p) => $appearance->SaveCustomize($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/customize/reset', fn(array $p) => $appearance->ResetCustomize($request, $p['slug']))
+            ->Get('/admin/appearance/{slug}/layout', fn(array $p) => $appearance->Layout($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/layout', fn(array $p) => $appearance->SaveLayout($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/layout/reset', fn(array $p) => $appearance->ResetLayout($request, $p['slug']))
+            ->Get('/admin/appearance/{slug}/editor', fn(array $p) => $appearance->Editor($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/editor', fn(array $p) => $appearance->SaveFile($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/editor/new', fn(array $p) => $appearance->NewFile($request, $p['slug']))
+            ->Post('/admin/appearance/{slug}/editor/delete', fn(array $p) => $appearance->DeleteFile($request, $p['slug']))
+            ->Get('/admin/plugins', fn() => $plugins->Index($request))
+            ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))
+            ->Get('/admin/plugins/themes/{slug}/download', fn(array $p) => $plugins->DownloadTheme($request, $p['slug']))
+            ->Get('/admin/tools', fn() => $tools->Index($request))
+            ->Post('/admin/tools', fn() => $tools->Run($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
             ->Post('/admin/settings', fn() => $admin->SaveSettings($request));
 
@@ -141,6 +176,16 @@ final class App
             return $match[0]($match[1]);
 
         return $router->Exists($request->route) ? Response::Text('Method not allowed', 405) : $site->NotFound($request);
+    }
+
+    /** The admin menu item a page belongs to: the longest menu URL the page's URL starts with. */
+    private static function MenuSection(array $menu, string $url): string
+    {
+        $best = '';
+        foreach ($menu as $item)
+            if (($url === $item['url'] || str_starts_with($url, rtrim($item['url'], '/') . '/')) && strlen($item['url']) > strlen($best))
+                $best = $item['url'];
+        return $best === '' ? $url : $best;
     }
 
     /**

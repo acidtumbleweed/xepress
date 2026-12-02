@@ -1,0 +1,42 @@
+<admin-layout title="Customize {theme[name]}">
+    <appearance-head />
+
+    <div class="columns appearance-columns">
+        <div class="column is-5">
+            <form method="post" action="{action}" id="customize" data-live-form data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
+                <csrf-field />
+                <if cond="{groups}">
+                    <foreach collection="{groups}" as="group">
+                        <details class="box setting-group" open>
+                            <summary class="has-text-weight-bold">{group[name]}</summary>
+                            <foreach collection="{group[fields]}" as="field"><setting-field field="{field}" /></foreach>
+                        </details>
+                    </foreach>
+                <else />
+                    <div class="box"><p class="has-text-grey">This theme has no settings. Its look comes from its CSS: add your own below, or edit its files.</p></div>
+                </if>
+
+                <details class="box setting-group" open>
+                    <summary class="has-text-weight-bold">Additional CSS</summary>
+                    <p class="help mb-2">Your own CSS, added after the theme's. Every colour, font and size setting above is also a CSS variable, like <code>var(--theme-accent)</code>.</p>
+                    <textarea class="textarea is-family-code is-size-7 code-area" name="css" rows="8" spellcheck="false" placeholder="Your CSS">{css}</textarea>
+                </details>
+
+                <div class="sticky-actions">
+                    <button type="submit" class="button is-primary" data-busy="Saving…">Save</button>
+                    <span class="help" data-live-status></span>
+                </div>
+            </form>
+            <form method="post" action="{resetAction}" class="mt-3" data-confirm="Put every setting back to the theme's default?">
+                <csrf-field />
+                <button type="submit" class="button is-small is-white has-text-grey">Back to the theme's defaults</button>
+            </form>
+        </div>
+        <div class="column">
+            <preview-frame url="{theme[previewUrl]}" />
+        </div>
+    </div>
+
+    <media-picker />
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/appearance.js"></script></slot>
+</admin-layout>

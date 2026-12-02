@@ -1,0 +1,61 @@
+<admin-layout title="Tools">
+    <div class="page-head">
+        <bulma-title size="3">Tools</bulma-title>
+        <span class="tag is-light">Runs as <strong class="ml-1">{runAs}</strong>&nbsp;· PHP {php}</span>
+    </div>
+    <p class="mb-5 has-text-grey">xepress's commands, without a terminal. They're the same as <code>php bin/xepress …</code> on the server, but here they run as the web server's user.</p>
+
+    <if cond="{run}">
+        <article class="message tool-output {run[class]}" id="output">
+            <div class="message-header">
+                <p>{run[title]} <span class="has-text-weight-normal">· <if cond="{run[ok]}">finished<else />had problems</if> in {run[ms]} ms at {run[at]}</span></p>
+            </div>
+            <div class="message-body"><pre>{run[output]}</pre></div>
+        </article>
+    </if>
+
+    <div class="tool-grid">
+        <foreach collection="{commands}" as="command">
+            <div class="box tool-card" class:is-ran="{command[ran]}">
+                <div class="tool-card-body">
+                    <p class="has-text-weight-bold mb-1">{command[title]}</p>
+                    <p class="help mb-2">{command[summary]}</p>
+                    <code class="tool-cli">{command[cli]}</code>
+                </div>
+                <if cond="{command[web]}">
+                    <form method="post" action="{action}" class="tool-run" data-confirm="{command[confirm]}">
+                        <csrf-field />
+                        <input type="hidden" name="command" value="{command[name]}">
+                        <button type="submit" class="button is-primary is-small" data-busy="Running…">Run</button>
+                    </form>
+                <else />
+                    <span class="tag is-light" title="Changes files that belong in git: run it on your development copy.">Command line only</span>
+                </if>
+            </div>
+        </foreach>
+    </div>
+
+    <bulma-box class="mt-5">
+        <bulma-subtitle size="5">Can the web server write where it needs to?</bulma-subtitle>
+        <table class="table is-fullwidth is-narrow">
+            <tbody>
+                <foreach collection="{checks}" as="check">
+                    <tr>
+                        <td class="is-narrow"><if cond="{check[ok]}"><span class="tag is-success is-light">writable</span><else /><span class="tag is-danger is-light">not writable</span></if></td>
+                        <td><code>{check[label]}</code> <span class="has-text-grey is-size-7">{check[path]} {check[note]}</span></td>
+                    </tr>
+                </foreach>
+            </tbody>
+        </table>
+        <if cond="{allWritable}">
+            <p class="help">All good: building, themes, uploads and database upgrades can all run from here.</p>
+        <else />
+            <p class="help mb-2">To let both you and the web server write these folders (run once on the server):</p>
+            <pre class="tool-fix">cd {root}
+sudo chgrp -R www-data build storage public/uploads
+sudo chmod -R g+rwX build storage public/uploads
+sudo find build storage public/uploads -type d -print0 | sudo xargs -0 chmod g+s</pre>
+        </if>
+    </bulma-box>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

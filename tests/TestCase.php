@@ -30,6 +30,16 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     protected function tearDown(): void
     {
+        // Themes a test installed or copied live in its storage, but their builds go to build/themes: remove those.
+        foreach (glob("$this->storage/themes/*", GLOB_ONLYDIR) ?: [] as $theme)
+        {
+            $slug = basename($theme);
+            if (!is_dir(dirname(__DIR__) . "/themes/$slug"))
+            {
+                \Xepress\Theme\Themes::Remove(dirname(__DIR__) . "/build/themes/$slug");
+                @unlink(dirname(__DIR__) . "/build/themes/$slug.error");
+            }
+        }
         exec('rm -rf ' . escapeshellarg($this->storage));
     }
 
@@ -54,6 +64,30 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         }
         $data = ['_token' => $this->session->Get('_csrf') ?? $this->Token()];
         return $this->app->Handle(new Request('POST', '/admin/media', $query, $data, '/site', '/site', false, '', $list));
+    }
+
+    /** POSTs a form with one file (name => contents) in $field, as if uploaded. */
+    protected function PostFile(string $route, string $name, string $contents, array $data = []): Response
+    {
+        $tmp = tempnam($this->storage, 'upload');
+        file_put_contents($tmp, $contents);
+        $file = ['name' => $name, 'type' => 'application/octet-stream', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($contents)];
+        $data += ['_token' => $this->session->Get('_csrf') ?? $this->Token()];
+        return $this->app->Handle(new Request('POST', $route, [], $data, '/site', '/site', false, '', [$file]));
+    }
+
+    /** A .zip made from path => contents. */
+    protected function Zip(array $files): string
+    {
+        $file = tempnam($this->storage, 'zip');
+        $zip = new \ZipArchive();
+        $zip->open($file, \ZipArchive::OVERWRITE);
+        foreach ($files as $path => $contents)
+            $zip->addFromString($path, $contents);
+        $zip->close();
+        $data = (string)file_get_contents($file);
+        unlink($file);
+        return $data;
     }
 
     /** A small real PNG image. */

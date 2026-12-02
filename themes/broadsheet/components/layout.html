@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" class:night="{theme[night]}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title?} · {site[title]}</title>
+    <meta name="description" content="{description?}">
+    <if cond="{image?}"><meta property="og:image" content="{image}"></if>
+    <link rel="stylesheet" href="{theme[assets]}/broadsheet.css">
+    {theme[style]}
+</head>
+<body class="page-{page} rule-{theme[rule]}">
+    <header class="masthead">
+        <div class="sheet">
+            <div class="masthead-top">
+                <span class="masthead-date"><if cond="{theme[show_date]}">{today}</if></span>
+                <span class="masthead-tools">
+                    <if cond="{user?}"><a href="{base}/admin">Newsroom</a> · <a href="{base}/admin/articles/new">File a story</a></if>
+                </span>
+            </div>
+            <a class="masthead-name" href="{base}/">
+                <if cond="{theme[ornament]}"><img class="ornament" src="{theme[ornament]}" alt="{theme[ornament_alt]}"></if>
+                <span>{site[title]}</span>
+            </a>
+            <p class="masthead-motto"><if cond="{theme[motto]}">{theme[motto]}<else />{site[tagline]}</if></p>
+            <nav class="section-bar" aria-label="Sections"><region blocks="{layout[menu]}" /></nav>
+        </div>
+    </header>
+
+    <main class="sheet">
+        <children />
+    </main>
+
+    <footer class="colophon">
+        <div class="sheet">
+            <div class="colophon-blocks"><region blocks="{layout[footer]}" /></div>
+            <p class="colophon-line">© {year} {site[title]}</p>
+        </div>
+    </footer>
+</body>
+</html>

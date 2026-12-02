@@ -1,0 +1,9 @@
+<article class="lead">
+    <if cond="{article[cover]}"><a class="lead-photo" href="{article[url]}"><img src="{article[cover][url]}" alt="{article[cover][alt]}"></a></if>
+    <div class="lead-copy">
+        <if cond="{theme[kicker]}"><p class="kicker">{theme[kicker]}</p></if>
+        <h2 class="lead-headline"><a href="{article[url]}">{article[title]}</a></h2>
+        <p class="standfirst">{article[excerpt]}</p>
+        <theme-byline article="{article}" />
+    </div>
+</article>
