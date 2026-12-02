@@ -86,3 +86,13 @@
 .jodit-ui-button_variant_default { background-color: var(--bulma-scheme-main-ter) !important; color: var(--bulma-text-strong) !important; }
 .jodit-ui-button_variant_default:hover:not([disabled]) { background-color: color-mix(in srgb, var(--bulma-text) 18%, var(--bulma-scheme-main)) !important; }
 .jodit-ui-button_variant_default svg { fill: var(--bulma-text-strong); stroke: var(--bulma-text-strong); }
+
+/* Publish / Update (green), Unpublish (red) and Save draft at the end of the toolbar, as icons. */
+.jodit-toolbar-button_xp_publish .jodit-toolbar-button__button, .jodit-toolbar-button_xp_save .jodit-toolbar-button__button { background: var(--bulma-success) !important; border-radius: var(--bulma-radius-small); }
+.jodit-toolbar-button_xp_unpublish .jodit-toolbar-button__button { background: var(--bulma-danger) !important; border-radius: var(--bulma-radius-small); }
+.jodit-toolbar-button_xp_publish svg, .jodit-toolbar-button_xp_save svg { fill: var(--bulma-success-invert, #0b2e1f) !important; stroke: none !important; }
+.jodit-toolbar-button_xp_unpublish svg { fill: #fff !important; stroke: none !important; }
+.jodit-toolbar-button_xp_draft svg { fill: var(--bulma-text) !important; stroke: none !important; }
+.jodit-toolbar-button_xp_publish .jodit-toolbar-button__button:hover, .jodit-toolbar-button_xp_save .jodit-toolbar-button__button:hover,
+.jodit-toolbar-button_xp_unpublish .jodit-toolbar-button__button:hover { filter: brightness(1.1); }
+.jodit-toolbar-button_xp_publish, .jodit-toolbar-button_xp_save, .jodit-toolbar-button_xp_unpublish, .jodit-toolbar-button_xp_draft { margin: 0 2px; }

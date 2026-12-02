@@ -44,14 +44,6 @@ body > .section { flex: 1; }
 .columns.is-panel-hidden > [data-editor-side] { display: none !important; }
 .columns.is-panel-hidden > [data-editor-main] { flex: 1 1 auto !important; width: 100% !important; max-width: none !important; }
 
-/* Save and publish from the toolbar, so they're there in fullscreen too. */
-[class*="jodit-toolbar-button_xp_save"] { margin-left: .25rem; }
-[class*="jodit-toolbar-button_xp_save"] .jodit-toolbar-button__button { border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius-small); padding: 0 .7rem; }
-[class*="jodit-toolbar-button_xp_save"] .jodit-toolbar-button__text { font-weight: 600; }
-.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__button { background: var(--bulma-primary); border-color: var(--bulma-primary); }
-.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__button:hover { background: color-mix(in srgb, var(--bulma-primary) 85%, black); }
-.jodit-toolbar-button_xp_save_primary .jodit-toolbar-button__text { color: var(--bulma-primary-invert, #000); }
-
 /* Dialogs opened from the editor sit above Jodit's fullscreen (z-index 100000). */
 #media-picker { z-index: 100010; }
 
