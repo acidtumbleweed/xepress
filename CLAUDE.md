@@ -23,6 +23,8 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `Auth::CONFIRM_SECONDS` (sign-in and install count; a `password` field in the same POST confirms) + an `admin_log`
   entry (`AdminLog`). A new action that changes theme code must call `$gate->Check()` and log what it did.
   Customize/Layout/activate are data, not code: no gate.
+- The article/page editor (Jodit) is themed in public/assets/jodit-theme.css, loaded AFTER jodit.min.css (same-specificity
+  rules there would otherwise lose). Check its dialogs and pop-ups in both schemes when touching it.
 - Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag
   colours or `has-text-grey-light` as they come (too faint in one scheme). Check new screens in light and dark.
 - **Pages** (`PageRepository`, `SiteController::Page`, route `/{slug}` registered LAST; reserved slugs in
