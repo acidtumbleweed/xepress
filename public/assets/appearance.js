@@ -100,6 +100,7 @@
         liveForm.addEventListener('change', function () { dirty = true; status(liveForm, 'Unsaved changes'); });
         liveForm.addEventListener('submit', function (event) { event.preventDefault(); saveForm(liveForm); });
         document.addEventListener('keydown', function (event) {
+            if (event.defaultPrevented) return;   // a code box already saved
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); saveForm(liveForm); }
         });
     }
@@ -341,6 +342,62 @@
 
     // endregion
 
+    // region Code highlighting (CodeMirror, with phpxe's own syntax on top of HTML)
+
+    var CM = window.CodeMirror;
+    if (CM && !CM.modes.phpxe) {
+        // phpxe on top of HTML: {variables}, control tags (<if>, <foreach>...), components (<theme-x>, <region>) and
+        // class: toggles get their own colours. Braces only count when they look like a variable, as in phpxe itself.
+        CM.defineMode('phpxe', function (config) {
+            return CM.overlayMode(CM.getMode(config, 'htmlmixed'), {
+                token: function (stream) {
+                    if (stream.match(/^\{\.\.\.[A-Za-z_][\w.\-]*\}/) || stream.match(/^\{[A-Za-z_][\w.\-]*(?:\[[^\]{}\s]*\])*\??\}/)) return 'phpxe-var';
+                    if (stream.match(/^<\/?(?:if|elseif|else|foreach|is_first|is_last|is_at|children|slot)(?=[\s>\/])/)) return 'phpxe-flow';
+                    if (stream.match(/^<\/?(?:theme-[a-z0-9-]+|region|block)(?=[\s>\/])/)) return 'phpxe-component';
+                    if (stream.match(/^class:[\w-]+(?==)/)) return 'phpxe-attr';
+                    stream.next();
+                    while (!stream.eol() && !/[{<c]/.test(stream.peek())) stream.next();
+                    return null;
+                }
+            });
+        });
+    }
+    var MODES = { html: 'phpxe', css: 'css', javascript: 'javascript', json: { name: 'javascript', json: true }, svg: 'xml', text: null };
+
+    /** A CodeMirror editor in place of a textarea (which it keeps in step), or null without CodeMirror. */
+    var codeEditor = function (textarea, mode, onSave) {
+        if (!CM) return null;
+        var editor = CM.fromTextArea(textarea, {
+            mode: MODES[mode] === undefined ? null : MODES[mode],
+            lineNumbers: true,
+            indentUnit: 4, tabSize: 4, indentWithTabs: false,
+            readOnly: textarea.hasAttribute('readonly'),
+            autoCloseTags: mode === 'html' || mode === 'svg',
+            matchTags: { bothTags: true },
+            matchBrackets: true,
+            autoCloseBrackets: true,
+            styleActiveLine: true,
+            viewportMargin: 50,
+            extraKeys: {
+                'Tab': function (cm) { cm.somethingSelected() ? cm.indentSelection('add') : cm.replaceSelection('    ', 'end'); },
+                'Shift-Tab': function (cm) { cm.indentSelection('subtract'); },
+                'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
+                'Ctrl-S': function () { if (onSave) onSave(); }, 'Cmd-S': function () { if (onSave) onSave(); },
+                'Ctrl-F': 'findPersistent', 'Cmd-F': 'findPersistent'
+            }
+        });
+        editor.on('change', function () { editor.save(); textarea.dispatchEvent(new Event('input', { bubbles: true })); });
+        return editor;
+    };
+
+    // Smaller code boxes (Customize → Additional CSS).
+    document.querySelectorAll('textarea[data-code-mode]').forEach(function (textarea) {
+        var editor = codeEditor(textarea, textarea.dataset.codeMode, function () { if (liveForm) saveForm(liveForm); });
+        if (editor) editor.getWrapperElement().classList.add('is-compact');
+    });
+
+    // endregion
+
     // region Theme editor (code)
 
     var codeForm = document.querySelector('[data-code-form]');
@@ -348,6 +405,7 @@
         var code = codeForm.querySelector('[data-code]');
         var errorBox = codeForm.querySelector('[data-code-error]');
         var readonly = code.hasAttribute('readonly');
+        var editor = null;
 
         code.addEventListener('keydown', function (event) {
             if (readonly) return;
@@ -381,6 +439,7 @@
 
         var save = function () {
             if (readonly) return;
+            if (editor) editor.save();
             var button = codeForm.querySelector('button[type=submit]');
             if (button) button.classList.add('is-loading');
             status(codeForm, 'Saving…');
@@ -392,14 +451,33 @@
                     status(codeForm, result.built ? 'Saved and built ✓' : (result.saved ? 'Saved, but it doesn\'t build' : 'Not saved'), result.built ? 'ok' : 'error');
                     errorBox.hidden = !result.error;
                     errorBox.textContent = result.error || '';
+                    if (result.needsConfirm) window.location.reload();
+                    markError(result.error);
                 })
                 .catch(function () { status(codeForm, 'It didn\'t save: check your connection.', 'error'); })
                 .finally(function () { if (button) button.classList.remove('is-loading'); });
         };
+
+        // A compile error names "file:line:column": mark that line when it's this file.
+        var marked = null;
+        var markError = function (error) {
+            if (!editor) return;
+            if (marked !== null) { editor.removeLineClass(marked, 'background', 'cm-error-line'); marked = null; }
+            var path = codeForm.querySelector('[name=path]').value;
+            var m = error && new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\)?:(\\d+):(\\d+)').exec(error);
+            if (!m) return;
+            marked = Number(m[1]) - 1;
+            editor.addLineClass(marked, 'background', 'cm-error-line');
+            editor.scrollIntoView({ line: marked, ch: 0 }, 120);
+        };
+
+        editor = codeEditor(code, code.dataset.mode || 'text', save);
         codeForm.addEventListener('submit', function (event) { event.preventDefault(); save(); });
         document.addEventListener('keydown', function (event) {
+            if (event.defaultPrevented) return;   // CodeMirror already saved
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save(); }
         });
+        markError(codeForm.dataset.buildError || '');
     }
 
     // endregion

@@ -1,0 +1,44 @@
+/* xepress: loaded after vendor/codemirror/codemirror.css so these win. */
+/* The code editor (CodeMirror): the admin's colours, light and dark, with phpxe's syntax picked out. */
+.CodeMirror {
+    --cm-tag: #116329; --cm-attr: #6f42c1; --cm-string: #0a3069; --cm-comment: #6e7781; --cm-keyword: #cf222e;
+    --cm-number: #0550ae; --cm-property: #953800; --cm-var: #b35900; --cm-flow: #cf222e; --cm-component: #8250df;
+    height: calc(100vh - 16rem); min-height: 420px; font-family: var(--bulma-family-code); font-size: .82rem; line-height: 1.55;
+    background: var(--bulma-scheme-main); color: var(--bulma-text-strong);
+    border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius);
+}
+@media (prefers-color-scheme: dark) {
+    .CodeMirror {
+        --cm-tag: #7ee787; --cm-attr: #d2a8ff; --cm-string: #a5d6ff; --cm-comment: #8b949e; --cm-keyword: #ff7b72;
+        --cm-number: #79c0ff; --cm-property: #ffa657; --cm-var: #f2cc60; --cm-flow: #ff7b72; --cm-component: #d2a8ff;
+    }
+}
+.CodeMirror.is-compact { height: 14rem; min-height: 0; }
+.CodeMirror-focused { border-color: var(--bulma-link); box-shadow: 0 0 0 .125em color-mix(in srgb, var(--bulma-link) 25%, transparent); }
+.CodeMirror-gutters { background: var(--bulma-scheme-main-bis); border-right: 1px solid var(--bulma-border-weak); border-radius: var(--bulma-radius) 0 0 var(--bulma-radius); }
+.CodeMirror-linenumber { color: var(--bulma-text-weak); }
+.CodeMirror-cursor { border-left-color: var(--bulma-text-strong); }
+.CodeMirror-selected, .CodeMirror-focused .CodeMirror-selected { background: color-mix(in srgb, var(--bulma-link) 22%, transparent); }
+.CodeMirror-line::selection, .CodeMirror-line > span::selection, .CodeMirror-line > span > span::selection { background: color-mix(in srgb, var(--bulma-link) 22%, transparent); }
+.CodeMirror-activeline-background { background: color-mix(in srgb, var(--bulma-text) 6%, transparent); }
+.CodeMirror-matchingtag { background: color-mix(in srgb, var(--cm-var) 22%, transparent); }
+.CodeMirror-matchingbracket { color: inherit !important; outline: 1px solid var(--cm-var); }
+.CodeMirror-dialog { background: var(--bulma-scheme-main-bis); color: var(--bulma-text); }
+.CodeMirror-dialog input { color: var(--bulma-text-strong); }
+.cm-error-line { background: color-mix(in srgb, var(--bulma-danger) 18%, transparent); }
+.editor-main .CodeMirror[aria-readonly], .CodeMirror-readonly { background: var(--bulma-scheme-main-bis); }
+.cm-s-default .cm-tag { color: var(--cm-tag); }
+.cm-s-default .cm-bracket { color: var(--bulma-text-weak); }
+.cm-s-default .cm-attribute { color: var(--cm-attr); }
+.cm-s-default .cm-string, .cm-s-default .cm-string-2 { color: var(--cm-string); }
+.cm-s-default .cm-comment { color: var(--cm-comment); font-style: italic; }
+.cm-s-default .cm-keyword, .cm-s-default .cm-def { color: var(--cm-keyword); }
+.cm-s-default .cm-number, .cm-s-default .cm-atom { color: var(--cm-number); }
+.cm-s-default .cm-property, .cm-s-default .cm-qualifier, .cm-s-default .cm-builtin { color: var(--cm-property); }
+.cm-s-default .cm-variable, .cm-s-default .cm-variable-2, .cm-s-default .cm-variable-3 { color: var(--bulma-text-strong); }
+.cm-s-default .cm-meta, .cm-s-default .cm-header { color: var(--cm-comment); }
+.cm-s-default .cm-error { color: var(--bulma-danger); }
+.cm-phpxe-var { color: var(--cm-var) !important; font-weight: 600; }
+.cm-phpxe-flow { color: var(--cm-flow) !important; font-weight: 700; }
+.cm-phpxe-component { color: var(--cm-component) !important; font-weight: 600; }
+.cm-phpxe-attr { color: var(--cm-var) !important; }
