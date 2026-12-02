@@ -167,6 +167,29 @@ final class CategoriesTest extends TestCase
         return ContentPackage::Open($file);
     }
 
+    /** Every pack in content/ imports cleanly; the guide's own category brings the whole guide and nothing else. */
+    public function testTheBundledContentPacks(): void
+    {
+        $this->Install();
+        foreach (glob(dirname(__DIR__) . '/content/*/content.json') as $file)
+        {
+            $plan = $this->Importer()->Plan(ContentPackage::Open(dirname($file)));
+            $this->assertSame([], $plan['errors'], basename(dirname($file)));
+            $this->assertSame([], $plan['warnings'], basename(dirname($file)));
+        }
+
+        $report = $this->Importer()->Apply(ContentPackage::Open(dirname(__DIR__) . '/content/xepress-guide'),
+            ['categories' => ['xepress'], 'site' => false, 'theme' => false, 'menu' => false, 'pages' => false], null);
+        $this->assertTrue($report['applied'], implode(' ', $report['errors']));
+        $this->assertSame([], $report['warnings']);
+        $db = $this->Database();
+        $this->assertSame(28, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
+        $this->assertSame(9, (int)$db->Value('SELECT COUNT(*) FROM categories'));
+        $this->assertSame(0, (int)$db->Value('SELECT COUNT(*) FROM pages'));
+        $this->assertStringContainsString('href="/site/article/installing-xepress-locally"',
+            (string)$db->Value("SELECT body_html FROM articles WHERE slug = 'what-is-xepress'"));
+    }
+
     public function testImportingAndExportingCategories(): void
     {
         $this->Install();

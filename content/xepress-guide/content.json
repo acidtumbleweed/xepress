@@ -1,0 +1,402 @@
+{
+    "format": "xepress-content",
+    "version": 1,
+    "title": "The xepress guide",
+    "summary": "A complete guide to xepress in eight chapters (category “xepress”), with a front page, a features page and a menu: the content of xepress's own site.",
+    "site": {
+        "title": "xepress",
+        "tagline": "A small, fast CMS built on phpxe",
+        "per_page": 8,
+        "front_page": "welcome"
+    },
+    "theme": {
+        "active": "default",
+        "layout": {
+            "menu": [
+                {
+                    "type": "menu",
+                    "style": "inline"
+                }
+            ],
+            "sidebar": [
+                {
+                    "type": "categories",
+                    "title": "The guide",
+                    "counts": true,
+                    "empty": false,
+                    "show": "everywhere"
+                }
+            ],
+            "footer": [
+                {
+                    "type": "text",
+                    "body": "<p>xepress · a small, fast CMS compiled with phpxe · MIT licensed</p>"
+                }
+            ]
+        }
+    },
+    "categories": [
+        {
+            "slug": "xepress",
+            "name": "The xepress guide",
+            "description": "The complete guide to xepress: installing it, writing, media, appearance, plugins, content as data, running a site, and how it works inside. Read it in order, or jump to a chapter.",
+            "sort": "oldest",
+            "position": 0
+        },
+        {
+            "slug": "xepress-start",
+            "name": "Getting started",
+            "description": "Install xepress on your computer or a server, meet the installer, and find your way around the admin.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 1
+        },
+        {
+            "slug": "xepress-writing",
+            "name": "Writing",
+            "description": "Articles, the editor, categories, pages and the menu: everything about putting words on the site.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 2
+        },
+        {
+            "slug": "xepress-media",
+            "name": "Media",
+            "description": "The media library: uploads, descriptions, links, and folders that never break an address.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 3
+        },
+        {
+            "slug": "xepress-appearance",
+            "name": "Appearance",
+            "description": "Themes, their settings, layouts of blocks, and editing or writing a theme of your own.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 4
+        },
+        {
+            "slug": "xepress-plugins",
+            "name": "Plugins",
+            "description": "What plugins add, placing their components in your writing, the bundled examples, and writing your own.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 5
+        },
+        {
+            "slug": "xepress-content",
+            "name": "Content as data",
+            "description": "Importing and exporting a whole site's content, and writing content packs by hand.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 6
+        },
+        {
+            "slug": "xepress-running",
+            "name": "Running a site",
+            "description": "Tools and commands, updates and backups, and the security model behind it all.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 7
+        },
+        {
+            "slug": "xepress-inside",
+            "name": "Under the hood",
+            "description": "How xepress works inside: requests, phpxe, and the database's baseline and patches.",
+            "parent": "xepress",
+            "sort": "oldest",
+            "position": 8
+        }
+    ],
+    "pages": [
+        {
+            "slug": "welcome",
+            "title": "xepress",
+            "file": "pages/welcome.md",
+            "description": "A small, fast CMS built on phpxe: rich writing, a media library, real themes, plugins, and content you can carry anywhere.",
+            "front": true
+        },
+        {
+            "slug": "features",
+            "title": "Everything xepress does",
+            "file": "pages/features.md",
+            "description": "The whole of xepress on one page, with links into the guide."
+        },
+        {
+            "slug": "get-xepress",
+            "title": "Get xepress",
+            "file": "pages/get-xepress.md",
+            "description": "What you need, and the commands that install it."
+        }
+    ],
+    "articles": [
+        {
+            "slug": "what-is-xepress",
+            "title": "What xepress is, and why it's built this way",
+            "category": "xepress-start",
+            "file": "articles/01-what-is-xepress.md",
+            "excerpt": "A small CMS that compiles every screen ahead of time, keeps everything in one SQLite file, and treats safety as the default rather than a setting.",
+            "published_at": "2026-11-01 10:00"
+        },
+        {
+            "slug": "installing-xepress-locally",
+            "title": "Installing xepress on your computer",
+            "category": "xepress-start",
+            "file": "articles/02-installing-xepress-locally.md",
+            "excerpt": "From an empty folder to a running site in four commands, and what each of them does.",
+            "published_at": "2026-11-01 11:00"
+        },
+        {
+            "slug": "installing-xepress-on-a-server",
+            "title": "Installing xepress on a server",
+            "category": "xepress-start",
+            "file": "articles/03-installing-xepress-on-a-server.md",
+            "excerpt": "Apache, permissions, upload limits and the checks that tell you everything is in place.",
+            "published_at": "2026-11-01 12:00"
+        },
+        {
+            "slug": "first-steps-with-xepress",
+            "title": "The installer and your first ten minutes",
+            "category": "xepress-start",
+            "file": "articles/04-first-steps-with-xepress.md",
+            "excerpt": "The one form that sets up a site, the content you can start with, and what to do right after.",
+            "published_at": "2026-11-01 13:00"
+        },
+        {
+            "slug": "a-tour-of-the-admin",
+            "title": "A tour of the admin",
+            "category": "xepress-start",
+            "file": "articles/05-a-tour-of-the-admin.md",
+            "excerpt": "Every section of the admin, what it is for, and how the pieces fit together.",
+            "published_at": "2026-11-01 14:00"
+        },
+        {
+            "slug": "writing-and-publishing-articles",
+            "title": "Articles: drafts, publishing and scheduling",
+            "category": "xepress-writing",
+            "file": "articles/06-writing-and-publishing-articles.md",
+            "excerpt": "How an article moves from a first draft to a published page, and how to schedule it for later.",
+            "published_at": "2026-11-01 15:00"
+        },
+        {
+            "slug": "the-article-editor",
+            "title": "The editor, button by button",
+            "category": "xepress-writing",
+            "file": "articles/07-the-article-editor.md",
+            "excerpt": "A full tour of the article and page editor: formatting, images, tables, video, source view, shortcuts and the settings panel.",
+            "published_at": "2026-11-01 16:00"
+        },
+        {
+            "slug": "organising-with-categories",
+            "title": "Organising articles with categories",
+            "category": "xepress-writing",
+            "file": "articles/08-organising-with-categories.md",
+            "excerpt": "Categories and sub-categories, their pages, their order, and how they travel between sites.",
+            "published_at": "2026-11-01 17:00"
+        },
+        {
+            "slug": "pages-and-the-front-page",
+            "title": "Pages, feeds and the front page",
+            "category": "xepress-writing",
+            "file": "articles/09-pages-and-the-front-page.md",
+            "excerpt": "Pages that stand on their own, article feeds, and choosing what visitors see first.",
+            "published_at": "2026-11-01 18:00"
+        },
+        {
+            "slug": "the-site-menu",
+            "title": "Building the site menu",
+            "category": "xepress-writing",
+            "file": "articles/10-the-site-menu.md",
+            "excerpt": "Home, pages, categories and links, arranged by drag and drop with one level of sub-menus.",
+            "published_at": "2026-11-01 19:00"
+        },
+        {
+            "slug": "the-media-library",
+            "title": "The media library",
+            "category": "xepress-media",
+            "file": "articles/11-the-media-library.md",
+            "excerpt": "Uploading pictures and files, describing them, and using them in articles, pages and themes.",
+            "published_at": "2026-11-01 20:00"
+        },
+        {
+            "slug": "media-folders",
+            "title": "Folders, and the file manager",
+            "category": "xepress-media",
+            "file": "articles/12-media-folders.md",
+            "excerpt": "Organising the library like a desktop file manager, and why moving a file never breaks a link.",
+            "published_at": "2026-11-01 21:00"
+        },
+        {
+            "slug": "themes-and-customizing",
+            "title": "Choosing and customizing a theme",
+            "category": "xepress-appearance",
+            "file": "articles/13-themes-and-customizing.md",
+            "excerpt": "The two built-in themes, previewing, and changing colours, type and layout without code.",
+            "published_at": "2026-11-01 22:00"
+        },
+        {
+            "slug": "layouts-regions-and-blocks",
+            "title": "Layouts: regions and blocks",
+            "category": "xepress-appearance",
+            "file": "articles/14-layouts-regions-and-blocks.md",
+            "excerpt": "Arranging menus, sidebars, banners and calls to action by dragging blocks into a theme's regions.",
+            "published_at": "2026-11-01 23:00"
+        },
+        {
+            "slug": "editing-a-theme-in-the-browser",
+            "title": "Editing a theme in the browser",
+            "category": "xepress-appearance",
+            "file": "articles/15-editing-a-theme-in-the-browser.md",
+            "excerpt": "Copies, the code editor, compiling on save, and the safeguards around theme code.",
+            "published_at": "2026-11-02 00:00"
+        },
+        {
+            "slug": "making-a-theme",
+            "title": "Making a theme from scratch",
+            "category": "xepress-appearance",
+            "file": "articles/16-making-a-theme.md",
+            "excerpt": "theme.json, templates, the variables every page gets, blocks and overrides: a complete walkthrough.",
+            "published_at": "2026-11-02 01:00"
+        },
+        {
+            "slug": "what-plugins-do",
+            "title": "What plugins are and what they can do",
+            "category": "xepress-plugins",
+            "file": "articles/17-what-plugins-do.md",
+            "excerpt": "Components, admin pages, settings, public addresses and filters, and the rules plugins live by.",
+            "published_at": "2026-11-02 02:00"
+        },
+        {
+            "slug": "components-in-your-writing",
+            "title": "Placing components in articles and pages",
+            "category": "xepress-plugins",
+            "file": "articles/18-components-in-your-writing.md",
+            "excerpt": "The Component button, live previews, placement and width, and components in theme regions.",
+            "published_at": "2026-11-02 03:00"
+        },
+        {
+            "slug": "the-bundled-plugins",
+            "title": "World Clock and Magic: The Gathering",
+            "category": "xepress-plugins",
+            "file": "articles/19-the-bundled-plugins.md",
+            "excerpt": "The two plugins that ship with xepress, what they do, and what they show about plugins.",
+            "published_at": "2026-11-02 04:00"
+        },
+        {
+            "slug": "writing-a-plugin",
+            "title": "Writing a plugin",
+            "category": "xepress-plugins",
+            "file": "articles/20-writing-a-plugin.md",
+            "excerpt": "A plugin from an empty folder to a component, settings, an admin page and a public address.",
+            "published_at": "2026-11-02 05:00"
+        },
+        {
+            "slug": "importing-and-exporting-content",
+            "title": "Importing and exporting content",
+            "category": "xepress-content",
+            "file": "articles/21-importing-and-exporting-content.md",
+            "excerpt": "Moving content between sites, backing it up, and importing only the categories you want.",
+            "published_at": "2026-11-02 06:00"
+        },
+        {
+            "slug": "writing-a-content-pack",
+            "title": "Writing a content pack",
+            "category": "xepress-content",
+            "file": "articles/22-writing-a-content-pack.md",
+            "excerpt": "content.json, Markdown files, references between them, and packaging a site's worth of writing.",
+            "published_at": "2026-11-02 07:00"
+        },
+        {
+            "slug": "tools-and-commands",
+            "title": "Tools and the command line",
+            "category": "xepress-running",
+            "file": "articles/23-tools-and-commands.md",
+            "excerpt": "Every command, from the admin's Tools page or a terminal, and when to reach for each.",
+            "published_at": "2026-11-02 08:00"
+        },
+        {
+            "slug": "updates-backups-and-moving",
+            "title": "Updates, backups and moving a site",
+            "category": "xepress-running",
+            "file": "articles/24-updates-backups-and-moving.md",
+            "excerpt": "Keeping xepress current, what to back up, and moving a site to another server.",
+            "published_at": "2026-11-02 09:00"
+        },
+        {
+            "slug": "how-xepress-keeps-a-site-safe",
+            "title": "How xepress keeps a site safe",
+            "category": "xepress-running",
+            "file": "articles/25-how-xepress-keeps-a-site-safe.md",
+            "excerpt": "Escaping, sanitizing, uploads, CSRF, the code gate, the server switches and safe mode.",
+            "published_at": "2026-11-02 10:00"
+        },
+        {
+            "slug": "how-a-request-works",
+            "title": "How xepress works: one request, start to finish",
+            "category": "xepress-inside",
+            "file": "articles/26-how-a-request-works.md",
+            "excerpt": "From public/index.php to the theme's compiled page, and where each part of the code lives.",
+            "published_at": "2026-11-02 11:00"
+        },
+        {
+            "slug": "phpxe-the-template-compiler",
+            "title": "phpxe: the compiler underneath",
+            "category": "xepress-inside",
+            "file": "articles/27-phpxe-the-template-compiler.md",
+            "excerpt": "The template language xepress is written in, what it compiles to, and why that makes pages fast.",
+            "published_at": "2026-11-02 12:00"
+        },
+        {
+            "slug": "the-database-schema",
+            "title": "The database: baselines and patches",
+            "category": "xepress-inside",
+            "file": "articles/28-the-database-schema.md",
+            "excerpt": "How xepress changes its database safely, from a fresh install to an old site catching up.",
+            "published_at": "2026-11-02 13:00"
+        }
+    ],
+    "menu": [
+        {
+            "home": true,
+            "label": "Home"
+        },
+        {
+            "page": "features",
+            "label": "Features"
+        },
+        {
+            "category": "xepress",
+            "label": "The guide",
+            "children": [
+                {
+                    "category": "xepress-start"
+                },
+                {
+                    "category": "xepress-writing"
+                },
+                {
+                    "category": "xepress-media"
+                },
+                {
+                    "category": "xepress-appearance"
+                },
+                {
+                    "category": "xepress-plugins"
+                },
+                {
+                    "category": "xepress-content"
+                },
+                {
+                    "category": "xepress-running"
+                },
+                {
+                    "category": "xepress-inside"
+                }
+            ]
+        },
+        {
+            "page": "get-xepress",
+            "label": "Get it"
+        }
+    ]
+}

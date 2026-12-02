@@ -197,7 +197,7 @@ views/site-components/    what every theme can use: <region> and <block>
 themes/default/           the default theme; its README is the guide to making themes
 themes/broadsheet/        a newspaper-style theme
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
-content/                  content packs the installer offers (content/<name>/content.json)
+content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
