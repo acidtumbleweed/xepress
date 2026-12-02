@@ -133,7 +133,8 @@ $api->Route('POST', '/webhook', function ($request, $params, $api) { ... });
 ```
 
 They answer at `/p/<id>/card/black-lotus`. Return an array (sent as JSON), a string (HTML) or a `Response`. Visitors
-reach them without signing in: check `$api->User()` for owner-only things, and verify signatures on webhooks.
+reach them without signing in, and anyone can make an account: check `$api->Can('site')` (or another permission from
+`src/Security/Roles.php`) for staff-only things, and verify signatures on webhooks.
 
 ### Other services
 
@@ -168,10 +169,59 @@ window.xepressEditor.addButton({
 window.xepressEditor.onReady(function (editor) { /* the Jodit editor, once it exists */ });
 ```
 
+### People and your own database (a forum, a members' area...)
+
+Anyone can make an account on an xepress site (when the owner allows it), and admins give people roles: owner, admin,
+editor, author, contributor, or none (a *member*). A plugin can build on those accounts without ever touching them:
+
+- `$api->User()`: the signed-in person's **public profile**, or null for visitors. Banned people are signed out, so
+  they're null too.
+- `$api->Users([3, 7, 12])`: public profiles by id (`id => profile`); deleted accounts are simply missing (show "a
+  former member").
+- `$api->UserBySlug('ada-lark')`: one profile by its address name, or null.
+- `$api->Can($what)`: whether the signed-in person's role allows `$what` (`site`, `articles.all`, `media.upload`,
+  `comments.all` ...; the full list is `CAN` in `src/Security/Roles.php`). Anyone can sign up, so check before doing
+  anything only staff should; for your own "moderator" idea, keep a list of user ids in your database or settings.
+
+A profile is `id`, `name`, `slug`, `role` and `roleLabel`, `staff` (has any role), `banned`, `bio`, `website`,
+`avatar` (a URL or null), `initials` (for a placeholder), `joined` (UTC) and `authorPage` (a URL for authors and up,
+else null). **Never an email, a password hash or a session**: if your plugin needs to write to people, that will go
+through xepress's mail (planned), not addresses handed to plugins.
+
+**Your own database.** `$api->Database()` is a SQLite file of the plugin's own
+(`storage/plugin-data/<plugin>.sqlite`), whatever database the site uses. It's kept when the plugin is switched off
+and removed when it's deleted. Refer to people by their user id. Make tables with numbered steps, each run once:
+
+```php
+$db = $api->Database();
+$db->Migrate([
+    1 => 'CREATE TABLE boards (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+          CREATE TABLE posts (id INTEGER PRIMARY KEY, board_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                              body TEXT NOT NULL, created_at TEXT NOT NULL)',
+    2 => 'CREATE INDEX posts_board ON posts (board_id, created_at)',
+]);
+$id = $db->Insert('INSERT INTO posts (board_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$board, $api->User()['id'], $body, gmdate('Y-m-d H:i:s')]);
+$posts = $db->All('SELECT * FROM posts WHERE board_id = ? ORDER BY created_at', [$board]);
+$people = $api->Users(array_column($posts, 'user_id'));
+```
+
+`All`, `One`, `Value`, `Run`, `Insert` and `Transaction(fn($db) => …)` take `?` parameters: never build SQL from
+what people typed. It can't `ATTACH` other database files or change `PRAGMA` settings.
+
+**Hearing about accounts.** `$api->On($event, $listener)`:
+
+| Event | The listener gets | Do |
+|---|---|---|
+| `user.deleted` | `int $userId, ?int $heirId` | remove or anonymise what you kept about them |
+| `user.banned` | `int $userId, ?string $until` (UTC, null = for good) | hide their posts, if you like |
+| `user.unbanned` | `int $userId` | |
+| `user.joined` | `int $userId` | a welcome, a default profile row |
+
+A listener that throws is logged and skipped: it never stops the deletion or the ban.
+
 ### The rest
 
 - `$api->Url('/')`, `$api->AssetUrl('x.png')`, `$api->AdminUrl('settings')`: addresses.
-- `$api->User()`: the signed-in owner's name and email, or null.
 - `$api->Rebuild()`: recompile the themes and the plugin's admin pages (the admin compiler), e.g. after writing
   templates. Switching a plugin on does it for you.
 - `$api->Log('…')`: the server's error log, marked with the plugin's id.
@@ -183,7 +233,8 @@ web server can. xepress's answer has three parts.
 
 **1. A contract: everything a plugin needs is in `$api`, and nothing sensitive is.** It hands out no database
 connection, no sessions, no passwords or hashes, no configuration or keys, and no way to write xepress's own files or
-recompile anything but the themes and the plugin's own pages. Signed-in owners appear as a name and an email. Values
+recompile anything but the themes and the plugin's own pages. People appear as public profiles (never emails), and
+a plugin's tables live in a database file of its own. Values
 owners enter go through the same checks as everywhere else; templates are compiled by phpxe (no PHP in them, all
 output escaped). **Plugin authors: stay inside the API.** A plugin that reaches past it (reading `storage/config.php`,
 querying the users table) won't be listed in a plugin directory.
@@ -207,6 +258,5 @@ querying the users table) won't be listed in a plugin directory.
 
 ## Plans
 
-- A plugin's own database tables (patches applied with the plugin, like xepress's own `database/`).
 - Pages made by plugins (a shop, a gallery) and blocks inside pages.
 - A shared directory to find plugins and themes, with authors' signatures.

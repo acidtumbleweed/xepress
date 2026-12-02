@@ -11,6 +11,19 @@
     if (!root) return;
 
     var cfg = JSON.parse(root.dataset.config);
+    // What this person's role allows (the server checks again): upload = upload and make folders; all = change
+    // anything, folders and the recycle bin; otherwise only the files they uploaded (file.owner === me).
+    var can = cfg.can || { upload: true, all: true, me: 0 };
+    var may = function (keys) {
+        if (can.all) return true;
+        if (!can.upload) return false;
+        return keys.every(function (key) {
+            if (key.charAt(0) === 'd') return false;
+            var item = itemByKey(key);
+            return !item || (item.file && item.file.owner === can.me);
+        });
+    };
+    var refuse = function () { toast(can.upload ? 'You can only change files you uploaded.' : 'Your role can\'t change the media library.', true); };
     var $ = function (selector) { return root.querySelector(selector); };
     var el = {
         address: $('[data-address]'), tree: $('[data-tree]'), main: $('[data-main]'), items: $('[data-items]'),
@@ -196,6 +209,8 @@
         $('[data-act=details]').classList.toggle('is-selected', state.details);
         root.classList.toggle('is-bin', state.bin);
         $('[data-act=new-folder]').disabled = state.bin;
+        root.classList.toggle('can-upload', !!can.upload);
+        root.classList.toggle('can-all', !!can.all);
         el.search.disabled = state.bin;
         root.classList.toggle('has-details', state.details);
         // Redrawing removes the element that had focus: keep the keyboard in the file manager.
@@ -236,8 +251,8 @@
         el.tree.innerHTML = '<ul><li><div class="tree-row' + (state.folder == null && !state.search && !state.bin ? ' is-current' : '') + '" style="--depth:0" data-go="" data-drop="">'
             + '<span class="tree-toggle"></span><span class="tree-icon">🗂</span><span class="tree-name">Library</span><span class="tree-count">' + (state.listing.topCount || '') + '</span></div>'
             + '<ul>' + branch(null, 1) + '</ul></li></ul>'
-            + '<ul class="tree-bin"><li><div class="tree-row' + (state.bin ? ' is-current' : '') + '" style="--depth:0" data-bin-go="" data-drop-bin title="Deleted files and folders: restore them, or delete them for good">'
-            + '<span class="tree-toggle"></span><span class="tree-icon">🗑</span><span class="tree-name">Recycle bin</span><span class="tree-count">' + (state.listing.binCount || '') + '</span></div></li></ul>';
+            + (!can.all ? '' : '<ul class="tree-bin"><li><div class="tree-row' + (state.bin ? ' is-current' : '') + '" style="--depth:0" data-bin-go="" data-drop-bin title="Deleted files and folders: restore them, or delete them for good">'
+            + '<span class="tree-toggle"></span><span class="tree-icon">🗑</span><span class="tree-name">Recycle bin</span><span class="tree-count">' + (state.listing.binCount || '') + '</span></div></li></ul>');
     };
 
     var thumb = function (item, big) {
@@ -300,8 +315,8 @@
                 html = '<div class="x-detail-icon">📁</div><p class="x-detail-name">' + esc(item.name) + '</p>'
                     + '<p class="x-dim">' + item.folder.count + ' files · ' + item.folder.folders + ' folders</p>'
                     + '<div class="buttons mt-3"><button type="button" class="button is-small is-primary" data-do="open">Open</button>'
-                    + '<button type="button" class="button is-small" data-do="rename">Rename</button>'
-                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button></div>';
+                    + (may([keys[0]]) ? '<button type="button" class="button is-small" data-do="rename">Rename</button>'
+                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>';
             } else {
                 var f = item.file;
                 html = '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
@@ -310,19 +325,19 @@
                     + '<p class="x-dim">Added ' + esc(f.date) + (state.search ? ' · in ' + esc(pathOf(f.folder)) : '') + '</p>'
                     + '<label class="label is-small mt-3">Address</label><div class="field has-addons"><div class="control is-expanded"><input class="input is-small" readonly value="' + esc(new URL(f.url, location.href).href) + '"></div>'
                     + '<div class="control"><button type="button" class="button is-small" data-do="copy">Copy</button></div></div>'
-                    + (f.isImage ? '<label class="label is-small">Description</label><textarea class="textarea is-small" rows="2" data-alt placeholder="What the image shows, for people who can\'t see it">' + esc(f.alt) + '</textarea>'
+                    + (f.isImage && may([keys[0]]) ? '<label class="label is-small">Description</label><textarea class="textarea is-small" rows="2" data-alt placeholder="What the image shows, for people who can\'t see it">' + esc(f.alt) + '</textarea>'
                         + '<button type="button" class="button is-small mt-2" data-do="alt">Save description</button>' : '')
                     + '<div class="buttons mt-3"><a class="button is-small" href="' + esc(f.url) + '" target="_blank" rel="noopener">Open ↗</a>'
                     + '<a class="button is-small" href="' + esc(f.url) + '" download="' + esc(f.name) + '">Download</a>'
-                    + '<button type="button" class="button is-small" data-do="rename">Rename</button>'
-                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button></div>';
+                    + (may([keys[0]]) ? '<button type="button" class="button is-small" data-do="rename">Rename</button>'
+                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>';
             }
         } else {
             var size = keys.reduce(function (n, key) { var it = itemByKey(key); return n + (it && it.file ? it.file.bytes : 0); }, 0);
             html = '<div class="x-detail-icon">🗃</div><p class="x-detail-name">' + keys.length + ' items selected</p><p class="x-dim">' + bytes(size) + ' in files</p>'
-                + '<div class="buttons mt-3"><button type="button" class="button is-small" data-do="cut">Cut (to move)</button>'
+                + (may(keys) ? '<div class="buttons mt-3"><button type="button" class="button is-small" data-do="cut">Cut (to move)</button>'
                 + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button></div>'
-                + '<p class="help">Or drag them onto a folder.</p>';
+                + '<p class="help">Or drag them onto a folder.</p>' : '');
         }
         el.details.innerHTML = html;
     };
@@ -470,6 +485,7 @@
 
     /** Moves keys into folder `target` (null = the top). Folders can't go into themselves. */
     var moveTo = function (keys, target) {
+        if (!may(keys)) { refuse(); return Promise.resolve(); }
         var parts = foldersAndFiles(keys);
         if (target !== null && parts.folders.some(function (id) { return inside(target, id); })) { toast('A folder can\'t go inside itself.', true); return Promise.resolve(); }
         // Already there (dragged onto the folder they're in): nothing to do. Cut items come from elsewhere, so they move.
@@ -482,6 +498,7 @@
     var remove = function (keys) {
         if (!keys.length) return;
         if (state.bin) { purge(keys); return; }
+        if (!may(keys)) { refuse(); return; }
         var parts = foldersAndFiles(keys);
         post(cfg.urls.delete, { ids: parts.ids.join(','), folders: parts.folders.join(','), from: folderParam(state.folder) }).then(function () { refresh(); });
     };
@@ -510,6 +527,7 @@
         var node = el.items.querySelector('[data-key="' + key + '"] .x-label');
         var item = itemByKey(key);
         if (!node || !item) return;
+        if (!may([key])) { refuse(); return; }
         var input = document.createElement('input');
         input.className = 'input is-small x-rename';
         input.value = item.name;
@@ -538,6 +556,7 @@
 
     var newFolder = function () {
         if (state.search || state.bin) return;
+        if (!can.upload) { refuse(); return; }
         var names = state.listing.folders.map(function (f) { return f.name.toLowerCase(); });
         var name = 'New folder';
         for (var n = 2; names.indexOf(name.toLowerCase()) >= 0; n++) name = 'New folder (' + n + ')';
@@ -550,6 +569,7 @@
     var upload = function (files, target) {
         files = Array.prototype.slice.call(files || []);
         if (!files.length) return;
+        if (!can.upload) { refuse(); return; }
         if (state.bin && target === undefined) { toast('Open a folder in the library to upload into it.', true); return; }
         var big = files.filter(function (f) { return f.size > cfg.maxBytes; });
         if (big.length) toast(big.map(function (f) { return f.name; }).join(', ') + ' ' + (big.length === 1 ? 'is' : 'are') + ' larger than ' + cfg.maxSize + ' and can\'t be uploaded.', true);
@@ -573,6 +593,7 @@
 
     var cutKeys = function (keys) {
         if (!keys.length || state.bin) return;
+        if (!may(keys)) { refuse(); return; }
         state.clipboard = { keys: keys.slice() };
         renderItems(); renderTree(); renderStatus();
         toast('Cut ' + (keys.length === 1 ? '1 item' : keys.length + ' items') + ': open a folder and press Ctrl+V (or right-click → Paste).');
@@ -760,15 +781,15 @@
             menuTarget = { keys: keys, folder: one && one.folder ? one.folder.id : undefined };
             showMenu(event.clientX, event.clientY, [
                 ['open', one && one.folder ? 'Open' : 'Open in a new tab', 'Enter', !one],
-                ['rename', 'Rename', 'F2', !one],
+                ['rename', 'Rename', 'F2', !one || !may(keys)],
                 '-',
-                ['cut', 'Cut', 'Ctrl+X'],
+                ['cut', 'Cut', 'Ctrl+X', !may(keys)],
                 ['paste-into', 'Paste into this folder', 'Ctrl+V', !(one && one.folder && state.clipboard)],
                 '-',
                 ['copy', 'Copy link', '', !(one && one.file)],
                 ['download', 'Download', '', !(one && one.file)],
                 '-',
-                ['delete', 'Move to the recycle bin', 'Del']
+                ['delete', 'Move to the recycle bin', 'Del', !may(keys)]
             ]);
         } else if (treeNode) {
             var folder = treeNode.dataset.drop === '' ? null : Number(treeNode.dataset.drop);
@@ -776,13 +797,13 @@
             showMenu(event.clientX, event.clientY, [
                 ['go', 'Open', ''],
                 ['paste-into', 'Paste into this folder', 'Ctrl+V', !state.clipboard],
-                ['new-in', 'New folder inside', '']
+                ['new-in', 'New folder inside', '', !can.upload]
             ]);
         } else {
             menuTarget = { keys: [], folder: state.folder };
             showMenu(event.clientX, event.clientY, [
-                ['new-folder', 'New folder', 'Ctrl+Shift+N', !!state.search],
-                ['upload', 'Upload files…', ''],
+                ['new-folder', 'New folder', 'Ctrl+Shift+N', !!state.search || !can.upload],
+                ['upload', 'Upload files…', '', !can.upload],
                 ['paste', 'Paste', 'Ctrl+V', !state.clipboard || !!state.search],
                 '-',
                 ['select-all', 'Select all', 'Ctrl+A'],

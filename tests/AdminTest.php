@@ -22,8 +22,8 @@ final class AdminTest extends TestCase
     {
         $this->SignOut();
         foreach (['/admin', '/admin/articles/new', '/admin/settings', '/admin/articles/1/edit'] as $route)
-            $this->assertSame('/site/admin/login', $this->Get($route)->headers['Location'] ?? null, $route);
-        $this->assertSame('/site/admin/login', $this->Post('/admin/articles', ['title' => 'x'])->headers['Location']);
+            $this->assertStringStartsWith('/site/signin', (string)($this->Get($route)->headers['Location'] ?? null), $route);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/articles', ['title' => 'x'])->headers['Location']));
     }
 
     public function testSignIn(): void
@@ -188,13 +188,13 @@ final class AdminTest extends TestCase
 
     public function testSettingsAndPasswordChange(): void
     {
-        $this->Post('/admin/settings', ['title' => 'Renamed', 'tagline' => 'New line', 'per_page' => '2']);
+        $this->Post('/admin/settings', ['title' => 'Renamed', 'tagline' => 'New line', 'per_page' => '2', 'registration' => 'open']);
         $this->assertStringContainsString('Renamed', $this->Get('/')->body);
 
-        $wrong = $this->Post('/admin/settings', ['title' => 'Renamed', 'tagline' => '', 'per_page' => '2', 'current_password' => 'nope', 'new_password' => 'a-new-password', 'new_password_confirm' => 'a-new-password']);
+        $wrong = $this->Post('/account/password', ['current_password' => 'nope', 'new_password' => 'a-new-password', 'new_password_confirm' => 'a-new-password']);
         $this->assertStringContainsString('current password isn\'t right', self::Text($wrong));
 
-        $this->Post('/admin/settings', ['title' => 'Renamed', 'tagline' => '', 'per_page' => '2', 'current_password' => 'correct-horse-battery', 'new_password' => 'a-new-password', 'new_password_confirm' => 'a-new-password']);
+        $this->Post('/account/password', ['current_password' => 'correct-horse-battery', 'new_password' => 'a-new-password', 'new_password_confirm' => 'a-new-password']);
         $this->SignOut();
         $this->assertSame('/site/admin', $this->Post('/admin/login', ['email' => 'owner@example.com', 'password' => 'a-new-password'])->headers['Location']);
     }

@@ -2,28 +2,65 @@
 
 namespace Xepress\Repository;
 
+use Xepress\Content\Slug;
 use Xepress\Database\Clock;
 use Xepress\Database\Database;
+use Xepress\Security\Roles;
 
+/**
+ * People with an account: the owner, the staff (admins, editors, authors, contributors) and members, who can only
+ * comment and edit their own profile. A users row never leaves this class with its password hash.
+ */
 final class UserRepository
 {
+    private const COLUMNS = 'id, name, email, role, status, slug, bio, website, avatar_path, created_at, last_login_at, updated_at,
+        ban_reason, banned_until, banned_at, banned_by';
+
+    public const ACTIVE = 'active';
+    public const BANNED = 'banned';
+
+    /** How long a ban can last: key => [label, seconds|null (for good)]. */
+    public const BAN_LENGTHS = [
+        'day' => ['A day', 86400],
+        'week' => ['A week', 7 * 86400],
+        'month' => ['30 days', 30 * 86400],
+        'year' => ['A year', 365 * 86400],
+        'forever' => ['For good', null],
+    ];
+
     public function __construct(private readonly Database $db) {}
 
-    public function Create(string $name, string $email, string $password): int
+    /** A new account (a member unless given a role). Returns its id. */
+    public function Create(string $name, string $email, string $password, string $role = Roles::MEMBER): int
     {
-        return $this->db->Insert('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)',
-            [$name, strtolower($email), password_hash($password, PASSWORD_DEFAULT), Clock::Now()]);
+        $now = Clock::Now();
+        return $this->db->Insert('INSERT INTO users (name, email, password_hash, role, status, slug, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$name, strtolower(trim($email)), password_hash($password, PASSWORD_DEFAULT), Roles::Valid($role) ? $role : Roles::MEMBER, 'active', $this->FreeSlug($name), $now, $now]);
     }
 
     public function Find(int $id): ?array
     {
-        return $this->db->One('SELECT id, name, email FROM users WHERE id = ?', [$id]);
+        $row = $this->db->One('SELECT ' . self::COLUMNS . ' FROM users WHERE id = ?', [$id]);
+        return $row === null ? null : $this->Prepare($row);
     }
 
-    /** The user for these credentials, or null. Takes the same time whether or not the email exists. */
+    public function FindByEmail(string $email): ?array
+    {
+        $row = $this->db->One('SELECT ' . self::COLUMNS . ' FROM users WHERE email = ?', [strtolower(trim($email))]);
+        return $row === null ? null : $this->Prepare($row);
+    }
+
+    public function FindBySlug(string $slug): ?array
+    {
+        $row = $this->db->One('SELECT ' . self::COLUMNS . ' FROM users WHERE slug = ?', [$slug]);
+        return $row === null ? null : $this->Prepare($row);
+    }
+
+    /** The account for these credentials (banned ones too: the caller says why it can't sign in), or null. */
     public function Authenticate(string $email, string $password): ?array
     {
-        $row = $this->db->One('SELECT id, name, email, password_hash FROM users WHERE email = ?', [strtolower(trim($email))]);
+        $row = $this->db->One('SELECT ' . self::COLUMNS . ', password_hash FROM users WHERE email = ?', [strtolower(trim($email))]);
+        // The same work whether or not the email exists, so timing doesn't tell.
         $hash = $row['password_hash'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
         if (!password_verify($password, $hash) || $row === null)
             return null;
@@ -32,16 +69,164 @@ final class UserRepository
             $this->db->Run('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $row['id']]);
 
         unset($row['password_hash']);
-        return $row;
+        return $this->Prepare($row);
     }
 
     public function ChangePassword(int $id, string $password): void
     {
-        $this->db->Run('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $id]);
+        $this->db->Run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), Clock::Now(), $id]);
+    }
+
+    public function SignedIn(int $id): void
+    {
+        $this->db->Run('UPDATE users SET last_login_at = ? WHERE id = ?', [Clock::Now(), $id]);
+    }
+
+    /**
+     * Changes some of: name, email, role, bio, website, avatar_path (bans: Ban/Unban). (Nothing here checks who may: the
+     * controllers do, with Roles.)
+     */
+    public function Update(int $id, array $fields): void
+    {
+        $allowed = ['name', 'email', 'role', 'bio', 'website', 'avatar_path'];
+        $fields = array_intersect_key($fields, array_flip($allowed));
+        if (isset($fields['email']))
+            $fields['email'] = strtolower(trim($fields['email']));
+        if ($fields === [])
+            return;
+        $sets = implode(', ', array_map(fn($k) => "$k = ?", array_keys($fields)));
+        $this->db->Run("UPDATE users SET $sets, updated_at = ? WHERE id = ?", [...array_values($fields), Clock::Now(), $id]);
+    }
+
+    /**
+     * Bans an account: they're signed out at once, can't sign in (they're told $reason and until when) and their
+     * email stays taken, so they can't simply join again. $until null = for good.
+     */
+    public function Ban(int $id, string $reason, ?string $until, int $by): void
+    {
+        $this->db->Run('UPDATE users SET status = ?, ban_reason = ?, banned_until = ?, banned_at = ?, banned_by = ?, updated_at = ? WHERE id = ?',
+            [self::BANNED, $reason === '' ? null : $reason, $until, Clock::Now(), $by, Clock::Now(), $id]);
+    }
+
+    public function Unban(int $id): void
+    {
+        $this->db->Run('UPDATE users SET status = ?, ban_reason = NULL, banned_until = NULL, banned_at = NULL, banned_by = NULL, updated_at = ? WHERE id = ?',
+            [self::ACTIVE, Clock::Now(), $id]);
+    }
+
+    /** Public profiles (what plugins and themes may show: never the email): id => profile. */
+    public function Profiles(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn(int $id) => $id > 0)));
+        if ($ids === [])
+            return [];
+        $out = [];
+        foreach (array_chunk($ids, 500) as $chunk)
+            foreach ($this->db->All('SELECT ' . self::COLUMNS . ' FROM users WHERE id IN (' . implode(',', array_fill(0, count($chunk), '?')) . ')', $chunk) as $row)
+            {
+                $row = $this->Prepare($row);
+                $out[$row['id']] = $row;
+            }
+        return $out;
+    }
+
+    /** Deletes an account: their articles go to $heir (or nobody), their comments go with them. */
+    public function Delete(int $id, ?int $heir): void
+    {
+        $this->db->Transaction(function (Database $db) use ($id, $heir) {
+            $db->Run('UPDATE articles SET author_id = ? WHERE author_id = ?', [$heir, $id]);
+            $db->Run('DELETE FROM comments WHERE user_id = ?', [$id]);
+            $db->Run('DELETE FROM users WHERE id = ?', [$id]);
+        });
+    }
+
+    /** Hands the site over: $to becomes the owner and $from an admin. */
+    public function TransferOwnership(int $from, int $to): void
+    {
+        $this->db->Transaction(function (Database $db) use ($from, $to) {
+            $now = Clock::Now();
+            $db->Run('UPDATE users SET role = ?, status = ?, ban_reason = NULL, banned_until = NULL, updated_at = ? WHERE id = ?', [Roles::OWNER, self::ACTIVE, $now, $to]);
+            $db->Run('UPDATE users SET role = ?, updated_at = ? WHERE id = ?', [Roles::ADMIN, $now, $from]);
+        });
+    }
+
+    /**
+     * Everyone, highest role first, then by name; optionally only one role ('staff' = everyone with one, 'banned' =
+     * the banned) and/or
+     * matching every word of $search in the name or email. Each row carries its number of articles.
+     *
+     * @return array<int, array>
+     */
+    public function All(string $role = '', string $search = ''): array
+    {
+        $where = [];
+        $params = [];
+        if ($role === 'staff')
+            $where[] = "u.role <> 'member'";
+        elseif ($role === 'banned')
+            $where[] = "u.status = 'banned'";
+        elseif (Roles::Valid($role))
+        {
+            $where[] = 'u.role = ?';
+            $params[] = $role;
+        }
+        foreach (preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY) as $word)
+        {
+            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($word)) . '%';
+            $where[] = "(LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!')";
+            array_push($params, $like, $like);
+        }
+        $rows = $this->db->All('SELECT u.id, u.name, u.email, u.role, u.status, u.slug, u.bio, u.website, u.avatar_path, u.created_at, u.last_login_at, u.updated_at,
+            u.ban_reason, u.banned_until, u.banned_at, u.banned_by,
+            (SELECT COUNT(*) FROM articles a WHERE a.author_id = u.id) AS articles
+            FROM users u' . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where)) . ' ORDER BY u.name COLLATE NOCASE, u.id', $params);
+        usort($rows, fn(array $a, array $b) => Roles::Rank($b['role']) <=> Roles::Rank($a['role']));
+        return array_map(fn(array $r) => $this->Prepare($r), $rows);
+    }
+
+    /** @return array<string, int> role => how many */
+    public function CountByRole(): array
+    {
+        $counts = array_fill_keys(Roles::ALL, 0);
+        foreach ($this->db->All('SELECT role, COUNT(*) AS n FROM users GROUP BY role') as $row)
+            $counts[$row['role']] = (int)$row['n'];
+        $counts['banned'] = (int)$this->db->Value("SELECT COUNT(*) FROM users WHERE status = 'banned'");
+        return $counts;
     }
 
     public function Count(): int
     {
         return (int)$this->db->Value('SELECT COUNT(*) FROM users');
+    }
+
+    public function EmailTaken(string $email, ?int $except = null): bool
+    {
+        return $this->db->Value('SELECT id FROM users WHERE email = ?' . ($except === null ? '' : ' AND id <> ?'),
+            $except === null ? [strtolower(trim($email))] : [strtolower(trim($email)), $except]) !== null;
+    }
+
+    /** Fills in a slug for accounts made before slugs existed, and lifts a ban whose time is up. */
+    private function Prepare(array $row): array
+    {
+        if (($row['status'] ?? '') === self::BANNED && $row['banned_until'] !== null && $row['banned_until'] <= Clock::Now())
+        {
+            $this->Unban((int)$row['id']);
+            $row = ['status' => self::ACTIVE, 'ban_reason' => null, 'banned_until' => null, 'banned_at' => null, 'banned_by' => null] + $row;
+        }
+        if (($row['slug'] ?? null) === null || $row['slug'] === '')
+        {
+            $row['slug'] = $this->FreeSlug($row['name']);
+            $this->db->Run('UPDATE users SET slug = ? WHERE id = ?', [$row['slug'], $row['id']]);
+        }
+        $row['id'] = (int)$row['id'];
+        return $row;
+    }
+
+    private function FreeSlug(string $name): string
+    {
+        $base = Slug::From($name);
+        if ($base === 'article')
+            $base = 'person';
+        return Slug::Unique($base, fn(string $s) => $this->db->Value('SELECT id FROM users WHERE slug = ?', [$s]) !== null);
     }
 }

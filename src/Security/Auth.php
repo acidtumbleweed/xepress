@@ -17,7 +17,7 @@ final class Auth
         private readonly UserRepository $users
     ) {}
 
-    /** The signed-in user, or null. */
+    /** The signed-in person (a users row, with role and status), or null. A banned account is signed out. */
     public function User(): ?array
     {
         if (!$this->loaded)
@@ -25,17 +25,38 @@ final class Auth
             $id = $this->session->Get('_user');
             $this->user = is_int($id) ? $this->users->Find($id) : null;
             $this->loaded = true;
+            if ($this->user !== null && $this->user['status'] !== 'active')
+                $this->LogOut();
         }
         return $this->user;
     }
 
-    public function Attempt(string $email, string $password): bool
+    /** True when the signed-in person may do $what (Roles::CAN). */
+    public function Can(string $what): bool
+    {
+        return Roles::Can($this->User(), $what);
+    }
+
+    /** Signs in with these credentials: null when it worked, else why not (for the person). */
+    public function Attempt(string $email, string $password): ?string
     {
         $user = $this->users->Authenticate($email, $password);
         if ($user === null)
-            return false;
+            return 'That email and password don\'t match.';
+        if ($user['status'] !== 'active')
+            return self::BanMessage($user);
         $this->LogIn($user);
-        return true;
+        $this->users->SignedIn((int)$user['id']);
+        return null;
+    }
+
+    /** What a banned person is told when they try to sign in. */
+    public static function BanMessage(array $user): string
+    {
+        $until = $user['banned_until'] ?? null;
+        return 'This account is banned' . ($until === null ? '.' : ' until ' . \Xepress\Database\Clock::Human($until) . '.')
+            . (($user['ban_reason'] ?? '') !== '' && $user['ban_reason'] !== null ? ' Reason: ' . $user['ban_reason'] : '')
+            . ' If you think it\'s a mistake, contact the site.';
     }
 
     public function LogIn(array $user): void
@@ -47,7 +68,7 @@ final class Auth
         $this->loaded = true;
     }
 
-    /** True when the signed-in owner typed their password in the last CONFIRM_SECONDS. */
+    /** True when the signed-in person typed their password in the last CONFIRM_SECONDS. */
     public function Confirmed(): bool
     {
         return $this->User() !== null && (int)$this->session->Get('_confirmed_until', 0) > time();

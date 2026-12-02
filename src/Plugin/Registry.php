@@ -20,6 +20,8 @@ final class Registry
     public array $assets = ['site' => [], 'editor' => []];
     /** @var array<string, array<int, callable>> filter name => callables */
     public array $filters = [];
+    /** @var array<string, array<int, callable>> event name => listeners (Api::On) */
+    public array $events = [];
     /** @var array<string, PluginInfo> the plugins that registered */
     public array $plugins = [];
 
@@ -44,6 +46,25 @@ final class Registry
             }
         }
         return $value;
+    }
+
+    /**
+     * Tells the plugins that something happened ("user.deleted", "user.banned" ...). A listener that fails is logged
+     * and skipped: it never stops what xepress was doing.
+     */
+    public function Fire(string $event, mixed ...$args): void
+    {
+        foreach ($this->events[$event] ?? [] as $listener)
+        {
+            try
+            {
+                $listener(...$args);
+            }
+            catch (\Throwable $e)
+            {
+                error_log("xepress: a plugin's \"$event\" listener failed: " . $e->getMessage());
+            }
+        }
     }
 
     /** The <link>/<script> tags of one place's assets ('site' or 'editor'). */

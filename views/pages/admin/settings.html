@@ -2,7 +2,7 @@
     <bulma-title size="3">Settings</bulma-title>
     <form-errors errors="{errors}" />
 
-    <form method="post" action="{action}" novalidate data-password-form>
+    <form method="post" action="{action}" novalidate>
         <csrf-field />
         <bulma-columns>
             <bulma-column size="half">
@@ -21,17 +21,15 @@
             </bulma-column>
             <bulma-column size="half">
                 <bulma-box>
-                    <bulma-subtitle size="5">Change password</bulma-subtitle>
-                    <p class="help mb-4">Leave these empty to keep your current password.</p>
-                    <bulma-field label="Current password">
-                        <bulma-input type="password" name="current_password" autocomplete="current-password" />
-                    </bulma-field>
-                    <bulma-field label="New password" help="At least 10 characters.">
-                        <bulma-input type="password" name="new_password" autocomplete="new-password" minlength="10" data-password />
-                    </bulma-field>
-                    <bulma-field label="Repeat new password">
-                        <bulma-input type="password" name="new_password_confirm" autocomplete="new-password" data-password-confirm />
-                    </bulma-field>
+                    <bulma-subtitle size="5">People</bulma-subtitle>
+                    <div class="field">
+                        <label class="label">Sign-up</label>
+                        <label class="radio is-block mb-2"><if cond="{form[registration]}" eq="open"><input type="radio" name="registration" value="open" checked><else /><input type="radio" name="registration" value="open"></if>
+                            <strong>Open</strong>: anyone can make an account at <code>/join</code>. New accounts are members: they can comment and edit their profile, nothing else.</label>
+                        <label class="radio is-block"><if cond="{form[registration]}" eq="closed"><input type="radio" name="registration" value="closed" checked><else /><input type="radio" name="registration" value="closed"></if>
+                            <strong>Closed</strong>: only people you add in People can sign in.</label>
+                    </div>
+                    <p class="help">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
                 </bulma-box>
             </bulma-column>
         </bulma-columns>

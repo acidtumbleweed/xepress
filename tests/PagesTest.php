@@ -28,8 +28,8 @@ final class PagesTest extends TestCase
     {
         $this->Post('/admin/logout');
         foreach (['/admin/pages', '/admin/pages/new', '/admin/pages/menu'] as $route)
-            $this->assertSame('/site/admin/login', $this->Get($route)->headers['Location'] ?? null, $route);
-        $this->assertSame('/site/admin/login', $this->Post('/admin/pages', ['title' => 'x'])->headers['Location'] ?? null);
+            $this->assertStringStartsWith('/site/signin', (string)($this->Get($route)->headers['Location'] ?? null), $route);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/pages', ['title' => 'x'])->headers['Location'] ?? null));
     }
 
     public function testContentPagesAndDrafts(): void
@@ -49,7 +49,7 @@ final class PagesTest extends TestCase
     {
         $this->Page('Admin');
         $this->assertSame(200, $this->Get('/admin-page')->status);
-        $this->assertSame('/site/admin/login', $this->Post('/admin/logout')->status === 303 ? $this->Get('/admin')->headers['Location'] : '', 'the admin still answers /admin');
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/logout')->status === 303 ? $this->Get('/admin')->headers['Location'] : ''), 'the admin still answers /admin');
     }
 
     public function testFeedPages(): void

@@ -1,0 +1,78 @@
+<auth-layout title="Your account" width="6" brand="{site[title]}">
+    <flash-message />
+    <form-errors errors="{errors}" />
+
+    <div class="account-head">
+        <if cond="{avatar}"><img class="account-avatar" src="{avatar}" alt=""><else /><span class="account-avatar is-initials" aria-hidden="true">{initials}</span></if>
+        <div>
+            <p class="has-text-weight-semibold">{me[name]}</p>
+            <p class="account-role"><span class="tag">{role}</span> <span class="xp-muted-text">{roleSummary}</span></p>
+            <p class="account-links">
+                <if cond="{adminUrl}"><a href="{adminUrl}">Open the admin →</a></if>
+                <if cond="{authorPage}"><a href="{authorPage}">Your author page ↗</a></if>
+                <a href="{home}">Back to {site[title]}</a>
+            </p>
+        </div>
+    </div>
+
+    <form method="post" action="{action}" enctype="multipart/form-data" novalidate>
+        <csrf-field />
+        <bulma-subtitle size="5" class="mt-5">Profile</bulma-subtitle>
+        <bulma-field label="Name" help="Shown with your comments, and on your author page if you have one.">
+            <bulma-input name="name" value="{form[name]}" autocomplete="name" maxlength="100" required />
+        </bulma-field>
+        <bulma-field label="About you" help="A few words, up to {bioMax} characters. Plain text.">
+            <textarea class="textarea" name="bio" rows="3" maxlength="{bioMax}">{form[bio]}</textarea>
+        </bulma-field>
+        <bulma-field label="Website">
+            <bulma-input type="url" name="website" value="{form[website]}" placeholder="https://" maxlength="255" />
+        </bulma-field>
+        <bulma-field label="Picture" help="A square image works best (JPEG, PNG, GIF or WebP, up to 2 MB).">
+            <input class="input" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp">
+        </bulma-field>
+        <if cond="{avatar}"><label class="checkbox mb-4"><input type="checkbox" name="remove_avatar" value="1"> Remove my picture</label></if>
+        <bulma-field label="Email" help="To sign in; never shown. To change it, enter your current password below.">
+            <bulma-input type="email" name="email" value="{form[email]}" autocomplete="email" maxlength="190" required />
+        </bulma-field>
+        <bulma-field label="Current password" help="Only needed to change your email.">
+            <bulma-input type="password" name="current_password" autocomplete="current-password" />
+        </bulma-field>
+        <bulma-button type="submit" color="primary">Save</bulma-button>
+    </form>
+
+    <hr>
+    <form method="post" action="{passwordAction}" novalidate data-password-form>
+        <csrf-field />
+        <bulma-subtitle size="5">Change your password</bulma-subtitle>
+        <bulma-field label="Current password">
+            <bulma-input type="password" name="current_password" autocomplete="current-password" required />
+        </bulma-field>
+        <bulma-field label="New password" help="At least {minimum} characters.">
+            <bulma-input type="password" name="new_password" autocomplete="new-password" minlength="{minimum}" required data-password />
+        </bulma-field>
+        <bulma-field label="Repeat the new password">
+            <bulma-input type="password" name="new_password_confirm" autocomplete="new-password" required data-password-confirm />
+        </bulma-field>
+        <bulma-button type="submit">Change password</bulma-button>
+    </form>
+
+    <hr>
+    <div class="account-end">
+        <form method="post" action="{signOutAction}"><csrf-field /><bulma-button type="submit">Sign out</bulma-button></form>
+        <if cond="{isOwner}">
+            <p class="help">You own this site, so you can't delete your account. Hand the site over first (Admin → People).</p>
+        <else />
+            <details class="account-leave">
+                <summary>Delete my account</summary>
+                <form method="post" action="{deleteAction}" class="mt-3" novalidate>
+                    <csrf-field />
+                    <p class="help mb-2">This removes your account and your comments for good. Articles you wrote stay on the site, without your name.</p>
+                    <bulma-field label="Your password">
+                        <bulma-input type="password" name="password" autocomplete="current-password" required />
+                    </bulma-field>
+                    <bulma-button type="submit" color="danger" outlined>Delete my account</bulma-button>
+                </form>
+            </details>
+        </if>
+    </div>
+</auth-layout>

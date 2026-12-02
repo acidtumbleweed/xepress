@@ -246,6 +246,7 @@
             publish: '<svg viewBox="0 0 24 24"><path d="M12 3 5 10h4v6h6v-6h4zM5 19h14v2H5z"/></svg>',
             save: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
             draft: '<svg viewBox="0 0 24 24"><path d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10z"/></svg>',
+            submit: '<svg viewBox="0 0 24 24"><path d="M2 21 23 12 2 3v7l15 2-15 2z"/></svg>',
             unpublish: '<svg viewBox="0 0 24 24"><path d="M12 21l7-7h-4V8H9v6H5zM5 3h14v2H5z"/></svg>'
         };
         Object.keys(ICONS).forEach(function (name) { window.Jodit.modules.Icon.set('xp-' + name, ICONS[name]); });

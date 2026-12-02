@@ -25,7 +25,14 @@ serves them as a clean, responsive blog.
   feed pages of one category, and in content files, so a site can import just one category of someone else's content.
 - A **site menu** you arrange: Home, pages, categories and links, dragged into order, with one level of sub-menus
   (themes show them as drop-downs).
-- An admin for the owner:
+- **People**: anyone can make an account (when sign-up is open; Admin → Settings), and admins give them a role:
+  *owner* · *admin* · *editor* (every article, page, file, the menu, categories) · *author* (publishes and uploads,
+  manages their own) · *contributor* (writes drafts and sends them for review) · none (a *member*: their own profile,
+  and comments). Admins can also make accounts for people, set passwords, hand the site over, and **ban** someone
+  for a day, a week, 30 days, a year or for good, with a reason they're shown (their email stays taken, so they can't
+  just join again). Every admin route is checked against the role (`src/Security/Roles.php`), and sign-in and sign-up
+  are rate-limited.
+- An admin for the owner and the staff:
   - articles list with published, draft and scheduled counts;
   - a rich text editor ([Jodit](https://xdsoft.net/jodit/), bundled) with a full toolbar: headings, fonts, sizes,
     colours, bold/italic/underline/strike, super/subscript, lists, indents, alignment, line height, links, images,
@@ -47,7 +54,7 @@ serves them as a clean, responsive blog.
     so moving one never breaks a link. The editors' picker browses folders too;
   - a ✎ button first in the admin menu to start a new article from anywhere;
   - drafts, publish, unpublish, scheduled publishing, custom URLs and summaries;
-  - delete, site settings and password change;
+  - delete, site settings; your own account at `/account` (name, picture, bio, password);
   - **Appearance**: pick a theme (three ship with xepress: *xepress Default*, the newspaper-style *Broadsheet* and *Reference* for documentation),
     **Customize** its settings with a live preview, arrange its **Layout** (menus, sidebars, banners, calls to action,
     recent articles) by dragging blocks between regions, and **Edit files**: its templates and CSS, in the browser,
@@ -280,8 +287,8 @@ COMPOSER=composer.local.json composer install
 - MySQL support (the SQL is already portable; only the connection needs configuring)
 - Tags, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
-- Plugins' own database tables, and a shared directory to find themes and plugins
-- Multiple authors and roles
+- A shared directory to find themes and plugins
+- Email (verification, lost passwords, a contact form), comments and author pages
 
 ## License
 

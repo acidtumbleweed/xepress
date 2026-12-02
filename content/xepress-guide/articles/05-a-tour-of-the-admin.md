@@ -6,7 +6,7 @@ From left to right:
 
 - **The site's name**, which takes you to the articles list.
 - **✎**, a round button that starts a new article from anywhere. Most visits to the admin are to write, so writing is always one click away.
-- **Articles, Pages, Media, Appearance, Plugins, Tools, Settings**: the sections.
+- **Articles, Pages, Media, Appearance, Plugins, People, Tools, Settings**: the sections. You only see the ones your role covers ([People, roles and bans](article:people-roles-and-bans)).
 - **View site**, which opens the public site in a new tab.
 - **Sign out**.
 
@@ -57,7 +57,7 @@ See [Tools and the command line](article:tools-and-commands) and [Importing and 
 
 ## Settings
 
-The site's title, its tagline, how many articles the front page lists at a time, and your password. That's all, on purpose: settings about how things *look* live with the theme, so they move with it.
+The site's title, its tagline, how many articles the front page lists at a time, and whether anyone can sign up. Your own name, picture and password are on your account page (your name at the top right). That's all, on purpose: settings about how things *look* live with the theme, so they move with it.
 
 ## Habits that help
 

@@ -1,0 +1,47 @@
+<admin-layout title="People">
+    <div class="page-head">
+        <bulma-title size="3">People</bulma-title>
+        <if cond="{newUrl}"><bulma-button href="{newUrl}" color="primary">+ Add a person</bulma-button></if>
+    </div>
+    <p class="mb-4 xp-muted-text">Everyone with an account. People who sign up are <strong>members</strong>: they can comment and edit their own profile, nothing more.
+        Give someone a role to let them into the admin.
+        <if cond="{registration}">Sign-up is <strong>open</strong><else />Sign-up is <strong>closed</strong></if> (<a href="{settingsUrl}">Settings</a>).</p>
+
+    <form method="get" action="{base}/admin/users" class="people-filter mb-3 is-flex is-flex-wrap-wrap" style="gap: .5rem">
+        <div class="select is-small"><select name="role" aria-label="Role" data-autosubmit>
+            <foreach collection="{filters}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[text]}</option><else /><option value="{choice[value]}">{choice[text]}</option></if></foreach>
+        </select></div>
+        <input class="input is-small" type="search" name="q" value="{search}" placeholder="Name or email" aria-label="Search by name or email" style="max-width: 16rem">
+        <button class="button is-small">Search</button>
+    </form>
+
+    <foreach collection="{people}" as="person">
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>Name</th><th>Role</th><th>Articles</th><th>Joined</th><th>Last signed in</th></tr></thead><tbody></is_first>
+        <tr>
+            <td>
+                <div class="people-name">
+                    <if cond="{person[avatar]}"><img class="person-avatar" src="{person[avatar]}" alt=""><else /><span class="person-avatar is-initials" aria-hidden="true">{person[initials]}</span></if>
+                    <div>
+                        <a class="has-text-weight-semibold" href="{person[url]}">{person[name]}</a><if cond="{person[isMe]}"> <span class="xp-muted-text">(you)</span></if>
+                        <p class="is-size-7 xp-muted-text">{person[email]}</p>
+                    </div>
+                </div>
+            </td>
+            <td><span class="tag role-tag">{person[role]}</span><if cond="{person[banned]}"> <span class="tag is-danger" title="{person[banReason]}">Banned {person[banUntil]}</span></if></td>
+            <td class="is-size-7">{person[articles]}</td>
+            <td class="is-size-7">{person[joined]}</td>
+            <td class="is-size-7">{person[seen]}</td>
+        </tr>
+        <is_last></tbody></table></div></is_last>
+    <else />
+        <div class="box has-text-centered py-6"><p class="xp-muted-text">Nobody matches<if cond="{filtered}"> that</if>.</p></div>
+    </foreach>
+
+    <details class="box mt-5">
+        <summary class="has-text-weight-semibold">What each role can do</summary>
+        <dl class="role-list mt-3">
+            <foreach collection="{roles}" as="r"><dt>{r[label]}</dt><dd>{r[summary]}</dd></foreach>
+        </dl>
+    </details>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

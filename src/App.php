@@ -4,6 +4,7 @@ namespace Xepress;
 
 use Xepress\Content\MediaStore;
 use Xepress\Content\Menu;
+use Xepress\Controller\AccountController;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\AppearanceController;
 use Xepress\Controller\ContentController;
@@ -15,6 +16,7 @@ use Xepress\Controller\PluginController;
 use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
 use Xepress\Controller\ToolsController;
+use Xepress\Controller\UsersController;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Http\Request;
@@ -37,6 +39,8 @@ use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
 use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
+use Xepress\Security\RateLimit;
+use Xepress\Security\Roles;
 use Xepress\Security\Session;
 use Xepress\Theme\SiteTheme;
 use Xepress\Theme\Themes;
@@ -134,19 +138,22 @@ final class App
         $settings = new SettingsRepository($db);
         $auth = new Auth($this->session, $users);
 
-        $menu = [
-            ['text' => 'Articles', 'url' => $request->Url('/admin')],
-            ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
-            ['text' => 'Media', 'url' => $request->Url('/admin/media')],
-            ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance')],
-            ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins')],
-            ['text' => 'Tools', 'url' => $request->Url('/admin/tools')],
-            ['text' => 'Settings', 'url' => $request->Url('/admin/settings')],
-        ];
-        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu);
-        // Where the site lives ("/blog", "/blog/index.php"), remembered from a signed-in request so the command line
-        // (content import) can write links that work here. Visitors' requests don't count: their address is theirs.
-        if ($auth->User() !== null && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
+        // The admin menu: only what the signed-in person's role can open.
+        $menu = array_values(array_filter([
+            ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
+            ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
+            ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
+            ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
+            ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
+            ['text' => 'People', 'url' => $request->Url('/admin/users'), 'can' => Roles::ForRoute('/admin/users')],
+            ['text' => 'Tools', 'url' => $request->Url('/admin/tools'), 'can' => Roles::ForRoute('/admin/tools')],
+            ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
+        ], fn(array $item) => $auth->Can($item['can'])));
+        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
+            ->Share('accountUrl', $request->Url('/account'));
+        // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
+        // line (content import) can write links that work here. Visitors' requests don't count: their address is theirs.
+        if ($auth->Can('admin') && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
             $settings->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
         if (str_starts_with($request->route, '/admin'))
             $view->Share('path', self::MenuSection($menu, $request->Url($request->route)));
@@ -157,7 +164,7 @@ final class App
         $pluginManager = new Plugins($this->config);
         $registry = new Registry();
         $pluginManager->Boot($registry, fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
-            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin))));
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users));
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
             '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
@@ -167,7 +174,7 @@ final class App
         $categories = new CategoryRepository($db);
         $menu = new Menu($settings, $pages, $categories);
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages, $registry, $categories);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, $categories);
         $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view);
@@ -181,6 +188,9 @@ final class App
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
         $pluginDirectory = new PluginRepository($db);
         $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
+        $mediaStore = new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads);
+        $account = new AccountController($users, $settings, $auth, $csrf, $this->session, $view, new RateLimit($db), $mediaStore, new AdminLog($db), $registry);
+        $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry);
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
 
         $router = (new Router())
@@ -188,9 +198,27 @@ final class App
             ->Get('/article/{slug}', fn(array $p) => $site->Article($request, $p['slug']))
             ->Get('/category/{slug}', fn(array $p) => $site->Category($request, $p['slug']))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')))
-            ->Get('/admin/login', fn() => $admin->LoginForm($request))
-            ->Post('/admin/login', fn() => $admin->Login($request))
-            ->Post('/admin/logout', fn() => $admin->Logout($request))
+            ->Get('/signin', fn() => $account->SignInForm($request))
+            ->Post('/signin', fn() => $account->SignIn($request))
+            ->Post('/signout', fn() => $account->SignOut($request))
+            ->Get('/join', fn() => $account->JoinForm($request))
+            ->Post('/join', fn() => $account->Join($request))
+            ->Get('/account', fn() => $account->Account($request))
+            ->Post('/account', fn() => $account->SaveAccount($request))
+            ->Post('/account/password', fn() => $account->ChangePassword($request))
+            ->Post('/account/delete', fn() => $account->Delete($request))
+            ->Get('/admin/login', fn() => Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode('/admin')))
+            ->Post('/admin/login', fn() => $account->SignIn($request))
+            ->Post('/admin/logout', fn() => $account->SignOut($request))
+            ->Get('/admin/users', fn() => $people->Index($request))
+            ->Get('/admin/users/new', fn() => $people->New($request))
+            ->Post('/admin/users', fn() => $people->Create($request))
+            ->Get('/admin/users/{id}', fn(array $p) => $people->Edit($request, (int)$p['id']))
+            ->Post('/admin/users/{id}', fn(array $p) => $people->Save($request, (int)$p['id']))
+            ->Post('/admin/users/{id}/delete', fn(array $p) => $people->Delete($request, (int)$p['id']))
+            ->Post('/admin/users/{id}/owner', fn(array $p) => $people->Transfer($request, (int)$p['id']))
+            ->Post('/admin/users/{id}/ban', fn(array $p) => $people->Ban($request, (int)$p['id']))
+            ->Post('/admin/users/{id}/unban', fn(array $p) => $people->Unban($request, (int)$p['id']))
             ->Get('/admin', fn() => $admin->Dashboard($request))
             ->Get('/admin/articles/new', fn() => $admin->NewArticle($request))
             ->Post('/admin/articles', fn() => $admin->Save($request, null))
@@ -268,10 +296,35 @@ final class App
             ->Get('/{slug}', fn(array $p) => $site->Page($request, $p['slug']));   // pages: keep this last
 
         $match = $router->Match($request->method, $request->route);
+        if ($match !== null && ($refused = $this->AdminGate($request, $auth, $view)) !== null)
+            return $refused;
         if ($match !== null)
             return $match[0]($match[1]);
 
         return $router->Exists($request->route) ? Response::Text('Method not allowed', 405) : $site->NotFound($request);
+    }
+
+    /**
+     * Every admin route is checked here before its controller runs: signed in, with a role that can open the admin,
+     * and allowed the route's part of it (Roles::ROUTES; anything not listed needs `site`). Null = go ahead.
+     */
+    private function AdminGate(Request $request, Auth $auth, View $view): ?Response
+    {
+        if (!str_starts_with($request->route . '/', '/admin/') || in_array($request->route, ['/admin/login', '/admin/logout'], true))
+            return null;
+        $user = $auth->User();
+        if ($user === null)
+            return $request->WantsJson()
+                ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403)
+                : Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode($request->method === 'GET' ? $request->route : '/admin'));
+        if (!$auth->Can('admin'))
+            return Response::Redirect($request->Url('/account'));
+        $need = Roles::ForRoute($request->route);
+        if ($auth->Can($need))
+            return null;
+        if ($request->WantsJson())
+            return Response::Json(['ok' => false, 'error' => 'Your role can\'t do that.'], 403);
+        return $view->Render('admin/forbidden', ['role' => Roles::LABELS[$user['role']] ?? $user['role']], 403);
     }
 
     /** The admin menu item a page belongs to: the longest menu URL the page's URL starts with. */

@@ -21,6 +21,9 @@ use Xepress\View\View;
  * disk (and keep working where they're used) until the bin is emptied or they're deleted from it for good.
  *
  * Every action answers JSON with ?format=json (the file manager and the editors' pickers) and redirects otherwise.
+ *
+ * Who may do what (Roles): everyone with the admin can browse and pick files; authors and up upload, make folders and
+ * change or delete the files they uploaded; editors and up change anything, rename/move/delete folders and use the bin.
  */
 final class MediaController
 {
@@ -41,7 +44,7 @@ final class MediaController
             return $request->WantsJson() ? Response::Json(['files' => [], 'folders' => [], 'error' => 'Please sign in again.'], 403) : $guard;
 
         $folderId = $this->FolderParam($request->Query('folder'));
-        if ($request->Query('bin') === '1')
+        if ($request->Query('bin') === '1' && $this->auth->Can('media.all'))
             $listing = $this->BinListing($request, $folderId !== null && $this->folders->FindBinned($folderId) !== null ? $folderId : null);
         else
         {
@@ -63,6 +66,7 @@ final class MediaController
                 'delete' => "$base/delete", 'file' => "$base/", 'restore' => "$base/restore", 'purge' => "$base/purge",
             ],
             'token' => $this->csrf->Token(),
+            'can' => ['upload' => $this->auth->Can('media.upload'), 'all' => $this->auth->Can('media.all'), 'me' => $this->Me()],
             'maxBytes' => $this->store->MaxBytes(),
             'maxSize' => MediaStore::Bytes($this->store->MaxBytes()),
         ];
@@ -143,6 +147,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.', 'files' => []], 403) : $guard;
+        if (!$this->auth->Can('media.upload'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null, ['files' => []]);
 
         $folderId = $this->FolderParam($request->Input('folder', $request->Query('folder')));
         if ($folderId !== null && $this->folders->Find($folderId) === null)
@@ -155,7 +161,7 @@ final class MediaController
             try
             {
                 $saved = $this->store->Store($file);
-                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height'], $folderId);
+                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height'], $folderId, $this->Me());
                 $stored[] = Present::Media($this->media->Find($id), $request);
             }
             catch (\RuntimeException $e)
@@ -184,6 +190,8 @@ final class MediaController
         $row = $this->media->Find($id);
         if ($row === null)
             return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
+        if (!$this->MayChange($row))
+            return $this->Answer($request, false, self::NOT_YOURS, $this->Folder($row));
         if (isset($request->post['alt']))
             $this->media->SetAlt($id, mb_substr($request->Input('alt'), 0, 255));
         if (isset($request->post['name']))
@@ -204,6 +212,8 @@ final class MediaController
         $row = $this->media->FindLive($id);
         if ($row === null)
             return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
+        if (!$this->MayChange($row))
+            return $this->Answer($request, false, self::NOT_YOURS, $this->Folder($row));
         $this->media->Bin([$id]);
         return $this->Answer($request, true, "Moved “{$row['original_name']}” to the recycle bin.", $this->Folder($row));
     }
@@ -215,9 +225,15 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        $files = $this->media->Bin(self::IdList($request->post['ids'] ?? []));
+        [$ids, $refused] = $this->Changeable(self::IdList($request->post['ids'] ?? []));
+        $folderIds = self::IdList($request->post['folders'] ?? []);
+        if ($folderIds !== [] && !$this->auth->Can('media.all'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, $this->FolderParam($request->Input('from')));
+        if ($refused > 0)
+            return $this->Answer($request, false, self::NOT_YOURS, $this->FolderParam($request->Input('from')));
+        $files = $this->media->Bin($ids);
         $folders = 0;
-        foreach (self::IdList($request->post['folders'] ?? []) as $id)
+        foreach ($folderIds as $id)
         {
             if ($this->folders->Find($id) !== null)
             {
@@ -237,6 +253,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.all'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
         $files = 0;
         foreach (self::IdList($request->post['ids'] ?? []) as $id)
         {
@@ -268,6 +286,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.all'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
         if ($request->Input('all') === '1')
         {
             $folderIds = $this->folders->AllBinned();
@@ -310,6 +330,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.upload'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
         $parent = $this->FolderParam($request->Input('parent'));
         $parent = $parent !== null && $this->folders->Find($parent) !== null ? $parent : null;
         try
@@ -331,6 +353,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.all'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
         try
         {
             if (isset($request->post['name']))
@@ -349,6 +373,8 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.all'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
         $folder = $this->folders->Find($id);
         if ($folder === null)
             return $this->Answer($request, false, 'That folder doesn\'t exist anymore.', null);
@@ -368,9 +394,13 @@ final class MediaController
         if ($target !== null && $this->folders->Find($target) === null)
             return $this->Answer($request, false, 'That folder doesn\'t exist anymore.', null);
 
-        $moved = $this->media->MoveTo(self::IdList($request->post['ids'] ?? []), $target);
+        [$ids, $refused] = $this->Changeable(self::IdList($request->post['ids'] ?? []));
+        $folderIds = self::IdList($request->post['folders'] ?? []);
+        if ($refused > 0 || ($folderIds !== [] && !$this->auth->Can('media.all')))
+            return $this->Answer($request, false, $refused > 0 ? self::NOT_YOURS : self::NOT_ALLOWED, $this->FolderParam($request->Input('from')));
+        $moved = $this->media->MoveTo($ids, $target);
         $problems = [];
-        foreach (self::IdList($request->post['folders'] ?? []) as $id)
+        foreach ($folderIds as $id)
         {
             $folder = $this->folders->Find($id);
             if ($folder === null || $folder['parent_id'] === $target)
@@ -393,6 +423,31 @@ final class MediaController
     // endregion
 
     // region Helpers
+
+    private const NOT_ALLOWED = 'Your role can\'t do that in the media library.';
+    private const NOT_YOURS = 'You can only change files you uploaded.';
+
+    private function Me(): int
+    {
+        return (int)($this->auth->User()['id'] ?? 0);
+    }
+
+    /** Editors and up change any file; authors the ones they uploaded. */
+    private function MayChange(array $row): bool
+    {
+        return $this->auth->Can('media.all')
+            || ($this->auth->Can('media.upload') && $row['uploaded_by'] !== null && (int)$row['uploaded_by'] === $this->Me());
+    }
+
+    /** @return array{0: int[], 1: int} the ids this person may change, and how many they may not */
+    private function Changeable(array $ids): array
+    {
+        $ok = [];
+        foreach ($ids as $id)
+            if (($row = $this->media->Find($id)) !== null && $this->MayChange($row))
+                $ok[] = $id;
+        return [$ok, count($ids) - count($ok)];
+    }
 
     private function DeleteFile(array $row): void
     {

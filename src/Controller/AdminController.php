@@ -12,12 +12,17 @@ use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
 use Xepress\Security\Csrf;
+use Xepress\Security\Roles;
 use Xepress\Security\Session;
 use Xepress\View\Present;
 use Xepress\View\View;
 
 /**
- * The owner's area: sign in, write and publish articles, site settings.
+ * Articles in the admin, and site settings. Who may do what to an article (Roles):
+ *   - contributors write their own drafts and send them for review (status pending); they can change them until
+ *     they're published, and withdraw them (back to draft);
+ *   - authors also publish, unpublish and delete their own;
+ *   - editors and up do anything to anyone's, and review what's waiting.
  */
 final class AdminController
 {
@@ -33,38 +38,6 @@ final class AdminController
         private readonly ?CategoryRepository $categories = null,
     ) {}
 
-    // region Signing in
-
-    public function LoginForm(Request $request, string $error = '', string $email = ''): Response
-    {
-        if ($this->auth->User() !== null)
-            return Response::Redirect($request->Url('/admin'));
-        return $this->view->Render('admin/login', ['error' => $error, 'email' => $email, 'action' => $request->Url('/admin/login')], $error === '' ? 200 : 422);
-    }
-
-    public function Login(Request $request): Response
-    {
-        $email = $request->Input('email');
-        if (!$this->csrf->Valid($request))
-            return $this->LoginForm($request, 'Your session expired. Please try again.', $email);
-
-        if (!$this->auth->Attempt($email, (string)($request->post['password'] ?? '')))
-        {
-            usleep(random_int(200_000, 400_000));   // slow down password guessing
-            return $this->LoginForm($request, 'That email and password don\'t match.', $email);
-        }
-        return Response::Redirect($request->Url('/admin'));
-    }
-
-    public function Logout(Request $request): Response
-    {
-        if ($this->csrf->Valid($request))
-            $this->auth->LogOut();
-        return Response::Redirect($request->Url('/'));
-    }
-
-    // endregion
-
     // region Articles
 
     /** The articles, optionally only one category's (?category=<id>, or "none"). */
@@ -73,7 +46,14 @@ final class AdminController
         if ($guard = $this->Guard($request))
             return $guard;
         $filter = $request->Query('category');
+        $all = $this->auth->Can('articles.all');
+        $me = (int)$this->auth->User()['id'];
         $rows = $this->articles->All();
+        if (!$all)
+            $rows = array_values(array_filter($rows, fn(array $r) => (int)$r['author_id'] === $me));
+        $waiting = $request->Query('status') === 'pending';
+        if ($waiting)
+            $rows = array_values(array_filter($rows, fn(array $r) => $r['status'] === ArticleRepository::PENDING));
         if ($filter === 'none')
             $rows = array_values(array_filter($rows, fn(array $r) => $r['category_id'] === null));
         elseif (ctype_digit($filter) && $this->categories?->Find((int)$filter) !== null)
@@ -90,10 +70,13 @@ final class AdminController
             $filters[] = ['value' => 'none', 'label' => 'No category', 'selected' => $filter === 'none'];
         return $this->view->Render('admin/dashboard', [
             'articles' => Present::Articles($rows, $request),
-            'counts' => $this->articles->Counts(),
+            'counts' => $this->articles->Counts($all ? null : $me),
+            'mineOnly' => !$all,
+            'waiting' => $waiting,
+            'pendingUrl' => $request->Url('/admin') . '?status=pending',
             'filters' => count($filters) > 1 ? $filters : [],
             'filtered' => $filter !== '',
-            'tabs' => self::Tabs($request),
+            'tabs' => $this->auth->Can('categories') ? self::Tabs($request) : [],
             'tabCurrent' => $request->Url('/admin'),
         ]);
     }
@@ -122,6 +105,8 @@ final class AdminController
         $row = $this->articles->Find($id);
         if ($row === null)
             return $this->NotFound($request);
+        if (!$this->CanEdit($row))
+            return $this->NotYours($request, $row);
 
         return $this->Editor($request, $row, [
             'title' => $row['title'],
@@ -142,20 +127,19 @@ final class AdminController
         $row = $id === null ? null : $this->articles->Find($id);
         if ($id !== null && $row === null)
             return $this->NotFound($request);
+        if ($row !== null && !$this->CanEdit($row))
+            return $this->NotYours($request, $row);
 
         $form = [
             'title' => $request->Input('title'),
             'slug' => $request->Input('slug'),
             'excerpt' => $request->Input('excerpt'),
             'body' => str_replace("\r\n", "\n", (string)($request->post['body'] ?? '')),
-            'status' => $request->Input('action') === 'publish' || ($request->Input('action') === 'save' && $request->Input('status') === ArticleRepository::PUBLISHED)
-                ? ArticleRepository::PUBLISHED : ArticleRepository::DRAFT,
+            'status' => $this->NewStatus($request->Input('action'), $row),
             'published_at' => $request->Input('published_at'),
             'cover_id' => $request->Input('cover_id'),
             'category_id' => $request->Input('category_id'),
         ];
-        if ($request->Input('action') === 'unpublish')
-            $form['status'] = ArticleRepository::DRAFT;
 
         $errors = [];
         if ($form['title'] === '')
@@ -165,7 +149,9 @@ final class AdminController
         $publishedAt = $form['published_at'] === '' ? null : Clock::FromInput($form['published_at']);
         if ($form['published_at'] !== '' && $publishedAt === null)
             $errors[] = 'The publish date isn\'t a valid date and time.';
-        $cover = ctype_digit($form['cover_id']) ? $this->media->Find((int)$form['cover_id']) : null;
+        $cover = ctype_digit($form['cover_id']) ? $this->media->FindLive((int)$form['cover_id']) : null;
+        if ($form['cover_id'] !== '' && $form['cover_id'] === (string)($row['cover_id'] ?? ''))
+            $cover ??= $this->media->Find((int)$form['cover_id']);   // a cover since moved to the recycle bin stays
         if ($form['cover_id'] !== '' && ($cover === null || !str_starts_with($cover['mime'], 'image/')))
             $errors[] = 'The cover image no longer exists. Choose another one.';
         $category = ctype_digit($form['category_id']) ? $this->categories?->Find((int)$form['category_id']) : null;
@@ -180,7 +166,8 @@ final class AdminController
 
         $this->session->Flash('success', match (true)
         {
-            $form['status'] === ArticleRepository::DRAFT => 'Draft saved.',
+            $form['status'] === ArticleRepository::PENDING => $row !== null && $row['status'] === ArticleRepository::PENDING ? 'Saved. It\'s still waiting for review.' : 'Sent for review. An editor will publish it or send it back.',
+            $form['status'] === ArticleRepository::DRAFT => $row !== null && $row['status'] !== ArticleRepository::DRAFT ? 'Back to draft.' : 'Draft saved.',
             $saved['published_at'] > Clock::Now() => 'Scheduled for ' . Clock::Human($saved['published_at']) . '.',
             default => 'Published.',
         });
@@ -192,10 +179,61 @@ final class AdminController
         if ($guard = $this->Guard($request, true))
             return $guard;
         $row = $this->articles->Find($id);
+        if ($row !== null && !$this->CanDelete($row))
+            return $this->NotYours($request, $row);
         if ($row !== null && $this->articles->Delete($id))
             $this->session->Flash('success', "Deleted “{$row['title']}”.");
         return Response::Redirect($request->Url('/admin'));
     }
+
+    // region Who may
+
+    private function Mine(array $row): bool
+    {
+        return (int)$row['author_id'] === (int)$this->auth->User()['id'];
+    }
+
+    /** Editors: any article. Authors: their own. Contributors: their own until it's published. */
+    private function CanEdit(array $row): bool
+    {
+        if ($this->auth->Can('articles.all'))
+            return true;
+        if (!$this->Mine($row))
+            return false;
+        return $this->auth->Can('articles.publish') || $row['status'] !== ArticleRepository::PUBLISHED;
+    }
+
+    private function CanDelete(array $row): bool
+    {
+        return $this->CanEdit($row) && ($this->auth->Can('articles.publish') || $row['status'] === ArticleRepository::DRAFT);
+    }
+
+    /**
+     * The status a save leads to. publish: published (or pending, for someone who can't publish); submit: pending;
+     * save: as it was (a contributor's published one can't be reached here); unpublish/withdraw: draft; draft: draft.
+     */
+    private function NewStatus(string $action, ?array $row): string
+    {
+        $canPublish = $this->auth->Can('articles.publish');
+        $current = $row['status'] ?? ArticleRepository::DRAFT;
+        return match ($action)
+        {
+            'publish' => $canPublish ? ArticleRepository::PUBLISHED : ArticleRepository::PENDING,
+            'submit' => $current === ArticleRepository::PUBLISHED && $canPublish ? ArticleRepository::PUBLISHED : ArticleRepository::PENDING,
+            'save' => $current === ArticleRepository::PUBLISHED && !$canPublish ? ArticleRepository::PENDING : $current,
+            default => ArticleRepository::DRAFT,
+        };
+    }
+
+    private function NotYours(Request $request, array $row): Response
+    {
+        $this->session->Flash('warning', $this->Mine($row)
+            ? "Your role can't change “{$row['title']}” now that it's published. Ask an editor."
+            : "“{$row['title']}” isn't yours: your role can only change your own articles.");
+        return Response::Redirect($request->Url('/admin'));
+    }
+
+    // endregion
 
     private function Editor(Request $request, ?array $row, array $form, array $errors = []): Response
     {
@@ -209,7 +247,11 @@ final class AdminController
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'errors' => $errors,
             'action' => $request->Url($row === null ? '/admin/articles' : '/admin/articles/' . $row['id']),
-            'deleteAction' => $row === null ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
+            'deleteAction' => $row === null || !$this->CanDelete($row) ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
+            'canPublish' => $this->auth->Can('articles.publish'),
+            'reviewing' => $row !== null && $row['status'] === ArticleRepository::PENDING && $this->auth->Can('articles.all') && !$this->Mine($row),
+            'writer' => $row === null || $this->Mine($row) ? null : ($row['author_name'] ?? 'someone whose account was deleted'),
+            'canCategories' => $this->auth->Can('categories'),
             'categories' => PagesController::CategoryChoices($this->categories, (int)($form['category_id'] ?? 0), 'None'),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
@@ -222,8 +264,11 @@ final class AdminController
 
     public function Settings(Request $request, array $errors = [], ?array $form = null): Response
     {
+        $form ??= $this->settings->All();
+        $form['registration'] = ($form['registration'] ?? 'open') === 'closed' ? 'closed' : 'open';
         return $this->Guard($request) ?? $this->view->Render('admin/settings', [
-            'form' => $form ?? $this->settings->All(),
+            'form' => $form,
+            'accountUrl' => $request->Url('/account'),
             'errors' => $errors,
             'action' => $request->Url('/admin/settings'),
         ], $errors === [] ? 200 : 422);
@@ -238,6 +283,7 @@ final class AdminController
             'title' => $request->Input('title'),
             'tagline' => $request->Input('tagline'),
             'per_page' => $request->Input('per_page'),
+            'registration' => $request->Input('registration') === 'open' ? 'open' : 'closed',
         ];
         $errors = [];
         if ($form['title'] === '')
@@ -245,25 +291,11 @@ final class AdminController
         if (!ctype_digit($form['per_page']) || (int)$form['per_page'] < 1 || (int)$form['per_page'] > 100)
             $errors[] = 'Articles per page must be a number from 1 to 100.';
 
-        $password = (string)($request->post['new_password'] ?? '');
-        if ($password !== '')
-        {
-            if (strlen($password) < 10)
-                $errors[] = 'Choose a new password of at least 10 characters.';
-            elseif ($password !== ($request->post['new_password_confirm'] ?? ''))
-                $errors[] = 'The two new passwords don\'t match.';
-            elseif ($this->users->Authenticate($this->auth->User()['email'], (string)($request->post['current_password'] ?? '')) === null)
-                $errors[] = 'Your current password isn\'t right.';
-        }
-
         if ($errors !== [])
             return $this->Settings($request, $errors, $form);
 
         $this->settings->Save($form);
-        if ($password !== '')
-            $this->users->ChangePassword((int)$this->auth->User()['id'], $password);
-
-        $this->session->Flash('success', $password !== '' ? 'Settings and password saved.' : 'Settings saved.');
+        $this->session->Flash('success', 'Settings saved.');
         return Response::Redirect($request->Url('/admin/settings'));
     }
 

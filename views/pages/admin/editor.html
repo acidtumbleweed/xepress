@@ -32,11 +32,25 @@
                         <if cond="{form[status]}" eq="published">
                             <bulma-button type="submit" name="action" value="save" data-editor-action="save" color="primary">Update</bulma-button>
                             <bulma-button type="submit" name="action" value="unpublish" data-editor-action="unpublish">Unpublish (back to draft)</bulma-button>
-                        <else />
+                        <elseif cond="{form[status]}" eq="pending" />
+                            <if cond="{canPublish}">
+                                <bulma-button type="submit" name="action" value="publish" data-editor-action="publish" color="primary">Publish</bulma-button>
+                                <bulma-button type="submit" name="action" value="save" data-editor-action="save">Save (still waiting)</bulma-button>
+                                <bulma-button type="submit" name="action" value="unpublish" data-editor-action="unpublish"><if cond="{reviewing}">Send back to the writer<else />Back to draft</if></bulma-button>
+                            <else />
+                                <bulma-button type="submit" name="action" value="save" data-editor-action="save" color="primary">Update what you sent</bulma-button>
+                                <bulma-button type="submit" name="action" value="unpublish" data-editor-action="unpublish">Withdraw (back to draft)</bulma-button>
+                            </if>
+                        <elseif cond="{canPublish}" />
                             <bulma-button type="submit" name="action" value="publish" data-editor-action="publish" color="primary">Publish</bulma-button>
+                            <bulma-button type="submit" name="action" value="draft" data-editor-action="draft">Save draft</bulma-button>
+                        <else />
+                            <bulma-button type="submit" name="action" value="submit" data-editor-action="submit" color="primary">Send for review</bulma-button>
                             <bulma-button type="submit" name="action" value="draft" data-editor-action="draft">Save draft</bulma-button>
                         </if>
                     </div>
+                    <if cond="{writer}"><p class="help mb-3">Written by <strong>{writer}</strong>.</p></if>
+                    <if cond="{form[status]}" eq="pending"><if cond="{canPublish}" not><p class="help mb-3">Waiting for an editor to review it. You can still change it, or withdraw it.</p></if></if>
 
                     <div class="field">
                         <label class="label">Cover image</label>
@@ -56,7 +70,7 @@
                         <div class="control"><div class="select is-fullwidth"><select name="category_id">
                             <foreach collection="{categories}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
                         </select></div></div>
-                        <p class="help"><a href="{categoriesUrl}">Manage categories</a></p>
+                        <if cond="{canCategories}"><p class="help"><a href="{categoriesUrl}">Manage categories</a></p></if>
                     </div>
                     <bulma-field label="Publish date" help="Leave empty to use the moment you publish. A future date schedules the article. Times are UTC.">
                         <bulma-input type="datetime-local" name="published_at" value="{form[published_at]}" />

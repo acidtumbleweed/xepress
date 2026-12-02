@@ -169,6 +169,7 @@ final class Plugins
         $this->Disable($slug);
         Themes::Remove($plugin->directory);
         Themes::Remove($this->AdminBuildDirectory($slug));
+        Store::Remove($this->config->storage, $slug);
         @unlink($this->InstalledDirectory() . "/.$slug.files.json");
         $this->Forget();
     }

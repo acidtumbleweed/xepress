@@ -1,0 +1,23 @@
+<auth-layout title="Make an account" subtitle="Join {site[title]} to comment on articles." width="4" brand="{site[title]}">
+    <form-errors errors="{errors}" />
+    <form method="post" action="{action}" novalidate data-password-form>
+        <csrf-field />
+        <input type="hidden" name="next" value="{next}">
+        <div class="join-extra" aria-hidden="true"><label>Leave this empty <input type="text" name="homepage" tabindex="-1" autocomplete="off"></label></div>
+        <bulma-field label="Your name" help="Shown with your comments.">
+            <bulma-input name="name" value="{form[name]}" autocomplete="name" maxlength="100" required autofocus />
+        </bulma-field>
+        <bulma-field label="Email" help="To sign in. It isn't shown to anyone.">
+            <bulma-input type="email" name="email" value="{form[email]}" autocomplete="email" maxlength="190" required />
+        </bulma-field>
+        <bulma-field label="Password" help="At least {minimum} characters.">
+            <bulma-input type="password" name="password" autocomplete="new-password" minlength="{minimum}" required data-password />
+        </bulma-field>
+        <bulma-field label="Repeat the password">
+            <bulma-input type="password" name="password_confirm" autocomplete="new-password" required data-password-confirm />
+        </bulma-field>
+        <bulma-button type="submit" color="primary" fullwidth>Make my account</bulma-button>
+    </form>
+    <p class="mt-4 has-text-centered">Already have one? <a href="{signinUrl}">Sign in</a></p>
+    <p class="mt-2 has-text-centered"><a href="{home}">← Back to {site[title]}</a></p>
+</auth-layout>

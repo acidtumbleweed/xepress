@@ -72,10 +72,60 @@ final class PluginsTest extends TestCase
         }
     }
 
+    /** A forum-like plugin: its own database, posts by the site's users, cleaning up when an account goes. */
+    public function testPluginsBuildOnTheSitesUsers(): void
+    {
+        $this->InstallPlugin(self::Files(<<<'PHP'
+            $api->Database()->Migrate([1 => 'CREATE TABLE posts (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, body TEXT NOT NULL)']);
+            $api->On('user.deleted', fn(int $id) => $api->Database()->Run('DELETE FROM posts WHERE user_id = ?', [$id]));
+            $api->Route('POST', '/post', function ($request, array $p, $api) {
+                $me = $api->User();
+                if ($me === null)
+                    return ['ok' => false];
+                $api->Database()->Insert('INSERT INTO posts (user_id, body) VALUES (?, ?)', [$me['id'], $request->Input('body')]);
+                return ['ok' => true, 'me' => $me];
+            });
+            $api->Route('GET', '/posts', function ($request, array $p, $api) {
+                $posts = $api->Database()->All('SELECT * FROM posts ORDER BY id');
+                $people = $api->Users(array_column($posts, 'user_id'));
+                return array_map(fn($post) => ['body' => $post['body'], 'by' => $people[(int)$post['user_id']]['name'] ?? 'a former member'], $posts);
+            });
+            $api->Route('GET', '/attach', function ($request, array $p, $api) {
+                try { $api->Database()->Run("ATTACH DATABASE 'x.sqlite' AS x"); return ['attached' => true]; }
+                catch (\Xepress\Plugin\PluginException $e) { return ['attached' => false]; }
+            });
+            PHP));
+        $member = (new \Xepress\Repository\UserRepository($this->Database()))->Create('Mo Member', 'mo@example.com', 'a-long-enough-password');
+
+        $posted = json_decode($this->Post('/p/tester/post', ['body' => 'Hello from the owner'])->body, true);
+        $this->assertTrue($posted['ok']);
+        $this->assertSame('owner', $posted['me']['role']);
+        $this->assertArrayNotHasKey('email', $posted['me'], 'plugins never get emails');
+
+        $this->Post('/signout');
+        $this->assertFalse(json_decode($this->Post('/p/tester/post', ['body' => 'Visitor'])->body, true)['ok']);
+        $this->Post('/signin', ['email' => 'mo@example.com', 'password' => 'a-long-enough-password']);
+        $this->Post('/p/tester/post', ['body' => 'Hi, I\'m Mo']);
+        $this->assertSame([['body' => 'Hello from the owner', 'by' => 'Owner'], ['body' => 'Hi, I\'m Mo', 'by' => 'Mo Member']], json_decode($this->Get('/p/tester/posts')->body, true));
+        $this->assertFileExists("$this->storage/plugin-data/tester.sqlite");
+        $this->assertFalse(json_decode($this->Get('/p/tester/attach')->body, true)['attached']);
+
+        // Mo deletes their account: the plugin hears it and removes their posts.
+        $this->Post('/account/delete', ['password' => 'a-long-enough-password']);
+        $this->assertNull((new \Xepress\Repository\UserRepository($this->Database()))->Find($member));
+        $this->assertCount(1, json_decode($this->Get('/p/tester/posts')->body, true));
+
+        // Deleting the plugin deletes its database.
+        $this->Post('/signin', ['email' => 'owner@example.com', 'password' => 'correct-horse-battery']);
+        $this->Post('/admin/plugins/tester/disable');
+        $this->Post('/admin/plugins/tester/delete');
+        $this->assertFileDoesNotExist("$this->storage/plugin-data/tester.sqlite");
+    }
+
     public function testPluginsNeedSigningInAndAPassword(): void
     {
         $this->Post('/admin/logout');
-        $this->assertSame('/site/admin/login', $this->Get('/admin/plugins')->headers['Location'] ?? null);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Get('/admin/plugins')->headers['Location'] ?? null));
         $this->Post('/admin/login', ['email' => 'owner@example.com', 'password' => 'correct-horse-battery']);
         $this->session->Set('_confirmed_until', time() - 1);
 

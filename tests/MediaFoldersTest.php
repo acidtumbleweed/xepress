@@ -220,7 +220,7 @@ final class MediaFoldersTest extends TestCase
     public function testFoldersNeedSigningIn(): void
     {
         $this->Post('/admin/logout');
-        $this->assertSame('/site/admin/login', $this->Post('/admin/media/folders', ['name' => 'x'])->headers['Location'] ?? null);
-        $this->assertSame('/site/admin/login', $this->Post('/admin/media/move', ['ids' => '1'])->headers['Location'] ?? null);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/media/folders', ['name' => 'x'])->headers['Location'] ?? null));
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/media/move', ['ids' => '1'])->headers['Location'] ?? null));
     }
 }

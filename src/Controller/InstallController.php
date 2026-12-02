@@ -91,7 +91,7 @@ final class InstallController
         $database = 'xepress-' . bin2hex(random_bytes(8)) . '.sqlite';
         $db = Database::Sqlite($this->config->storage . '/' . $database);
         Schema::Upgrade($db->Pdo(), $db->Driver());
-        $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password);
+        $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password, \Xepress\Security\Roles::OWNER);
         (new SettingsRepository($db))->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
 
         $imported = null;

@@ -200,7 +200,7 @@ final class CategoriesTest extends TestCase
         $this->assertTrue($report['applied'], implode(' ', $report['errors']));
         $this->assertSame([], $report['warnings']);
         $db = $this->Database();
-        $this->assertSame(28, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
+        $this->assertSame(29, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
         $this->assertSame(9, (int)$db->Value('SELECT COUNT(*) FROM categories'));
         $this->assertSame(0, (int)$db->Value('SELECT COUNT(*) FROM pages'));
         $this->assertStringContainsString('href="/site/article/installing-xepress-locally"',
@@ -211,14 +211,28 @@ final class CategoriesTest extends TestCase
     public function testImportingFromTheCommandLineBeforeTheUpgrade(): void
     {
         $this->Install();
-        $pdo = $this->Database()->Pdo();
-        $pdo->exec('DROP INDEX articles_category');
-        $pdo->exec('ALTER TABLE articles DROP COLUMN category_id');
-        $pdo->exec('DROP TABLE categories');
-        $pdo->exec('DROP INDEX media_deleted');
-        $pdo->exec('ALTER TABLE media DROP COLUMN deleted_at');
-        $pdo->exec('ALTER TABLE media_folders DROP COLUMN deleted_at');
-        $pdo->exec('DELETE FROM schema_history WHERE migration > 0');
+        // The database as baseline.sql alone makes it, with the owner's account: every patch is still to come.
+        $config = require "$this->storage/config.php";
+        $file = "$this->storage/{$config['database']}";
+        $settings = $this->Database()->All('SELECT * FROM settings');
+        unlink($file);
+        $only = "$this->storage/baseline-only";
+        mkdir("$only/migrations", 0777, true);
+        $source = \Xepress\Database\Schema::Directory();
+        copy("$source/baseline.sql", "$only/baseline.sql");
+        $copy = function (string $from, string $to) use (&$copy) {
+            is_dir($to) || mkdir($to, 0777, true);
+            foreach (scandir($from) as $f)
+                if ($f !== '.' && $f !== '..')
+                    is_dir("$from/$f") ? $copy("$from/$f", "$to/$f") : copy("$from/$f", "$to/$f");
+        };
+        $copy("$source/archive", "$only/archive");
+        $pdo = new \PDO("sqlite:$file");
+        \Xepress\Database\Schema::Upgrade($pdo, 'sqlite', null, null, $only);
+        $pdo->exec("INSERT INTO users (name, email, password_hash, created_at) VALUES ('Owner', 'owner@example.com', 'x', '2026-01-01 00:00:00')");
+        foreach ($settings as $row)
+            $pdo->prepare('INSERT INTO settings (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+        $pdo = null;
 
         $lines = [];
         $commands = new Commands($this->Config());
@@ -229,7 +243,7 @@ final class CategoriesTest extends TestCase
         $lines = [];
         $this->assertSame(0, $commands->Run('content import', $args, function (string $l) use (&$lines) { $lines[] = $l; }), implode("\n", $lines));
         $this->assertStringContainsString('Upgrading the database first', implode("\n", $lines));
-        $this->assertSame(28, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
+        $this->assertSame(29, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
 
         // Links point to where the site lives (here /site, recorded at install), not to the web root.
         $this->assertStringContainsString('Links point to /site/', implode("\n", $lines));

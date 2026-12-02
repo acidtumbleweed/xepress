@@ -1,7 +1,9 @@
-<auth-layout title="Sign in" subtitle="Welcome back to {site[title]}." width="4">
+<auth-layout title="Sign in" subtitle="Welcome back to {site[title]}." width="4" brand="{site[title]}">
     <if cond="{error}"><bulma-notification color="danger" light>{error}</bulma-notification></if>
+    <flash-message />
     <form method="post" action="{action}" novalidate>
         <csrf-field />
+        <input type="hidden" name="next" value="{next}">
         <bulma-field label="Email">
             <bulma-input type="email" name="email" value="{email}" autocomplete="username" required autofocus />
         </bulma-field>
@@ -10,5 +12,6 @@
         </bulma-field>
         <bulma-button type="submit" color="primary" fullwidth>Sign in</bulma-button>
     </form>
+    <if cond="{joinUrl}"><p class="mt-4 has-text-centered">New here? <a href="{joinUrl}">Make an account</a></p></if>
     <p class="mt-4 has-text-centered"><a href="{home}">← Back to {site[title]}</a></p>
 </auth-layout>

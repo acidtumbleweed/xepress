@@ -15,6 +15,8 @@ final class ArticleRepository
 {
     public const DRAFT = 'draft';
     public const PUBLISHED = 'published';
+    /** A contributor's draft, sent for review: an editor publishes it or sends it back. */
+    public const PENDING = 'pending';
 
     private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_html, a.words, a.status, a.published_at,
         a.created_at, a.updated_at, a.author_id, u.name AS author_name,
@@ -101,15 +103,17 @@ final class ArticleRepository
         return $this->db->One('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . ' WHERE a.id = ?', [$id]);
     }
 
-    /** @return array{total: int, published: int, drafts: int, scheduled: int} */
-    public function Counts(): array
+    /** @return array{total: int, published: int, drafts: int, scheduled: int, pending: int} everyone's, or one author's */
+    public function Counts(?int $author = null): array
     {
         $now = Clock::Now();
+        $mine = $author === null ? '' : ' AND author_id = ' . (int)$author;
         return [
-            'total' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'),
-            'published' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at <= ?', [self::PUBLISHED, $now]),
-            'scheduled' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at > ?', [self::PUBLISHED, $now]),
-            'drafts' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ?', [self::DRAFT]),
+            'total' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE 1 = 1' . $mine),
+            'published' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at <= ?' . $mine, [self::PUBLISHED, $now]),
+            'scheduled' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at > ?' . $mine, [self::PUBLISHED, $now]),
+            'drafts' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ?' . $mine, [self::DRAFT]),
+            'pending' => (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ?' . $mine, [self::PENDING]),
         ];
     }
 
@@ -128,7 +132,7 @@ final class ArticleRepository
     {
         $now = Clock::Now();
         $existing = $id === null ? null : $this->Find($id);
-        $status = $input['status'] === self::PUBLISHED ? self::PUBLISHED : self::DRAFT;
+        $status = in_array($input['status'], [self::PUBLISHED, self::PENDING], true) ? $input['status'] : self::DRAFT;
 
         // A published article keeps its date unless one is given; publishing for the first time stamps it now.
         $publishedAt = $input['published_at'] ?? null;

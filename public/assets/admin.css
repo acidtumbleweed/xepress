@@ -221,6 +221,8 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .tree-row.is-cut { opacity: .5; }
 .tree-bin { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--bulma-border-weak); }
 .explorer.is-bin .explorer-upload, .explorer.is-bin .explorer-search { display: none !important; }
+/* Roles: contributors only browse and pick; authors upload and change their own files. */
+.explorer:not(.can-upload) .explorer-upload, .explorer:not(.can-upload) [data-act="new-folder"] { display: none !important; }
 .tree-toggle { width: 1.1rem; flex: none; border: 0; background: none; color: var(--xp-muted); padding: 0; font-size: .7rem; cursor: pointer; text-align: center; }
 .tree-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-count { font-size: .7rem; color: var(--xp-muted); }
@@ -322,3 +324,21 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .category-ticks { display: flex; flex-direction: column; gap: .2rem; max-height: 14rem; overflow-y: auto; }
 .category-ticks .checkbox { display: flex; gap: .45rem; align-items: center; }
 .category-ticks .checkbox.is-sub { padding-left: 1.4rem; }
+
+/* Accounts: sign in, join, your account, people */
+.auth .auth-brand a { color: inherit; }
+.join-extra { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.account-head { display: flex; gap: 1rem; align-items: center; }
+.account-avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; flex: none; }
+.account-avatar.is-initials, .person-avatar.is-initials { display: inline-flex; align-items: center; justify-content: center; font-weight: 700; background: color-mix(in srgb, var(--bulma-link) 22%, var(--bulma-scheme-main)); color: var(--bulma-text-strong); }
+.account-avatar.is-initials { font-size: 1.4rem; }
+.account-role { margin: .2rem 0; font-size: .9rem; }
+.xp-muted-text { color: var(--xp-muted); }
+.account-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9rem; }
+.account-end { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; justify-content: space-between; }
+.account-leave summary { cursor: pointer; color: var(--xp-danger-text); }
+.person-avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; vertical-align: middle; font-size: .8rem; }
+.people-name { display: flex; gap: .6rem; align-items: center; }
+.role-tag { font-weight: 600; }
+.role-list dt { font-weight: 700; }
+.role-list dd { margin: 0 0 .6rem; color: var(--xp-muted); }

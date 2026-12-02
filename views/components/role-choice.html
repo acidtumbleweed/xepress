@@ -1,0 +1,11 @@
+<div class="field">
+    <label class="label">Role</label>
+    <div class="control">
+        <foreach collection="{roles}" as="r">
+            <label class="radio role-radio is-block mb-2">
+                <if cond="{r[selected]}"><input type="radio" name="role" value="{r[value]}" checked><else /><input type="radio" name="role" value="{r[value]}"></if>
+                <strong>{r[text]}</strong> <span class="xp-muted-text is-size-7">{r[summary]}</span>
+            </label>
+        </foreach>
+    </div>
+</div>

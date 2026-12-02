@@ -24,6 +24,7 @@
                 </div>
                 <div class="navbar-end"><div class="navbar-item">
                     <bulma-buttons>
+                        <a class="button is-small is-dark admin-me" href="{accountUrl}" title="Your account">{user[name]}</a>
                         <bulma-button href="{home}" size="small" color="light" outlined target="_blank" rel="noopener">View site ↗</bulma-button>
                         <form method="post" action="{base}/admin/logout" class="logout">
                             <csrf-field />

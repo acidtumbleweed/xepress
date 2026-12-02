@@ -162,8 +162,8 @@ final class ContentTest extends TestCase
         $this->Install();
         $this->assertSame(419, $this->PostFile('/admin/tools/content/check', 'a.json', '{}', ['_token' => 'wrong'])->status);
         $this->Post('/admin/logout');
-        $this->assertSame('/site/admin/login', $this->Get('/admin/tools/content')->headers['Location']);
-        $this->assertSame('/site/admin/login', $this->Get('/admin/tools/content/export')->headers['Location']);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Get('/admin/tools/content')->headers['Location']));
+        $this->assertStringStartsWith('/site/signin', (string)($this->Get('/admin/tools/content/export')->headers['Location']));
     }
 
     public function testExportAndInstallFromIt(): void

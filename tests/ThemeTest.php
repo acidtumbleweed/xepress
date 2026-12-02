@@ -111,8 +111,8 @@ final class ThemeTest extends TestCase
     {
         $this->Post('/admin/logout');
         foreach (['/admin/appearance', '/admin/appearance/default/customize', '/admin/appearance/default/layout', '/admin/appearance/default/editor', '/admin/plugins', '/admin/tools'] as $route)
-            $this->assertSame('/site/admin/login', $this->Get($route)->headers['Location'] ?? null, $route);
-        $this->assertSame('/site/admin/login', $this->Post('/admin/appearance/broadsheet/activate')->headers['Location'] ?? null);
+            $this->assertStringStartsWith('/site/signin', (string)($this->Get($route)->headers['Location'] ?? null), $route);
+        $this->assertStringStartsWith('/site/signin', (string)($this->Post('/admin/appearance/broadsheet/activate')->headers['Location'] ?? null));
     }
 
     public function testCustomizeChangesTheSite(): void

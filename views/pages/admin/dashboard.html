@@ -4,7 +4,13 @@
         <bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button>
     </div>
 
-    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <if cond="{tabs}"><bulma-tabs items="{tabs}" current="{tabCurrent}" /></if>
+    <if cond="{mineOnly}"><p class="mb-3 xp-muted-text">Your articles.</p></if>
+    <if cond="{counts[pending]}">
+        <if cond="{mineOnly}" not>
+            <div class="notification is-link is-light mb-4"><if cond="{waiting}">Showing the <strong>{counts[pending]}</strong> waiting for review. <a href="{base}/admin">Show every article</a><else /><strong>{counts[pending]}</strong> waiting for review. <a href="{pendingUrl}">Review them</a></if></div>
+        </if>
+    </if>
     <bulma-columns mobile multiline>
         <bulma-column><stat-box label="Published" value="{counts[published]}" /></bulma-column>
         <bulma-column><stat-box label="Drafts" value="{counts[drafts]}" /></bulma-column>
@@ -25,7 +31,7 @@
         <tr>
             <td>
                 <a class="has-text-weight-semibold" href="{article[editUrl]}">{article[title]}</a>
-                <p class="is-size-7 has-text-grey">/article/{article[slug]} · {article[words]} words<if cond="{article[category]}"> · {article[category][name]}</if></p>
+                <p class="is-size-7 has-text-grey">/article/{article[slug]} · {article[words]} words<if cond="{mineOnly}" not><if cond="{article[author]}"> · by {article[author]}</if></if><if cond="{article[category]}"> · {article[category][name]}</if></p>
             </td>
             <td><status-tag state="{article[state]}" /></td>
             <td class="is-size-7">

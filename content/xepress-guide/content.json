@@ -307,6 +307,14 @@
             "published_at": "2026-11-02 07:00"
         },
         {
+            "slug": "people-roles-and-bans",
+            "title": "People, roles and bans",
+            "category": "xepress-running",
+            "file": "articles/29-people-roles-and-bans.md",
+            "excerpt": "Who can do what: the six roles, writing for review, how people join, and banning someone.",
+            "published_at": "2026-11-02 07:30"
+        },
+        {
             "slug": "tools-and-commands",
             "title": "Tools and the command line",
             "category": "xepress-running",

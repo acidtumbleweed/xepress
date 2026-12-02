@@ -5,6 +5,8 @@ namespace Xepress\Plugin;
 use Xepress\Config;
 use Xepress\Http\Request;
 use Xepress\Repository\SettingsRepository;
+use Xepress\Repository\UserRepository;
+use Xepress\Security\Roles;
 use Xepress\Theme\Fields;
 
 /**
@@ -17,6 +19,15 @@ use Xepress\Theme\Fields;
 final class Api
 {
     private ?Http $http = null;
+    private ?Store $store = null;
+
+    /** What plugins hear about (On): name => what the listener gets. */
+    public const EVENTS = [
+        'user.deleted' => 'int $userId, ?int $heirId (who got their articles)',
+        'user.banned' => 'int $userId, ?string $until (UTC "Y-m-d H:i:s", null = for good)',
+        'user.unbanned' => 'int $userId',
+        'user.joined' => 'int $userId',
+    ];
 
     public function __construct(
         private readonly PluginInfo $info,
@@ -26,6 +37,7 @@ final class Api
         private readonly Request $request,
         private readonly ?array $user,
         private readonly \Closure $rebuild,
+        private readonly ?UserRepository $users = null,
     ) {}
 
     // region About the plugin and the site
@@ -58,10 +70,89 @@ final class Api
         return $this->request->Url("/admin/plugins/{$this->info->slug}" . ($page === '' ? '' : "/$page"));
     }
 
-    /** The signed-in owner (name and email only), or null for visitors. */
+    // endregion
+
+    // region People: the site's accounts, for plugins that build on them (a forum, a members' area...)
+
+    /**
+     * The signed-in person, or null for visitors: their public profile (see Profile()) plus their role. Never their
+     * email or anything to do with their password. Anyone can make an account, so check Can() before doing anything
+     * only staff should. Banned people are signed out, so they're null here.
+     */
     public function User(): ?array
     {
-        return $this->user === null ? null : ['name' => $this->user['name'], 'email' => $this->user['email']];
+        return $this->user === null ? null : $this->Profile($this->user);
+    }
+
+    /** True when the signed-in person's role may do $what (src/Security/Roles.php CAN: 'site', 'articles.all' ...). */
+    public function Can(string $what): bool
+    {
+        return Roles::Can($this->user, $what);
+    }
+
+    /**
+     * Public profiles of these accounts (say, the authors of a page of forum posts), by id. Ids that don't exist
+     * (deleted accounts) are missing from the result: show them as "a former member".
+     *
+     * @param int[] $ids
+     * @return array<int, array> id => profile
+     */
+    public function Users(array $ids): array
+    {
+        return array_map(fn(array $row) => $this->Profile($row), $this->users?->Profiles($ids) ?? []);
+    }
+
+    /** One account's public profile by its address name (the slug in /author/<slug>), or null. */
+    public function UserBySlug(string $slug): ?array
+    {
+        $row = $this->users?->FindBySlug($slug);
+        return $row === null ? null : $this->Profile($row);
+    }
+
+    /**
+     * What anyone may know about an account: id, name, slug, role (and its label), whether they're staff (any role)
+     * or banned, bio, website, avatar (a URL or null), initials (for a placeholder avatar), joined (UTC), and
+     * authorPage (their public page, for authors and up, else null).
+     */
+    private function Profile(array $row): array
+    {
+        $role = $row['role'] ?? Roles::MEMBER;
+        return [
+            'id' => (int)$row['id'],
+            'name' => $row['name'],
+            'slug' => $row['slug'] ?? '',
+            'role' => $role,
+            'roleLabel' => Roles::LABELS[$role] ?? $role,
+            'staff' => $role !== Roles::MEMBER,
+            'banned' => ($row['status'] ?? 'active') === UserRepository::BANNED,
+            'bio' => $row['bio'] ?? '',
+            'website' => $row['website'] ?? '',
+            'avatar' => \Xepress\Controller\AccountController::AvatarUrl($row, $this->request),
+            'initials' => \Xepress\Controller\AccountController::Initials($row['name']),
+            'joined' => $row['created_at'] ?? null,
+            'authorPage' => Roles::Can($row, 'author.page') && ($row['slug'] ?? '') !== '' ? $this->request->Url('/author/' . rawurlencode($row['slug'])) : null,
+        ];
+    }
+
+    /**
+     * Listens for something happening to accounts (EVENTS): $api->On('user.deleted', fn(int $id) => ...) to remove
+     * or anonymise what the plugin kept about them. A listener that throws is logged and skipped.
+     */
+    public function On(string $event, callable $listener): self
+    {
+        if (!isset(self::EVENTS[$event]))
+            throw new PluginException("{$this->info->slug}: there's no event \"$event\" (there are: " . implode(', ', array_keys(self::EVENTS)) . ').');
+        $this->registry->events[$event][] = $listener;
+        return $this;
+    }
+
+    /**
+     * The plugin's own database (a SQLite file of its own, kept when it's switched off, removed when it's deleted):
+     * make tables with Database()->Migrate([1 => 'CREATE TABLE ...']), then All/One/Value/Run/Insert/Transaction.
+     */
+    public function Database(): Store
+    {
+        return $this->store ??= new Store(Store::FileFor($this->config->storage, $this->info->slug), $this->info->slug);
     }
 
     // endregion
@@ -177,7 +268,7 @@ final class Api
     /**
      * A public address of the plugin: /p/<slug>/<path> (path may contain {name} parts). $handler(Request, array
      * $params, Api) returns a Response, an array (sent as JSON) or a string (sent as HTML). Visitors reach it without
-     * signing in: check $api->User() for owner-only things. Webhooks from shops and other services land here.
+     * signing in: check $api->Can('site') (or another permission) for staff-only things. Webhooks from shops and other services land here.
      */
     public function Route(string $method, string $path, callable $handler): self
     {

@@ -58,6 +58,21 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `bin/xepress content import|export`. A new kind of content or setting = read it in `ContentImport`, write it in
   `ContentExport`, document it in docs/CONTENT.md, and keep the round trip test (ContentTest) passing. Theme image
   settings/blocks travel as `media:<key>` (`MapImages`).
+- **People & roles** (`Security\Roles`: fixed `CAN` map by lowest role, `ROUTES` = admin route prefix → capability,
+  longest wins, unlisted /admin routes need `site`; `App::AdminGate` checks every /admin request before its controller:
+  no role = redirect to /account, missing capability = views/pages/admin/forbidden.html 403). Roles: owner > admin >
+  editor > author > contributor > member. `UserRepository` never returns password hashes; `Roles::CanManage` = who
+  may change whom (only the owner manages admins; nobody changes the owner). Accounts: `AccountController` (/signin,
+  /join (setting `registration`), /account), `UsersController` (Admin → People). **Bans** (`status` banned,
+  `ban_reason`, `banned_until` (NULL = for good), lifted by `UserRepository::Prepare` when the time's up; Auth signs
+  banned people out); logged `user.ban`/`user.unban`. Contributors' "publish" = `pending` (waiting for review);
+  authors and contributors only see/change their own articles (`AdminController::CanEdit/NewStatus`); media:
+  `media.upload` (authors) uploads and changes files they uploaded (`media.uploaded_by`), `media.all` (editors) the
+  rest, folders and the bin. A new admin screen = a `ROUTES` entry (else it needs `site`). Rate limits: `RateLimit`.
+- **Plugins and people**: `Api::User()/Users()/UserBySlug()` give public profiles only (never email); `Api::Database()`
+  = `Plugin\Store`, the plugin's own SQLite file (storage/plugin-data/<slug>.sqlite, removed with the plugin, no
+  ATTACH/PRAGMA); `Api::On()` events from `Api::EVENTS` fired with `Registry::Fire` (user.deleted/banned/unbanned/
+  joined): a new account event = an `EVENTS` entry + a `Fire` where it happens + docs/PLUGINS.md.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

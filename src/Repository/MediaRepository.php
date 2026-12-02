@@ -9,10 +9,10 @@ final class MediaRepository
 {
     public function __construct(private readonly Database $db) {}
 
-    public function Add(string $path, string $originalName, string $mime, int $size, ?int $width, ?int $height, ?int $folder = null): int
+    public function Add(string $path, string $originalName, string $mime, int $size, ?int $width, ?int $height, ?int $folder = null, ?int $uploadedBy = null): int
     {
-        return $this->db->Insert('INSERT INTO media (path, original_name, mime, size, width, height, alt, created_at, folder_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$path, $originalName, $mime, $size, $width, $height, pathinfo($originalName, PATHINFO_FILENAME), Clock::Now(), $folder]);
+        return $this->db->Insert('INSERT INTO media (path, original_name, mime, size, width, height, alt, created_at, folder_id, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$path, $originalName, $mime, $size, $width, $height, pathinfo($originalName, PATHINFO_FILENAME), Clock::Now(), $folder, $uploadedBy]);
     }
 
     /**

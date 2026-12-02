@@ -14,7 +14,7 @@ final class Present
     public static function Article(array $row, Request $request): array
     {
         $scheduled = $row['status'] === ArticleRepository::PUBLISHED && $row['published_at'] > Clock::Now();
-        $state = $row['status'] === ArticleRepository::DRAFT ? 'draft' : ($scheduled ? 'scheduled' : 'published');
+        $state = match ($row['status']) { ArticleRepository::DRAFT => 'draft', ArticleRepository::PENDING => 'pending', default => $scheduled ? 'scheduled' : 'published' };
 
         return [
             'id' => (int)$row['id'],
@@ -66,6 +66,7 @@ final class Present
             'bytes' => (int)$row['size'],
             'created' => $row['created_at'],
             'folder' => isset($row['folder_id']) ? (int)$row['folder_id'] : null,
+            'owner' => isset($row['uploaded_by']) ? (int)$row['uploaded_by'] : null,
             'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
             'updateUrl' => $request->Url('/admin/media/' . $row['id']),
         ];
