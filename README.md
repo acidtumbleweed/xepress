@@ -8,8 +8,9 @@ serves them as a clean, responsive blog.
   everything lives in a single SQLite file.
 - **Fast.** Every screen is a phpxe template compiled ahead of time into plain PHP. A public page renders in about
   0.1 ms; the whole request, including the database, takes under 1 ms.
-- **Themes are phpxe plugins.** The public site is drawn entirely by `themes/default`, a folder of HTML components.
-  The admin is built from phpxe's Bulma component library.
+- **A real theme engine.** The public site is drawn entirely by a theme: phpxe templates, CSS, **regions** the owner
+  fills with blocks by drag and drop, and **settings** (colours, fonts, banners...) the owner changes without code.
+  Themes are edited in the browser, previewed before they go live, and shared as `.zip` files.
 - **Safe by default.** Output escaping, CSRF tokens on every form, hashed passwords, and a strict HTML sanitizer on
   every save (scripts, event handlers, `javascript:` links and unknown embeds are removed). Uploads are accepted only
   by their real content type and can never run as code, and the database lives outside the web root.
@@ -33,7 +34,14 @@ serves them as a clean, responsive blog.
   - a media library: drag-and-drop uploads (images, PDFs, office documents, audio, video, ZIP and text), image
     descriptions, copy link and delete;
   - drafts, publish, unpublish, scheduled publishing, custom URLs and summaries;
-  - delete, site settings and password change.
+  - delete, site settings and password change;
+  - **Appearance**: pick a theme (two ship with xepress: *xepress Default* and the newspaper-style *Broadsheet*),
+    **Customize** its settings with a live preview, arrange its **Layout** (menus, sidebars, banners, calls to action,
+    recent articles) by dragging blocks between regions, and **Edit files**: its templates and CSS, in the browser,
+    compiled on save (a mistake never takes the site down: it keeps the last good build);
+  - **Plugins**: the site's plugin directory. For now, themes: submit a theme `.zip` (it's checked file by file and
+    built before it's added), see where each theme came from, and download any theme to share it;
+  - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal.
 
 ## Requirements
 
@@ -75,11 +83,16 @@ cd /var/www/html/xepress
 composer install --no-dev --optimize-autoloader
 ```
 
-Let the web server write to `storage/` (the database) and `public/uploads/` (media):
+Let the web server write to `storage/` (the database, installed themes), `public/uploads/` (media) and `build/`
+(compiled pages, so themes can be built from the admin), while you keep writing to them too:
 
 ```bash
-sudo chown -R www-data: storage public/uploads
+sudo chgrp -R www-data build storage public/uploads
+sudo chmod -R g+rwX build storage public/uploads
+sudo find build storage public/uploads -type d -print0 | sudo xargs -0 chmod g+s
 ```
+
+Admin → Tools shows whether each of these is writable by the web server.
 
 Then open **http://YOUR-SERVER/xepress/** and fill in the installer.
 
@@ -88,8 +101,9 @@ code are never served. For that to work, Apache must allow `.htaccess` files: se
 `/var/www/` in `/etc/apache2/apache2.conf` and restart Apache. Better still, give xepress its own virtual host with
 `DocumentRoot /var/www/html/xepress/public`.
 
-`php bin/xepress check` shows whether the site is built and installed, whether `storage/` and `public/uploads/` are
-writable, and the upload size limit.
+`php bin/xepress check` shows whether the site is built and installed, whether `storage/`, `public/uploads/` and
+`build/` are writable, and the upload size limit. To upload and download themes, PHP needs zip support
+(`sudo apt install php-zip`).
 
 ### Upload size
 
@@ -105,30 +119,40 @@ git pull
 composer install --no-dev --optimize-autoloader
 ```
 
-`composer install` recompiles the views. Database changes apply themselves on the next request.
+`composer install` recompiles the admin and every theme (or run `php bin/xepress build`, or **Build** in Admin → Tools).
+Database changes apply themselves on the next request, after a backup to `storage/backups/` (or run
+`sudo -u www-data php bin/xepress schema upgrade`, or **Upgrade the database** in Admin → Tools).
 
 ### Backups
 
-Copy `storage/` (the SQLite database and `config.php`) and `public/uploads/` (your media).
+Copy `storage/` (the SQLite database, `config.php`, and themes you installed or copied) and `public/uploads/` (your
+media).
 
 ## How it's built
 
 ```
-public/index.php        the only PHP file the web server runs
-src/                    the application: routing, controllers, repositories, Markdown, security
-views/pages/            phpxe pages: site/ (one line each; the theme draws them), admin/, install.html
-views/components/       admin components (layout, flash messages, form errors...) built from Bulma components
-themes/default/         the public theme, a phpxe plugin (prefix "theme-"); see its README for the contract
-storage/                created by the installer: database + config (never web-readable)
-public/uploads/         media library files, by year/month (PHP is disabled here)
-public/assets/vendor/   Jodit, the rich text editor (MIT)
-build/                  compiled phpxe output, written by `composer install` / `php bin/xepress build`
+public/index.php          the only PHP file the web server runs
+src/                      the application: routing, controllers, repositories, security
+  Theme/                  the theme engine: themes, their settings and layouts, blocks, packages (.zip)
+  Database/Schema*.php    the database's baseline + patches (see database/README.md)
+  Console/Commands.php    the commands behind bin/xepress and Admin → Tools
+database/                 the schema: baseline.sql, migrations/ (patches since), archive/
+views/pages/              admin and installer pages (compiled into build/)
+views/components/         admin components built from phpxe's Bulma components
+views/site/               the public pages: one line each, the theme draws them
+views/site-components/    what every theme can use: <region> and <block>
+themes/default/           the default theme; its README is the guide to making themes
+themes/broadsheet/        a newspaper-style theme
+storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
+public/uploads/           media library files, by year/month (PHP is disabled here)
+public/assets/            the admin's CSS and scripts; vendor/ = Jodit, the rich text editor (MIT)
+build/                    compiled phpxe output: the admin, and build/themes/<theme> for each theme
 ```
 
-A request goes: `public/index.php` → `App` (router) → a controller loads data and calls
-`$view->Render('site/home', [...])` → phpxe runs the compiled `build/site/home.php` with those variables.
+A request goes: `public/index.php` → `App` (router) → a controller loads data → the site's pages render from the
+active theme's own build (`build/themes/<theme>/home.php`), with the theme's settings and layout as variables.
 
-The public pages are deliberately thin. `views/pages/site/home.html` is just:
+The public pages are deliberately thin. `views/site/home.html` is just:
 
 ```html
 <theme-home />
@@ -156,13 +180,13 @@ The admin uses the Bulma plugin that ships with phpxe:
 <bulma-button type="submit" color="primary" fullwidth>Sign in</bulma-button>
 ```
 
-After changing anything in `views/` or `themes/`, run `php bin/xepress build` (or `composer build`).
+After changing anything in `views/` or `themes/` by hand, run `php bin/xepress build` (or `composer build`).
 
 ### Making a theme
 
-Copy `themes/default`, change its `name` in `phpxe.json`, and point `pluginDirectories` in xepress's `phpxe.json`
-at it (keep the `theme-` prefix). [themes/default/README.md](themes/default/README.md) lists the components and
-variables a theme provides.
+The easiest way: in **Appearance**, make a copy of a theme and edit it in the browser. Or write one from scratch and
+submit it as a `.zip` in **Plugins**. [themes/default/README.md](themes/default/README.md) is the full guide:
+`theme.json` (regions, default layout, settings and their types), the templates' variables, blocks, and overrides.
 
 ## Development
 
@@ -172,7 +196,17 @@ composer test
 
 The tests run the real application in-process: routing, compiled views, SQLite in a temp folder. They cover
 installation, signing in, CSRF, drafts, publishing, scheduling, slugs, editing, deleting, settings, pagination,
-HTML sanitizing, uploads (including disguised and SVG files being refused), the media library and cover images.
+HTML sanitizing, uploads (including disguised and SVG files being refused), the media library and cover images,
+themes (customizing, layouts, editing, broken templates, copies, previews, assets), theme `.zip` submissions
+(including PHP and other files being refused), Tools, and the database schema (fresh installs, adopting 0.1
+databases, catching up through the archive, cutting a baseline).
+
+### Changing the database
+
+The schema lives in `database/` as a baseline plus patches, the same system as Mirage Board and Yellow Brick. Every
+structural change is a new patch (`php bin/xepress schema new "what"`, fill it in, `php bin/xepress schema check`),
+and right before merging to `main` the patches are cut into a new baseline (`php bin/xepress schema cut`).
+[database/README.md](database/README.md) explains the workflow.
 
 To develop against a local phpxe checkout next to this one:
 
@@ -188,7 +222,8 @@ COMPOSER=composer.local.json composer install
 - MySQL support (the SQL is already portable; only the connection needs configuring)
 - Tags and categories, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
-- More themes, and theme selection from the admin
+- Plugins beyond themes (features installed the same way), and a shared directory to find themes and plugins
+- A code editor with highlighting in the theme editor
 - Multiple authors and roles
 
 ## License

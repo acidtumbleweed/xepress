@@ -1,0 +1,28 @@
+# xepress: notes for Claude
+
+A small CMS on phpxe (acidtumbleweed/phpxe): PHP 8.2+, Composer, SQLite (MySQL later), vanilla JS (no build step),
+Bulma for the admin. README.md has the map of the code; themes/default/README.md is the theme format.
+
+- **Schema changes = a new patch**: `php bin/xepress schema new "what"`, fill it in, `php bin/xepress schema check`.
+  Never edit `database/baseline.sql`, `database/archive/`, or a patch that's been shared. Don't `cut` unless asked:
+  cutting happens right before merging to main. Read database/README.md first. SQL must work on SQLite and MySQL
+  ({PK}, {ENGINE}, BIGINT for columns pointing at an id, VARCHAR(19) UTC times from `Clock`).
+- Settings, the active theme, a theme's settings/layout/CSS are rows in `settings` (`SiteTheme`), not schema.
+- **Commands** live in `src/Console/Commands.php`, shared by `bin/xepress` and Admin → Tools: fixed PHP, never a
+  shell. A command that changes files belonging in git (schema new/cut) is `web => false`.
+- **Themes** (`src/Theme/`): a theme is theme.json + components/ (used as `<theme-name>`) + optional overrides/ +
+  assets/. Each theme compiles on its own into build/themes/<slug> (`Themes::Build`, swapped in only when it
+  compiles; the last error in build/themes/<slug>.error). Built-in themes (themes/) are read-only in the admin;
+  copies and submitted .zips live in storage/themes. Everything an owner enters goes through `Fields::Clean`
+  (settings) or `Blocks::CleanLayout` (layouts); URLs through `Fields::SafeUrl`. A .zip goes through
+  `ThemePackage` (allowlist of files, no PHP, read entry by entry, must build). New block type = `Blocks::Types()`
+  + a branch in views/site-components/block.html + the theme README. New setting type = `Fields` + setting-field.html
+  + appearance.js `fieldHtml` + the README table.
+- Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
+  `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
+  every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.
+- In phpxe templates a literal `{` that looks like a variable is written `&#123;`; `<?php` is refused.
+- Tests (must stay green): `composer test` (PHPUnit, real app in-process). Browser checks with Playwright against
+  `PHPXE_REWRITE=1 php -S 127.0.0.1:8120 -t public public/index.php`.
+- Server: README "Install on a server". The web server needs write access to storage/, public/uploads/ and build/
+  (group www-data); run CLI commands on servers as `sudo -u www-data php bin/xepress ...`.

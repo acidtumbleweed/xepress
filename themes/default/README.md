@@ -1,15 +1,139 @@
-# xepress default theme
+# Making an xepress theme
 
-A theme is a phpxe plugin. xepress loads it with the prefix `theme-` and its pages call three components, so a theme
-must provide at least:
+A theme is a folder that decides how the public site looks: its HTML structure, its CSS, which **regions** the owner
+can fill with blocks, and which **settings** the owner can change without touching code. This folder (the default
+theme) and `themes/broadsheet` are complete examples.
 
-| Component | Page | Variables it can use |
+```
+my-theme/
+  theme.json          name, version, regions, default layout, settings
+  components/         the templates (phpxe HTML): used as <theme-NAME>
+    home.html         required: the front page
+    article.html      required: one article
+    not-found.html    required: the 404 page
+    layout.html       your own: the page around them (any name you like)
+    ...
+  overrides/          optional: replace xepress's own <region> or <block> components
+  assets/             CSS, scripts, images, fonts (served at {theme[assets]}/...)
+  README.md           optional
+```
+
+Owners get themes three ways: the built-in ones (`themes/`), copies they make in **Appearance** (then edit in the
+browser), and `.zip` files submitted in **Plugins**. A `.zip` may hold the folder or its contents, and may contain only
+the files above: anything else (any PHP, `.htaccess`, other folders) is refused, and the theme must build before it's
+added.
+
+## theme.json
+
+```json
+{
+    "name": "My Theme",
+    "version": "1.0.0",
+    "author": "You",
+    "homepage": "https://example.com",
+    "description": "One or two sentences for the theme grid.",
+    "screenshot": "assets/screenshot.svg",
+
+    "regions": {
+        "menu": { "label": "Header menu", "help": "Beside the site name." },
+        "sidebar": "Sidebar"
+    },
+    "layout": {
+        "menu": [ { "type": "links", "links": "Home | /", "style": "inline" } ]
+    },
+    "settings": [
+        { "group": "Colours", "key": "accent", "label": "Accent", "type": "color", "default": "#c2410c" },
+        { "group": "Front page", "key": "banner", "label": "Banner image", "type": "image" }
+    ]
+}
+```
+
+- **name** is required. The folder name is the theme's id (`slug`: lower-case letters, digits, dashes); a submitted
+  `.zip` can set `"slug"` itself.
+- **regions** are the places where the owner arranges blocks in **Appearance → Layout** (up to 12).
+- **layout** is the starting arrangement, per region: blocks with a `type` and the type's fields (below), plus
+  `"show": "everywhere" | "home" | "article" | "not-home"`.
+- **settings** become the theme's **Customize** page (up to 60), grouped by `group`.
+
+### Setting types
+
+Every setting has a `key` (lower-case, digits, `_`), a `label`, a `type`, and optional `default`, `help`,
+`placeholder` and `group`. What the owner enters is checked against the type before it's saved.
+
+| type | the owner gets | templates get `{theme[key]}` as | CSS variable |
+|---|---|---|---|
+| `text` | one line | text | |
+| `textarea` | several lines | text | |
+| `html` | rich text (cleaned like articles) | HTML, printed as-is | |
+| `url` | a link (`https://`, `/page`, `#anchor`, `mailto:`) | the URL, `/page` with the site's base | |
+| `links` | "Label \| URL" per line | a list of `{label, url, active}` | |
+| `color` | a colour picker | `#rrggbb` | `--theme-key` |
+| `select` | a list; `"options": {"value": "Label"}` | the value | |
+| `toggle` | a checkbox | true / false | |
+| `number` | a slider; `min`, `max`, `step`, `unit` (`px`, `rem`, `%`...) | the number | `--theme-key: 17px` |
+| `image` | a picture from the media library | its URL (and `{theme[key_alt]}`) | |
+| `font` | one of [the built-in font stacks](../../src/Theme/Fields.php) | the font stack | `--theme-key` |
+
+The keys `name`, `slug`, `version`, `assets`, `style` and `settings` are reserved: templates get them as the theme's
+name, id, version, the URL of `assets/`, and `{theme[style]}`. Print `{theme[style]}` in your `<head>`: it's a
+`<style>` with every colour, font and number setting as a CSS variable (`_` becomes `-`: `heading_font` →
+`--theme-heading-font`) followed by the owner's **Additional CSS**. Then your CSS only needs `var(--theme-accent, #c2410c)`.
+
+## Templates
+
+Templates are HTML with [phpxe](https://github.com/acidtumbleweed/phpxe) syntax, compiled to PHP when the theme is
+built (PHP itself isn't allowed in templates):
+
+```html
+<h1>{site[title]}</h1>                                  values are HTML-escaped; {a[b]} indexes; {x?} is optional
+<if cond="{user?}">…<elseif cond="{x}" eq="2" />…<else />…</if>
+<foreach collection="{articles}" as="article">…<else />nothing yet</foreach>
+<a class="nav" class:active="{path} eq {home}">…</a>
+<theme-card article="{article}">inside</theme-card>     a component: components/card.html, with <children />
+```
+
+### What every template can use
+
+| | |
+|---|---|
+| `{site[title]}`, `{site[tagline]}` | the site's settings |
+| `{theme[...]}` | the theme's settings (see above), `name`, `version`, `assets`, `style` |
+| `{layout[region]}` | the blocks of a region that show on this page: draw them with `<region blocks="{layout[region]}" />`; `<if cond="{layout[sidebar]}">` is true when there are any |
+| `{page}` | `home`, `article` or `not-found` |
+| `{base}`, `{home}`, `{path}` | the link prefix, the front page URL, this page's URL |
+| `{user?}` | the signed-in owner, if any (show an "Edit" link) |
+| `{year}`, `{today}`, `{version}` | the year, today's date, xepress's version |
+| `{preview?}` | the theme's name while the owner previews it (`?preview=slug`) |
+
+### Each page
+
+| component | variables |
+|---|---|
+| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
+| `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`), `hasNeighbours` |
+| `not-found` | nothing extra |
+
+## Blocks
+
+`<region blocks="{layout[name]}" />` draws each block with xepress's `<block>` component
+(`views/site-components/block.html`): a `<section class="block block-TYPE">` with an optional `<h2 class="block-title">`.
+Style those classes, or ship `overrides/block.html` (or `overrides/region.html`) to draw them your own way: every
+block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `active`, `date`, `datetime`), `image`
+(`url`, `alt`, `width`, `height`), `caption`, `link`, `label`, `url`, `wide`, `style` and `dates`.
+
+| type | fields | markup |
 |---|---|---|
-| `home` | the front page | `articles`, `pagination` |
-| `article` | one article | `article`, `newer`, `older` |
-| `not-found` | 404 | |
+| `text` | `title`, `body` (HTML) | `.block-text` |
+| `links` | `title`, `links` ("Label \| URL" lines), `style` (`list`, `inline`, `buttons`) | `ul.block-links.block-links-STYLE` |
+| `recent` | `title`, `count` (1–10), `dates` | `ul.block-recent` |
+| `image` | `image` (media id), `caption`, `link`, `wide` | `figure.block-figure` |
+| `button` | `title`, `text`, `label`, `url` | `.block-cta-text`, `a.block-button` |
 
-Every component also sees the site-wide variables: `site` (`title`, `tagline`), `base` (link prefix), `home` (home page URL), `path` (current URL), `theme[assets]`
-(this theme's published `assets/` folder), `user` (the signed-in owner, if any), `year` and `version`.
+## Building and testing
 
-Each article has `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes` and `editUrl`.
+The owner's browser does this for them (Appearance builds a theme when it's saved, copied, submitted or activated).
+By hand: `php bin/xepress build` builds the admin and every theme, `php bin/xepress themes` lists them. A theme that
+doesn't compile never replaces its last good build: the site keeps working while you fix it, and the error (file and
+line) shows in Appearance.
+
+While signed in, add `?preview=slug` to any page of the site to see it with another theme.

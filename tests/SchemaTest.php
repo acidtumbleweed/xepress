@@ -101,13 +101,16 @@ final class SchemaTest extends \PHPUnit\Framework\TestCase
 
     public function testAChangedPatchIsReported(): void
     {
-        $files = Schema::Read();
-        if ($files['migrations'] === [])
-            $this->markTestSkipped('No pending patches to change right now.');
+        exec('cp -r ' . escapeshellarg(Schema::Directory()) . ' ' . escapeshellarg("$this->dir/database"));
+        $dir = "$this->dir/database";
+        $file = SchemaTool::NewPatch('add notes', $dir);
+        file_put_contents($file, "ALTER TABLE articles ADD COLUMN notes TEXT NULL;\n", FILE_APPEND);
         $pdo = self::Memory();
-        Schema::Upgrade($pdo, 'sqlite');
-        $pdo->exec("UPDATE schema_history SET checksum = 'different' WHERE migration = 1 AND baseline = {$files['baseline']}");
-        $warnings = Schema::Status($pdo, 'sqlite')['warnings'];
+        Schema::Upgrade($pdo, 'sqlite', null, null, $dir);
+        $this->assertSame([], Schema::Status($pdo, 'sqlite', $dir)['warnings']);
+
+        file_put_contents($file, "-- edited after it was applied\n", FILE_APPEND);
+        $warnings = Schema::Status($pdo, 'sqlite', $dir)['warnings'];
         $this->assertStringContainsString('has changed since this database applied it', implode("\n", $warnings));
     }
 

@@ -214,3 +214,10 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .plugin-table tr.is-removed { opacity: .55; }
 .plugin-notes { font-style: italic; color: var(--bulma-text); }
 .plugin-table .actions { white-space: nowrap; }
+
+/* "White" buttons are quiet, borderless ones here: they follow the admin's light or dark scheme. */
+.button.is-white { background-color: transparent; border-color: transparent; color: var(--bulma-text); }
+.button.is-white:hover, .button.is-white:focus { background-color: var(--bulma-scheme-main-ter); color: var(--bulma-text-strong); }
+.button.is-white.has-text-danger { color: var(--bulma-danger) !important; }
+.button.is-white.has-text-grey { color: var(--bulma-text-weak) !important; }
+.dropdown-content .dropdown-item .button.is-white { height: auto; font-size: inherit; color: inherit; }

@@ -201,7 +201,7 @@
                 var region = data.regions[key];
                 var blocks = state[key] || [];
                 return '<section class="box layout-region" data-region="' + key + '">'
-                    + '<p class="has-text-weight-bold mb-0">' + esc(region.label) + ' <span class="tag is-light is-rounded">' + blocks.length + '</span></p>'
+                    + '<p class="has-text-weight-bold mb-0">' + esc(region.label) + ' <span class="tag is-rounded">' + blocks.length + '</span></p>'
                     + (region.help ? '<p class="help mt-0 mb-2">' + esc(region.help) + '</p>' : '')
                     + '<ol class="layout-blocks" data-drop="' + key + '">' + blocks.map(function (b) { return blockHtml(b, key); }).join('')
                     + (blocks.length ? '' : '<li class="layout-empty">Empty: drop a block here or add one.</li>') + '</ol>'

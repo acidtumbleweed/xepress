@@ -1,9 +1,9 @@
--- @baseline 1
--- xepress: the COMPLETE schema as of baseline 1. A fresh install runs this file (then any
+-- @baseline 2
+-- xepress: the COMPLETE schema as of baseline 2. A fresh install runs this file (then any
 -- patches in migrations/), and nothing from the past.
 --
--- Made by `php bin/xepress schema cut` on 2026-12-02 from an empty database + patches:
---   0001 Initial, 0002 Media library
+-- Made by `php bin/xepress schema cut` on 2026-12-02 from baseline 1 + patches:
+--   0001 Plugin directory
 -- Explanations go INSIDE each CREATE TABLE so they survive the next cut.
 
 CREATE TABLE users (
@@ -52,3 +52,29 @@ CREATE TABLE media (
     alt VARCHAR(255) NOT NULL DEFAULT '',
     created_at VARCHAR(19) NOT NULL
 ){ENGINE};
+
+CREATE TABLE plugins (
+    -- The plugin directory (Admin -> Plugins): every package the site knows about. Themes for now (kind = theme);
+    -- other kinds of plugins later. The files live in themes/<slug> (bundled) or storage/themes/<slug>.
+    -- source: bundled (ships with xepress) | upload (submitted as a .zip) | copy (made in the admin from another theme)
+    -- status: installed | removed (its files are gone; the row stays as a record)
+    -- checksum/size: of the .zip it came from (uploads only). notes: what the submitter said about it.
+    id {PK},
+    kind VARCHAR(20) NOT NULL DEFAULT 'theme',
+    slug VARCHAR(40) NOT NULL,
+    name VARCHAR(60) NOT NULL,
+    version VARCHAR(20) NOT NULL DEFAULT '',
+    author VARCHAR(80) NOT NULL DEFAULT '',
+    homepage VARCHAR(200) NOT NULL DEFAULT '',
+    description TEXT NOT NULL,
+    source VARCHAR(20) NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'installed',
+    checksum VARCHAR(64) NOT NULL DEFAULT '',
+    size INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL,
+    submitted_by BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
+    created_at VARCHAR(19) NOT NULL,
+    updated_at VARCHAR(19) NOT NULL
+){ENGINE};
+
+CREATE UNIQUE INDEX plugins_kind_slug ON plugins (kind, slug);
