@@ -11,6 +11,7 @@ my-theme/
     home.html         required: the front page
     article.html      required: one article
     not-found.html    required: the 404 page
+    page.html         recommended: a page (Admin → Pages); without it, pages use article.html / home.html
     layout.html       your own: the page around them (any name you like)
     ...
   overrides/          optional: replace xepress's own <region> or <block> components
@@ -99,7 +100,8 @@ built (PHP itself isn't allowed in templates):
 | `{site[title]}`, `{site[tagline]}` | the site's settings |
 | `{theme[...]}` | the theme's settings (see above), `name`, `version`, `assets`, `style` |
 | `{layout[region]}` | the blocks of a region that show on this page: draw them with `<region blocks="{layout[region]}" />`; `<if cond="{layout[sidebar]}">` is true when there are any |
-| `{page}` | `home`, `article` or `not-found` |
+| `{page}` | `home`, `article`, `page` or `not-found` (a page that is the front page counts as `home`) |
+| `{menu}` | the site menu (Admin → Pages → Menu): each item has `label`, `url`, `active` (this page, or one under it), `current` and `children` (the same, one level) |
 | `{base}`, `{home}`, `{path}` | the link prefix, the front page URL, this page's URL |
 | `{user?}` | the signed-in owner, if any (show an "Edit" link) |
 | `{year}`, `{today}`, `{version}` | the year, today's date, xepress's version |
@@ -111,6 +113,7 @@ built (PHP itself isn't allowed in templates):
 |---|---|
 | `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
 | `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`), `hasNeighbours` |
+| `page` | `content`: `title`, `description`, `body` (HTML), `hasBody`, `feed` (true for an article feed), `url`, `editUrl`, `updated`; for a feed also `articles` and `pagination`, as on `home` |
 | `not-found` | nothing extra |
 
 ## Blocks
@@ -123,6 +126,7 @@ block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `activ
 
 | type | fields | markup |
 |---|---|---|
+| `menu` | `title`, `style` (`inline`, `list`): the site menu, with sub-menus | `ul.block-menu` > `li.has-children` > `ul.block-submenu` |
 | `text` | `title`, `body` (HTML) | `.block-text` |
 | `links` | `title`, `links` ("Label \| URL" lines), `style` (`list`, `inline`, `buttons`) | `ul.block-links.block-links-STYLE` |
 | `recent` | `title`, `count` (1–10), `dates` | `ul.block-recent` |
@@ -133,7 +137,8 @@ block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `activ
 
 The owner's browser does this for them (Appearance builds a theme when it's saved, copied, submitted or activated).
 By hand: `php bin/xepress build` builds the admin and every theme, `php bin/xepress themes` lists them. A theme that
-doesn't compile never replaces its last good build: the site keeps working while you fix it, and the error (file and
+uses a setting its `theme.json` doesn't define (`{theme[x]}` with no `x`; write `{theme[x?]}` if it's optional), or
+doesn't compile, never replaces its last good build: the site keeps working while you fix it, and the error (file and
 line) shows in Appearance.
 
 While signed in, add `?preview=slug` to any page of the site to see it with another theme.

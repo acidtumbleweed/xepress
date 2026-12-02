@@ -25,6 +25,11 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Customize/Layout/activate are data, not code: no gate.
 - Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag
   colours or `has-text-grey-light` as they come (too faint in one scheme). Check new screens in light and dark.
+- **Pages** (`PageRepository`, `SiteController::Page`, route `/{slug}` registered LAST; reserved slugs in
+  `PageRepository::RESERVED`) and the **menu** (`Content\Menu`, JSON in setting `menu`, one level of children) are
+  drawn by themes via `components/page.html` (`{content}`) and the `menu` block / `{menu}`; views/site-components/
+  theme-page.html is the fallback for themes without page.html. Setting `front_page` = a page id (published only).
+- **Media folders** are virtual (`media_folders`, `media.folder_id`): never move files on disk when filing them.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

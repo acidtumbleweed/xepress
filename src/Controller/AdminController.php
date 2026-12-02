@@ -2,7 +2,6 @@
 
 namespace Xepress\Controller;
 
-use Xepress\Content\MediaStore;
 use Xepress\Database\Clock;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
@@ -30,7 +29,6 @@ final class AdminController
         private readonly Session $session,
         private readonly View $view,
         private readonly MediaRepository $media,
-        private readonly MediaStore $store
     ) {}
 
     // region Signing in
@@ -173,91 +171,6 @@ final class AdminController
             'deleteAction' => $row === null ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
         ], $errors === [] ? 200 : 422);
-    }
-
-    // endregion
-
-    // region Media
-
-    public function Media(Request $request): Response
-    {
-        if ($guard = $this->Guard($request))
-            return $guard;
-
-        $items = array_map(fn(array $row) => Present::Media($row, $request), $this->media->All($request->Query('type') === 'images'));
-        if ($request->WantsJson())
-            return Response::Json(['files' => $items]);
-
-        $totals = $this->media->Totals();
-        return $this->view->Render('admin/media', [
-            'items' => $items,
-            'totals' => ['count' => $totals['count'], 'size' => MediaStore::Bytes($totals['bytes'])],
-            'maxSize' => MediaStore::Bytes($this->store->MaxBytes()),
-            'action' => $request->Url('/admin/media'),
-        ]);
-    }
-
-    /**
-     * Uploads one or more files. The media page posts a normal form; the editor posts with ?format=json and gets
-     * the stored files back (with any errors) to insert them.
-     */
-    public function Upload(Request $request): Response
-    {
-        if ($guard = $this->Guard($request, true))
-            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.', 'files' => []], 403) : $guard;
-
-        $stored = [];
-        $errors = [];
-        foreach ($request->files as $file)
-        {
-            try
-            {
-                $saved = $this->store->Store($file);
-                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height']);
-                $stored[] = Present::Media($this->media->Find($id), $request);
-            }
-            catch (\RuntimeException $e)
-            {
-                $errors[] = $e->getMessage();
-            }
-        }
-        if ($request->files === [])
-            $errors[] = 'Choose at least one file to upload. (If you did, it may be larger than the server allows: ' . MediaStore::Bytes($this->store->MaxBytes()) . '.)';
-
-        if ($request->WantsJson())
-            return Response::Json(['ok' => $errors === [], 'error' => implode(' ', $errors), 'files' => $stored], $stored === [] && $errors !== [] ? 422 : 200);
-
-        if ($stored !== [])
-            $this->session->Flash($errors === [] ? 'success' : 'warning', count($stored) === 1 ? 'Uploaded “' . $stored[0]['name'] . '”.' . ($errors ? ' ' . implode(' ', $errors) : '') : 'Uploaded ' . count($stored) . ' files.' . ($errors ? ' ' . implode(' ', $errors) : ''));
-        else
-            $this->session->Flash('danger', implode(' ', $errors));
-        return Response::Redirect($request->Url('/admin/media'));
-    }
-
-    public function UpdateMedia(Request $request, int $id): Response
-    {
-        if ($guard = $this->Guard($request, true))
-            return $guard;
-        if ($this->media->Find($id) !== null)
-        {
-            $this->media->SetAlt($id, mb_substr($request->Input('alt'), 0, 255));
-            $this->session->Flash('success', 'Description saved.');
-        }
-        return Response::Redirect($request->Url('/admin/media'));
-    }
-
-    public function DeleteMedia(Request $request, int $id): Response
-    {
-        if ($guard = $this->Guard($request, true))
-            return $guard;
-        $row = $this->media->Find($id);
-        if ($row !== null)
-        {
-            $this->media->Delete($id);
-            $this->store->Remove($row['path']);
-            $this->session->Flash('success', "Deleted “{$row['original_name']}”.");
-        }
-        return Response::Redirect($request->Url('/admin/media'));
     }
 
     // endregion

@@ -7,6 +7,7 @@ use Xepress\Content\Menu;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\AppearanceController;
 use Xepress\Controller\InstallController;
+use Xepress\Controller\MediaController;
 use Xepress\Controller\PagesController;
 use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
@@ -18,6 +19,7 @@ use Xepress\Http\Response;
 use Xepress\Http\Router;
 use Xepress\Repository\AdminLog;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\PluginRepository;
@@ -114,7 +116,6 @@ final class App
 
         $menu = [
             ['text' => 'Articles', 'url' => $request->Url('/admin')],
-            ['text' => 'New article', 'url' => $request->Url('/admin/articles/new')],
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
             ['text' => 'Media', 'url' => $request->Url('/admin/media')],
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance')],
@@ -133,7 +134,9 @@ final class App
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu);
         $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
-            $media, new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
+            $media);
+        $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
+            $auth, $csrf, $this->session, $view);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
@@ -163,10 +166,14 @@ final class App
             ->Get('/admin/pages/{id}/edit', fn(array $p) => $pagesAdmin->Edit($request, (int)$p['id']))
             ->Post('/admin/pages/{id}', fn(array $p) => $pagesAdmin->Save($request, (int)$p['id']))
             ->Post('/admin/pages/{id}/delete', fn(array $p) => $pagesAdmin->Delete($request, (int)$p['id']))
-            ->Get('/admin/media', fn() => $admin->Media($request))
-            ->Post('/admin/media', fn() => $admin->Upload($request))
-            ->Post('/admin/media/{id}', fn(array $p) => $admin->UpdateMedia($request, (int)$p['id']))
-            ->Post('/admin/media/{id}/delete', fn(array $p) => $admin->DeleteMedia($request, (int)$p['id']))
+            ->Get('/admin/media', fn() => $mediaAdmin->Index($request))
+            ->Post('/admin/media', fn() => $mediaAdmin->Upload($request))
+            ->Post('/admin/media/folders', fn() => $mediaAdmin->CreateFolder($request))
+            ->Post('/admin/media/folders/{id}', fn(array $p) => $mediaAdmin->UpdateFolder($request, (int)$p['id']))
+            ->Post('/admin/media/folders/{id}/delete', fn(array $p) => $mediaAdmin->DeleteFolder($request, (int)$p['id']))
+            ->Post('/admin/media/move', fn() => $mediaAdmin->Move($request))
+            ->Post('/admin/media/{id}', fn(array $p) => $mediaAdmin->Update($request, (int)$p['id']))
+            ->Post('/admin/media/{id}/delete', fn(array $p) => $mediaAdmin->Delete($request, (int)$p['id']))
             ->Get('/admin/appearance', fn() => $appearance->Index($request))
             ->Post('/admin/appearance/{slug}/activate', fn(array $p) => $appearance->Activate($request, $p['slug']))
             ->Post('/admin/appearance/{slug}/copy', fn(array $p) => $appearance->Copy($request, $p['slug']))

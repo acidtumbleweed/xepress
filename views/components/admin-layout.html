@@ -10,15 +10,30 @@
     <children slot="head" />
 </head>
 <body>
-    <bulma-navbar brand="{site[title]}" href="{base}/admin" items="{adminMenu}" current="{path}" color="dark">
-        <bulma-buttons>
-            <bulma-button href="{home}" size="small" color="light" outlined target="_blank" rel="noopener">View site ↗</bulma-button>
-            <form method="post" action="{base}/admin/logout" class="logout">
-                <csrf-field />
-                <bulma-button type="submit" size="small" color="light">Sign out</bulma-button>
-            </form>
-        </bulma-buttons>
-    </bulma-navbar>
+    <nav class="navbar is-dark admin-nav" role="navigation" aria-label="Admin">
+        <div class="container">
+            <div class="navbar-brand">
+                <a class="navbar-item has-text-weight-bold" href="{base}/admin">{site[title]}</a>
+                <a class="navbar-item admin-write" href="{base}/admin/articles/new" title="Write a new article" aria-label="Write a new article">
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+                </a>
+            </div>
+            <div class="navbar-menu is-active">
+                <div class="navbar-start">
+                    <foreach collection="{adminMenu}" as="item"><a class="navbar-item" class:is-active="{item[url]} eq {path}" href="{item[url]}">{item[text]}</a></foreach>
+                </div>
+                <div class="navbar-end"><div class="navbar-item">
+                    <bulma-buttons>
+                        <bulma-button href="{home}" size="small" color="light" outlined target="_blank" rel="noopener">View site ↗</bulma-button>
+                        <form method="post" action="{base}/admin/logout" class="logout">
+                            <csrf-field />
+                            <bulma-button type="submit" size="small" color="light">Sign out</bulma-button>
+                        </form>
+                    </bulma-buttons>
+                </div></div>
+            </div>
+        </div>
+    </nav>
 
     <bulma-section>
         <bulma-container>

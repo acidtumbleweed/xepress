@@ -81,28 +81,42 @@
     var pickerHost = document.querySelector('[data-library][data-upload]');
     var token = pickerHost ? pickerHost.dataset.token : '';
 
-    var upload = function (files) {
+    var upload = function (files, folder) {
         var data = new FormData();
         data.append('_token', token);
+        if (folder) data.append('folder', folder);
         Array.prototype.forEach.call(files, function (file) { data.append('files[]', file); });
         return fetch(pickerHost.dataset.upload, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); });
     };
 
+    var pickerFolder = '';   // the folder the picker shows (remembered while the page is open)
     var openPicker = function (imagesOnly, choose) {
         var grid = picker.querySelector('[data-picker-grid]');
         var status = picker.querySelector('[data-picker-status]');
+        var crumbs = picker.querySelector('[data-picker-crumbs]');
 
-        var load = function () {
+        var load = function (folder) {
+            pickerFolder = folder;
             grid.innerHTML = '<p class="has-text-grey">Loading…</p>';
-            fetch(pickerHost.dataset.library + (imagesOnly && pickerHost.dataset.library.indexOf('type=images') < 0 ? '&type=images' : ''), { credentials: 'same-origin' })
+            var url = pickerHost.dataset.library + (imagesOnly && pickerHost.dataset.library.indexOf('type=images') < 0 ? '&type=images' : '') + '&folder=' + encodeURIComponent(folder);
+            fetch(url, { credentials: 'same-origin' })
                 .then(function (response) { return response.json(); })
                 .then(function (data) {
-                    if (!data.files.length) {
-                        grid.innerHTML = '<p class="has-text-grey">Nothing here yet. Upload ' + (imagesOnly ? 'an image' : 'a file') + ' to get started.</p>';
-                        return;
+                    if (crumbs) {
+                        crumbs.innerHTML = '<a href="#" data-folder="">Library</a>' + (data.path || []).map(function (f) {
+                            return ' <span>/</span> <a href="#" data-folder="' + f.id + '">' + escape(f.name) + '</a>';
+                        }).join('');
                     }
                     grid.innerHTML = '';
+                    (data.folders || []).forEach(function (folderItem) {
+                        var tile = document.createElement('button');
+                        tile.type = 'button';
+                        tile.className = 'picker-item picker-folder';
+                        tile.innerHTML = '<span class="file-thumb"><span>📁</span></span><span class="picker-name">' + escape(folderItem.name) + '</span>';
+                        tile.addEventListener('click', function () { load(String(folderItem.id)); });
+                        grid.appendChild(tile);
+                    });
                     data.files.forEach(function (item) {
                         var button = document.createElement('button');
                         button.type = 'button';
@@ -115,7 +129,16 @@
                         button.addEventListener('click', function () { close(); choose(item); });
                         grid.appendChild(button);
                     });
+                    if (!data.files.length && !(data.folders || []).length) {
+                        grid.innerHTML = '<p class="has-text-grey">Nothing here yet. Upload ' + (imagesOnly ? 'an image' : 'a file') + ' to get started.</p>';
+                    }
                 });
+        };
+        if (crumbs) crumbs.onclick = function (event) {
+            var link = event.target.closest('[data-folder]');
+            if (!link) return;
+            event.preventDefault();
+            load(link.dataset.folder);
         };
 
         var close = function () {
@@ -129,17 +152,17 @@
         input.onchange = function () {
             if (!input.files.length) return;
             status.textContent = 'Uploading…';
-            upload(input.files).then(function (result) {
+            upload(input.files, pickerFolder).then(function (result) {
                 status.textContent = result.error || 'Uploaded.';
                 input.value = '';
-                load();
+                load(pickerFolder);
             });
         };
 
         status.textContent = '';
         picker.classList.add('is-active');
         picker.setAttribute('aria-hidden', 'false');
-        load();
+        load(pickerFolder);
     };
 
     // Other admin scripts (appearance.js) use the same picker.
@@ -363,6 +386,52 @@
             if (!event.dataTransfer.files.length) return;
             fileInput.files = event.dataTransfer.files;
             dropzone.submit();
+        });
+    }
+
+    // Selecting files to move, and dragging files onto a folder (the tree, the breadcrumb or a folder tile).
+    var moveBar = document.querySelector('[data-move-bar]');
+    if (moveBar) {
+        var selected = function () { return Array.prototype.map.call(document.querySelectorAll('[data-select]:checked'), function (box) { return box.value; }); };
+        var refresh = function () {
+            var ids = selected();
+            moveBar.hidden = ids.length === 0;
+            moveBar.querySelector('[data-move-ids]').value = ids.join(',');
+            moveBar.querySelector('[data-move-count]').textContent = ids.length + ' selected';
+            document.querySelectorAll('.media-card').forEach(function (card) { card.classList.toggle('is-selected', card.querySelector('[data-select]').checked); });
+        };
+        document.querySelectorAll('[data-select]').forEach(function (box) { box.addEventListener('change', refresh); });
+        moveBar.querySelector('[data-move-clear]').addEventListener('click', function () {
+            document.querySelectorAll('[data-select]:checked').forEach(function (box) { box.checked = false; });
+            refresh();
+        });
+
+        var dragging = null;
+        document.querySelectorAll('[data-media-id]').forEach(function (card) {
+            card.addEventListener('dragstart', function (event) {
+                // Dragging a selected file takes the whole selection along.
+                var ids = card.querySelector('[data-select]').checked ? selected() : [card.dataset.mediaId];
+                dragging = ids;
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', ids.join(','));
+                document.body.classList.add('is-dragging-files');
+            });
+            card.addEventListener('dragend', function () { dragging = null; document.body.classList.remove('is-dragging-files'); });
+        });
+        document.querySelectorAll('[data-drop-folder]').forEach(function (target) {
+            target.addEventListener('dragover', function (event) { if (dragging) { event.preventDefault(); target.classList.add('is-drop-target'); } });
+            target.addEventListener('dragleave', function () { target.classList.remove('is-drop-target'); });
+            target.addEventListener('drop', function (event) {
+                if (!dragging) return;
+                event.preventDefault();
+                var data = new FormData();
+                data.append('_token', moveBar.querySelector('[name=_token]').value);
+                data.append('ids', dragging.join(','));
+                data.append('folder', target.dataset.dropFolder);
+                fetch(moveBar.action + '?format=json', { method: 'POST', body: data, credentials: 'same-origin' })
+                    .then(function (response) { return response.json(); })
+                    .then(function () { window.location.reload(); });
+            });
         });
     }
 

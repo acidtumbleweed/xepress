@@ -18,6 +18,10 @@ serves them as a clean, responsive blog.
 ## What you get today
 
 - A public blog: home page with pagination, article pages with reading time and older/newer links, and a 404 page.
+- **Pages** next to articles: a page you write (About, Contact...) or an **article feed** (an introduction, then your
+  latest articles with pagination), with drafts, and any page can be the **front page**.
+- A **site menu** you arrange: Home, pages and links, dragged into order, with one level of sub-menus (themes show
+  them as drop-downs).
 - An admin for the owner:
   - articles list with published, draft and scheduled counts;
   - a rich text editor ([Jodit](https://xdsoft.net/jodit/), bundled) with a full toolbar: headings, fonts, sizes,
@@ -32,7 +36,10 @@ serves them as a clean, responsive blog.
   - a settings panel that can be hidden for more writing room (remembered per browser);
   - cover images for articles, shown on the home page and the article page;
   - a media library: drag-and-drop uploads (images, PDFs, office documents, audio, video, ZIP and text), image
-    descriptions, copy link and delete;
+    descriptions, copy link and delete; **folders and sub-folders** (files keep their address wherever they're filed,
+    so moving one never breaks a link), moving files by ticking or dragging them onto a folder, search across every
+    folder, and the editors' picker browses folders too;
+  - a ✎ button first in the admin menu to start a new article from anywhere;
   - drafts, publish, unpublish, scheduled publishing, custom URLs and summaries;
   - delete, site settings and password change;
   - **Appearance**: pick a theme (two ship with xepress: *xepress Default* and the newspaper-style *Broadsheet*),
