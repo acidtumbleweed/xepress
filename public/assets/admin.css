@@ -105,8 +105,8 @@ body > .section { flex: 1; }
 
 /* Editor layout: the settings panel can be hidden so the editor takes the full width (remembered per browser). */
 .page-head-tools { display: flex; align-items: center; gap: .6rem; }
-#editor-columns.is-panel-hidden > #editor-side { display: none; }
-#editor-columns.is-panel-hidden > #editor-main { flex: 1 1 auto; width: 100%; }
+.columns.is-panel-hidden > [data-editor-side] { display: none !important; }
+.columns.is-panel-hidden > [data-editor-main] { flex: 1 1 auto !important; width: 100% !important; max-width: none !important; }
 
 /* Save and publish from the toolbar, so they're there in fullscreen too. */
 [class*="jodit-toolbar-button_xp_save"] { margin-left: .25rem; }

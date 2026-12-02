@@ -133,21 +133,23 @@
     // region Editor settings panel: hide it for more writing room (remembered in this browser)
 
     var panelToggle = document.querySelector('[data-panel-toggle]');
-    var columns = document.getElementById('editor-columns');
-    if (panelToggle && columns) {
+    var columns = document.querySelector('[data-editor-columns]');
+    var togglePanel = null;   // also used by the editor toolbar's "Settings" button
+    if (columns) {
         var setPanel = function (hidden) {
             columns.classList.toggle('is-panel-hidden', hidden);
-            panelToggle.textContent = hidden ? 'Show settings' : 'Hide settings';
-            panelToggle.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+            if (panelToggle) {
+                panelToggle.textContent = hidden ? 'Show settings' : 'Hide settings';
+                panelToggle.setAttribute('aria-expanded', hidden ? 'false' : 'true');
+            }
             try { localStorage.setItem('xepress.editor.panelHidden', hidden ? '1' : '0'); } catch (e) { /* private mode */ }
         };
+        togglePanel = function () { setPanel(!columns.classList.contains('is-panel-hidden')); };
         var startHidden = false;
         try { startHidden = localStorage.getItem('xepress.editor.panelHidden') === '1'; } catch (e) { /* private mode */ }
         // Errors are shown in the panel's fields too, so keep it open when the server sent some back.
         if (startHidden && !document.querySelector('.notification.is-danger')) setPanel(true);
-        panelToggle.addEventListener('click', function () {
-            setPanel(!columns.classList.contains('is-panel-hidden'));
-        });
+        if (panelToggle) panelToggle.addEventListener('click', togglePanel);
     }
 
     // endregion
@@ -205,7 +207,9 @@
                   exec: function (editor) { openPicker(false, function (item) { insertItem(editor, item); }); } },
                 'video', 'table', 'hr', 'symbols', '|',
                 'find', 'source', 'fullsize', 'preview'
-            ].concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
+            ].concat(togglePanel ? [{ name: 'xp-settings', text: 'Settings', tooltip: 'Hide or show the article settings panel',
+                                      exec: function () { togglePanel(); } }] : [])
+             .concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
             table: {
                 // Cells marked by dragging across them: clearly highlighted, in the admin's colours.
                 selectionCellStyle: 'background-color: color-mix(in srgb, var(--bulma-link) 22%, transparent) !important; outline: 2px solid var(--bulma-link) !important; outline-offset: -2px;'
@@ -249,10 +253,14 @@
         editor.events.on('beforeCommand', function (command, showUI, value) {
             if (inCells) return;
             var table = editor.getInstance('Table', editor.o);
-            var cells = table.getAllSelectedCells();
-            if (cells.length < 2) return;
-            // Text selected outside the marked cells wins: format that, as usual.
-            if (!editor.s.isCollapsed() && !cells.some(function (cell) { return cell.contains(editor.s.range.commonAncestorContainer); })) return;
+            // Only cells still in the article (marks can outlive their table, e.g. after undo).
+            var cells = table.getAllSelectedCells().filter(function (cell) { return editor.editor.contains(cell); });
+            if (!cells.length) return;
+            // Text selected by hand wins (as long as it isn't just the caret): format that, as usual. Clicking a single
+            // cell marks it too, so a real selection inside it must still work on the selected words only.
+            if (!editor.s.isCollapsed()) return;
+            // One marked cell with the caret inside it: ordinary typing in a cell, so leave the command alone.
+            if (cells.length === 1 && editor.s.range && cells[0].contains(editor.s.range.startContainer)) return;
             if (/^justify/.test(command)) return false;   // Jodit aligns the marked cells after the command
             if (!perCell.test(command)) return;
             inCells = true;

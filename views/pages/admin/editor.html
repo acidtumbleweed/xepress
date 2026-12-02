@@ -17,16 +17,16 @@
 
         <form-errors errors="{errors}" />
 
-        <bulma-columns id="editor-columns">
-            <bulma-column size="two-thirds" id="editor-main">
+        <div class="columns" data-editor-columns>
+            <div class="column is-two-thirds" data-editor-main>
                 <bulma-field>
                     <bulma-input name="title" value="{form[title]}" placeholder="Article title" size="large" maxlength="255" autofocus />
                 </bulma-field>
                 <textarea name="body" data-editor>{form[body]}</textarea>
                 <p class="help mt-2">Paste or drag images straight into the editor. Use <strong>Media</strong> in the toolbar to insert images and downloadable files from your library. Drag across table cells to format several at once. <kbd>Ctrl</kbd>+<kbd>S</kbd> saves.</p>
-            </bulma-column>
+            </div>
 
-            <bulma-column id="editor-side">
+            <div class="column" id="editor-side" data-editor-side>
                 <bulma-box>
                     <div class="buttons is-flex-direction-column is-align-items-stretch mb-4">
                         <if cond="{form[status]}" eq="published">
@@ -66,8 +66,8 @@
                         <p class="is-size-7 has-text-grey mt-2">{article[words]} words · last saved {article[updated]}</p>
                     </if>
                 </bulma-box>
-            </bulma-column>
-        </bulma-columns>
+            </div>
+        </div>
     </form>
 
     <if cond="{deleteAction?}">
