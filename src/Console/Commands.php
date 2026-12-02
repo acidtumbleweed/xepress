@@ -48,7 +48,7 @@ final class Commands
             'schema cut' => ['title' => 'Cut a baseline', 'web' => false, 'confirm' => null,
                 'summary' => 'Fold the pending patches into a new baseline, right before merging to main. Developers only.'],
             'content import' => ['title' => 'Import content', 'web' => false, 'confirm' => null, 'note' => 'Takes a file: use Import content on this page.',
-                'summary' => 'Import a content file (.json, .zip or a pack in content/): pages, articles, media, menu, settings. --dry-run shows what it would do; --update replaces pages and articles with the same address.'],
+                'summary' => 'Import a content file (.json, .zip or a pack in content/): pages, articles, categories, media, menu, settings. --dry-run shows what it would do; --update replaces pages and articles with the same address.'],
             'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
                 'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
@@ -59,7 +59,7 @@ final class Commands
     {
         return 'php bin/xepress ' . $name . match ($name) {
             'schema new' => ' "what it does"',
-            'content import' => ' <file> [--dry-run] [--update]',
+            'content import' => ' <file> [--dry-run] [--update] [--category=…]',
             'content export' => ' [file.zip|file.json]',
             default => '',
         };
@@ -242,8 +242,9 @@ final class Commands
     }
 
     /**
-     * content import <file|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--base=/blog]
-     * (--base: where the site lives, for links in bodies: "/blog", or "/index.php" without pretty URLs)
+     * content import <file|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--no-pages] [--category=a,b] [--base=/blog]
+     * (--base: where the site lives, for links in bodies: "/blog", or "/index.php" without pretty URLs; --category: only
+     * the articles in these categories and their sub-categories, "none" = articles without a category)
      */
     private function ContentImport(array $args, callable $out): int
     {
@@ -251,7 +252,7 @@ final class Commands
         $paths = array_values(array_filter($args, fn($a) => !str_starts_with($a, '--')));
         if (count($paths) !== 1)
         {
-            $out('Usage: php bin/xepress content import <file.json|file.zip|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--base=/path]');
+            $out('Usage: php bin/xepress content import <file.json|file.zip|folder|pack> [--dry-run] [--update] [--no-site] [--no-theme] [--no-menu] [--no-pages] [--category=slug,…] [--base=/path]');
             $out('Packs that come with xepress: ' . (implode(', ', array_keys(ContentPackage::Bundled($this->config->root))) ?: 'none'));
             return 2;
         }
@@ -264,7 +265,10 @@ final class Commands
             if (str_starts_with($flag, '--base='))
                 $base = rtrim(substr($flag, 7), '/');
         $options = ['update' => in_array('--update', $flags, true), 'site' => !in_array('--no-site', $flags, true),
-            'theme' => !in_array('--no-theme', $flags, true), 'menu' => !in_array('--no-menu', $flags, true)];
+            'theme' => !in_array('--no-theme', $flags, true), 'menu' => !in_array('--no-menu', $flags, true), 'pages' => !in_array('--no-pages', $flags, true)];
+        foreach ($flags as $flag)
+            if (str_starts_with($flag, '--category='))
+                $options['categories'] = array_map(fn($slug) => $slug === 'none' ? '' : $slug, array_map('trim', explode(',', substr($flag, 11))));
 
         $import = new ContentImport($this->Db(), $this->config, $base, preg_replace('#/index\.php$#', '', $base));
         $package = ContentPackage::Open($path);

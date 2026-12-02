@@ -9,6 +9,7 @@ use Xepress\Controller\AppearanceController;
 use Xepress\Controller\ContentController;
 use Xepress\Controller\InstallController;
 use Xepress\Controller\MediaController;
+use Xepress\Controller\CategoriesController;
 use Xepress\Controller\PagesController;
 use Xepress\Controller\PluginController;
 use Xepress\Controller\PluginsController;
@@ -26,6 +27,7 @@ use Xepress\Plugin\Registry;
 use Xepress\Theme\Blocks;
 use Xepress\Repository\AdminLog;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PageRepository;
@@ -158,15 +160,17 @@ final class App
             . $registry->AssetTags('editor')));
 
         $pages = new PageRepository($db);
-        $menu = new Menu($settings, $pages);
-        $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages, $registry);
+        $categories = new CategoryRepository($db);
+        $menu = new Menu($settings, $pages, $categories);
+        $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages, $registry, $categories);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
-            $media);
+            $media, $categories);
+        $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view);
         $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
             $auth, $csrf, $this->session, $view);
 
-        $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme);
+        $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads);
@@ -178,6 +182,7 @@ final class App
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
             ->Get('/article/{slug}', fn(array $p) => $site->Article($request, $p['slug']))
+            ->Get('/category/{slug}', fn(array $p) => $site->Category($request, $p['slug']))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')))
             ->Get('/admin/login', fn() => $admin->LoginForm($request))
             ->Post('/admin/login', fn() => $admin->Login($request))
@@ -185,6 +190,10 @@ final class App
             ->Get('/admin', fn() => $admin->Dashboard($request))
             ->Get('/admin/articles/new', fn() => $admin->NewArticle($request))
             ->Post('/admin/articles', fn() => $admin->Save($request, null))
+            ->Get('/admin/articles/categories', fn() => $categoriesAdmin->Index($request))
+            ->Post('/admin/articles/categories', fn() => $categoriesAdmin->Save($request, null))
+            ->Post('/admin/articles/categories/{id}', fn(array $p) => $categoriesAdmin->Save($request, (int)$p['id']))
+            ->Post('/admin/articles/categories/{id}/delete', fn(array $p) => $categoriesAdmin->Delete($request, (int)$p['id']))
             ->Get('/admin/articles/{id}/edit', fn(array $p) => $admin->EditArticle($request, (int)$p['id']))
             ->Post('/admin/articles/{id}', fn(array $p) => $admin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/{id}/delete', fn(array $p) => $admin->Delete($request, (int)$p['id']))

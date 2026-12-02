@@ -6,6 +6,7 @@ use Xepress\Content\Menu;
 use Xepress\Database\Clock;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Security\Auth;
@@ -28,6 +29,7 @@ final class PagesController
         private readonly Session $session,
         private readonly View $view,
         private readonly ?SiteTheme $theme = null,
+        private readonly ?CategoryRepository $categories = null,
     ) {}
 
     public function Index(Request $request): Response
@@ -60,7 +62,7 @@ final class PagesController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'kind' => PageRepository::CONTENT, 'body' => '', 'description' => '', 'status' => PageRepository::DRAFT,
-            'per_page' => '0', 'in_menu' => '1', 'menu_label' => '', 'front' => '',
+            'per_page' => '0', 'category' => '0', 'in_menu' => '1', 'menu_label' => '', 'front' => '',
         ]);
     }
 
@@ -73,7 +75,7 @@ final class PagesController
             return $this->Missing($request);
         return $this->Editor($request, $row, [
             'title' => $row['title'], 'slug' => $row['slug'], 'kind' => $row['kind'], 'body' => $row['body_html'],
-            'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0),
+            'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0), 'category' => (string)($row['options']['category'] ?? 0),
             'in_menu' => $this->menu->Has($id) ? '1' : '', 'menu_label' => '', 'front' => (int)$this->settings->Get('front_page') === $id ? '1' : '',
         ]);
     }
@@ -95,6 +97,7 @@ final class PagesController
             'description' => $request->Input('description'),
             'status' => $action === 'publish' || ($action === 'save' && $request->Input('status') === PageRepository::PUBLISHED) ? PageRepository::PUBLISHED : PageRepository::DRAFT,
             'per_page' => $request->Input('per_page', '0'),
+            'category' => $request->Input('category', '0'),
             'in_menu' => $request->Input('in_menu'),
             'menu_label' => $request->Input('menu_label'),
             'front' => $request->Input('front'),
@@ -112,7 +115,7 @@ final class PagesController
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
-        $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page']]]);
+        $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page'], 'category' => $this->categories?->Find((int)$form['category']) === null ? 0 : (int)$form['category']]]);
         $saved = $this->pages->Find($id);
 
         // The menu and the front page follow the boxes in the editor.
@@ -156,7 +159,9 @@ final class PagesController
             'id' => (int)$row['id'], 'title' => $row['title'], 'published' => $row['status'] === PageRepository::PUBLISHED,
             'path' => (int)$row['id'] === $front ? '/' : '/' . $row['slug'],
         ], $this->pages->All());
-        $data = ['items' => $this->menu->Items(), 'pages' => $pages];
+        $categories = array_map(fn(array $c) => ['id' => $c['id'], 'title' => $c['label'], 'path' => '/category/' . ($this->categories->Find($c['id'])['slug'] ?? '')],
+            $this->categories?->Options() ?? []);
+        $data = ['items' => $this->menu->Items(), 'pages' => $pages, 'categories' => $categories];
         return $this->view->Render('admin/menu', [
             'data' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
             'action' => $request->Url('/admin/pages/menu'),
@@ -224,7 +229,22 @@ final class PagesController
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'menuUrl' => $request->Url('/admin/pages/menu'),
             'perPage' => $this->settings->Get('per_page'),
+            'categories' => self::CategoryChoices($this->categories, (int)($form['category'] ?? 0), 'Every article'),
+            'categoriesUrl' => $request->Url('/admin/articles/categories'),
         ], $errors === [] ? 200 : 422);
+    }
+
+    /**
+     * A category select's options: $none first (value 0), then every category in tree order.
+     *
+     * @return array<int, array{value: int, label: string, selected: bool}>
+     */
+    public static function CategoryChoices(?CategoryRepository $categories, int $selected, string $none): array
+    {
+        $choices = [['value' => 0, 'label' => $none, 'selected' => $selected === 0]];
+        foreach ($categories?->Options() ?? [] as $option)
+            $choices[] = ['value' => $option['id'], 'label' => $option['label'], 'selected' => $option['id'] === $selected];
+        return $choices;
     }
 
     private function Tabs(Request $request): array

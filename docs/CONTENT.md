@@ -7,8 +7,8 @@ xepress can import a whole site's content from one file, and export it back to t
   (**Admin → Tools → Import & export**, or `php bin/xepress content import`);
 - back a site up, move it, or copy its content to another xepress site (**Export**).
 
-What's in a content file: site settings, the theme's settings and layout, media files (with folders), pages,
-articles and the menu. What's never in it: users, passwords, plugins and theme code.
+What's in a content file: site settings, the theme's settings and layout, media files (with folders), article
+categories, pages, articles and the menu. What's never in it: users, passwords, plugins and theme code.
 
 ## Shapes
 
@@ -51,6 +51,12 @@ my-site/
 
     "folders": ["Guides/Screens"],
 
+    "categories": [
+        { "slug": "guide", "name": "The guide", "description": "Read it in order.", "sort": "oldest" },
+        { "slug": "basics", "name": "Basics", "parent": "guide" },
+        { "slug": "news", "name": "News" }
+    ],
+
     "media": [
         { "key": "logo", "file": "media/logo.png", "alt": "The logo", "folder": "Guides/Screens" },
         { "key": "notes", "data": "SGVsbG8K", "name": "notes.txt" }
@@ -59,17 +65,19 @@ my-site/
     "pages": [
         { "slug": "welcome", "title": "Welcome", "file": "pages/welcome.md", "front": true },
         { "slug": "about", "title": "About", "markdown": "# About\n\nWho we are.", "menu": "About us" },
-        { "slug": "blog", "title": "Blog", "kind": "feed", "per_page": 5, "html": "<p>The latest.</p>" }
+        { "slug": "blog", "title": "Blog", "kind": "feed", "per_page": 5, "html": "<p>The latest.</p>" },
+        { "slug": "start", "title": "Start here", "kind": "feed", "category": "guide", "markdown": "Every chapter, in order." }
     ],
 
     "articles": [
-        { "slug": "hello", "title": "Hello", "file": "articles/hello.md", "published_at": "2026-12-01 09:00", "cover": "logo" },
+        { "slug": "hello", "title": "Hello", "file": "articles/hello.md", "published_at": "2026-12-01 09:00", "cover": "logo", "category": "news" },
         { "title": "Coming soon", "status": "draft", "markdown": "Not yet." }
     ],
 
     "menu": [
         { "home": true, "label": "Home" },
         { "page": "about", "children": [ { "page": "blog" } ] },
+        { "category": "guide", "children": [ { "category": "basics" } ] },
         { "label": "Source", "url": "https://github.com/acidtumbleweed/xepress" }
     ]
 }
@@ -112,6 +120,24 @@ Files go through the same checks as uploads: the type is decided by the content,
 allowed (images, PDF, office documents, audio, video, ZIP, text), at most 25 MB each. A file that's already in the
 library with the same name and content is reused, not stored again.
 
+### categories
+
+Articles can be filed under a category, one each. Categories go one level deep (a category, and sub-categories in
+it), and each has its own page at `/category/<slug>` listing its articles and its sub-categories' articles.
+
+| Key | |
+|---|---|
+| `name` | Required. |
+| `slug` | The address (`/category/news`); made from the name when missing. |
+| `description` | Shown at the top of its page. |
+| `parent` | The slug of the category it's in (in the file or already on the site). That one can't be a sub-category itself. |
+| `sort` | How its page orders articles: `newest` (default), `oldest` (a guide, read in order) or `title`. |
+| `position` | The order categories are listed in (lower first, then by name). Default 0. |
+
+A category that's already on the site (same slug) is left as it is, or replaced with the file's (**Replace them with
+the file's** / `--update`). Categories are what make a content file easy to take apart: see
+[Importing only some categories](#importing-only-some-categories).
+
 ### pages and articles
 
 | Key | Pages | Articles | |
@@ -122,6 +148,7 @@ library with the same name and content is reused, not stored again.
 | `status` | ✓ | ✓ | `published` (default) or `draft`. |
 | `kind` | ✓ | | `content` (default) or `feed` (the body, then the latest articles). |
 | `per_page` | ✓ | | For a feed: articles per page (0 = the site's). |
+| `category` | ✓ | ✓ | An article: the category's slug it's filed under. A feed page: list only that category's articles (and its sub-categories'), in its order. |
 | `description` | ✓ | | For search engines and link previews. |
 | `menu` | ✓ | | `true` or a label: add the page at the end of the menu (only when the file has no `menu`). |
 | `front` | ✓ | | `true`: this page is the front page. |
@@ -142,16 +169,18 @@ In `src` and `href` (in Markdown links and images too):
 | `media:logo` | The file's address in the media library. |
 | `article:hello` | The article's address. |
 | `page:about` | The page's address (`/` for the front page). |
+| `category:news` | The category's page (`/category/news`). |
 
 So `![The logo](media:logo)` and `[read the guide](article:the-guide)` work wherever the site lives. A media key that
-isn't in the file is an error; an article or page that's neither in the file nor on the site is a warning.
+isn't in the file is an error; an article, page or category that's neither in the file nor on the site is a warning.
 
 ### menu
 
-A list of `{ "home": true }`, `{ "page": "<slug>" }` or `{ "url": "https://…" }` (also `/path`, `mailto:`), each with
+A list of `{ "home": true }`, `{ "page": "<slug>" }`, `{ "category": "<slug>" }` or `{ "url": "https://…" }` (also
+`/path`, `mailto:`), each with
 an optional `label` and, at the top level, `children` (one level). Importing a menu replaces the site's menu (there's
-a checkbox for it in the admin, `--no-menu` on the command line). A page that's neither in the file nor on the site
-is left out with a warning.
+a checkbox for it in the admin, `--no-menu` on the command line). A page or category that's neither in the file nor on
+the site is left out with a warning.
 
 ## Markdown
 
@@ -179,9 +208,9 @@ What the importer's Markdown understands (it's turned into HTML once, on import;
 
 **Admin → Tools → Import & export**: choose the file, **Check the file** (nothing changes yet: you see every page,
 article and file and whether it's new, already there, or would be updated, plus any problems), then **Import**.
-Pages and articles that are already there (same slug) are left as they are, or replaced with the file's (**Replace
-them with the file's**). Site settings, the theme and the menu each have a checkbox. Every import is in the log on
-the Tools page.
+Pages, articles and categories that are already there (same slug) are left as they are, or replaced with the file's
+(**Replace them with the file's**). Site settings, the theme, the menu and the pages each have a checkbox, and when the
+file has categories, so does each category (see below). Every import is in the log on the Tools page.
 
 **The installer**: **Start with** an empty site, a content pack from `content/`, or your own file.
 
@@ -194,7 +223,7 @@ php bin/xepress content import my-site.zip --update        # replace pages/artic
 php bin/xepress content import <pack-name>                 # a pack in content/
 ```
 
-Options: `--no-site`, `--no-theme`, `--no-menu`, and `--base=/blog` when the site doesn't live at the root of its
+Options: `--no-site`, `--no-theme`, `--no-menu`, `--no-pages`, `--category=guide,news` (see below), and `--base=/blog` when the site doesn't live at the root of its
 domain (`--base=/index.php` without pretty URLs), so links in bodies point to the right place. On a server, run it as
 the web server's user: `sudo -u www-data php bin/xepress content import …`.
 
@@ -202,6 +231,26 @@ Problems in the file (a missing title, an unknown media key, a file that isn't i
 are errors, and nothing is imported until they're fixed. Things it can do without (an unknown key, a link to a page
 that isn't there, a theme that isn't installed) are warnings. If an import fails halfway, nothing is kept: the
 database changes are rolled back and stored files removed.
+
+## Importing only some categories
+
+A content file can carry several sets of articles, each in its own category: a guide, news, release notes. Import
+only the ones you want:
+
+- **Admin → Tools → Import & export**: after **Check the file**, untick the categories you don't want under **Articles
+  from these categories** (and untick the other parts: site settings, theme, menu, pages, as you like).
+- **The command line**: `--category=guide` (several: `--category=guide,news`; `none` = the articles without a
+  category).
+
+Choosing a category brings its sub-categories' articles too, and the categories those articles need (a sub-category's
+parent included). Articles in other categories are left out; links to them stay as they are written.
+
+For example, to add the xepress guide to a site that already has its own content, without touching its settings, theme
+or menu:
+
+```bash
+php bin/xepress content import xepress-guide --category=xepress --no-site --no-theme --no-menu --no-pages
+```
 
 ## Exporting
 
@@ -212,9 +261,9 @@ php bin/xepress content export                    # storage/exports/content-<dat
 php bin/xepress content export site.json          # one file, media inside
 ```
 
-The export has every page and article (drafts too), every media file and folder, the menu, the site settings and the
-active theme's settings, layout and CSS. Links to the site's own files, articles and pages become `media:`,
-`article:` and `page:` references, so it imports cleanly into a site at another address.
+The export has every page and article (drafts too), every category, every media file and folder, the menu, the site
+settings and the active theme's settings, layout and CSS. Links to the site's own files, articles, pages and categories
+become `media:`, `article:`, `page:` and `category:` references, so it imports cleanly into a site at another address.
 
 ## Making a content pack
 

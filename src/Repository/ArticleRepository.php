@@ -18,9 +18,18 @@ final class ArticleRepository
 
     private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_html, a.words, a.status, a.published_at,
         a.created_at, a.updated_at, a.author_id, u.name AS author_name,
-        a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height';
+        a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height,
+        a.category_id, c.slug AS category_slug, c.name AS category_name';
 
-    private const FROM = 'articles a LEFT JOIN users u ON u.id = a.author_id LEFT JOIN media m ON m.id = a.cover_id';
+    private const FROM = 'articles a LEFT JOIN users u ON u.id = a.author_id LEFT JOIN media m ON m.id = a.cover_id
+        LEFT JOIN categories c ON c.id = a.category_id';
+
+    /** How a category's page orders its articles (CategoryRepository::SORTS). */
+    private const ORDER = [
+        'newest' => 'a.published_at DESC, a.id DESC',
+        'oldest' => 'a.published_at ASC, a.id ASC',
+        'title' => 'LOWER(a.title) ASC, a.id ASC',
+    ];
 
     public function __construct(
         private readonly Database $db,
@@ -29,17 +38,37 @@ final class ArticleRepository
 
     // region Reading
 
-    /** Published articles, newest first. Articles scheduled for the future are not live yet. */
-    public function Published(int $page, int $perPage): array
+    /**
+     * Published articles, newest first (or in $sort's order). Articles scheduled for the future are not live yet.
+     *
+     * @param int[]|null $categories only articles filed under these categories (null = every article)
+     */
+    public function Published(int $page, int $perPage, ?array $categories = null, string $sort = 'newest'): array
     {
-        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . '
-            WHERE a.status = ? AND a.published_at <= ? ORDER BY a.published_at DESC, a.id DESC LIMIT ? OFFSET ?',
-            [self::PUBLISHED, Clock::Now(), $perPage, max(0, $page - 1) * $perPage]);
+        [$where, $params] = $this->Live($categories);
+        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . " WHERE $where ORDER BY " . (self::ORDER[$sort] ?? self::ORDER['newest']) . ' LIMIT ? OFFSET ?',
+            [...$params, $perPage, max(0, $page - 1) * $perPage]);
     }
 
-    public function CountPublished(): int
+    /** @param int[]|null $categories */
+    public function CountPublished(?array $categories = null): int
     {
-        return (int)$this->db->Value('SELECT COUNT(*) FROM articles WHERE status = ? AND published_at <= ?', [self::PUBLISHED, Clock::Now()]);
+        [$where, $params] = $this->Live($categories);
+        return (int)$this->db->Value("SELECT COUNT(*) FROM articles a WHERE $where", $params);
+    }
+
+    /** @return array{0: string, 1: array} the WHERE for live articles, optionally in some categories */
+    private function Live(?array $categories): array
+    {
+        $where = 'a.status = ? AND a.published_at <= ?';
+        $params = [self::PUBLISHED, Clock::Now()];
+        if ($categories !== null)
+        {
+            $ids = array_values(array_unique(array_map('intval', $categories)));
+            $where .= $ids === [] ? ' AND 1 = 0' : ' AND a.category_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')';
+            $params = [...$params, ...$ids];
+        }
+        return [$where, $params];
     }
 
     public function FindPublished(string $slug): ?array
@@ -48,11 +77,13 @@ final class ArticleRepository
             WHERE a.slug = ? AND a.status = ? AND a.published_at <= ?', [$slug, self::PUBLISHED, Clock::Now()]);
     }
 
-    /** The published articles just newer and older than $article. */
+    /** The published articles just newer and older than $article (in its category, when it has one). */
     public function Neighbours(array $article): array
     {
-        $sql = 'SELECT slug, title FROM articles WHERE status = ? AND published_at <= ? AND (published_at %s ? OR (published_at = ? AND id %s ?)) ORDER BY published_at %s, id %s LIMIT 1';
-        $params = [self::PUBLISHED, Clock::Now(), $article['published_at'], $article['published_at'], $article['id']];
+        $category = $article['category_id'] ?? null;
+        $sql = 'SELECT slug, title FROM articles WHERE status = ? AND published_at <= ?' . ($category === null ? '' : ' AND category_id = ?')
+            . ' AND (published_at %s ? OR (published_at = ? AND id %s ?)) ORDER BY published_at %s, id %s LIMIT 1';
+        $params = [self::PUBLISHED, Clock::Now(), ...($category === null ? [] : [(int)$category]), $article['published_at'], $article['published_at'], $article['id']];
         return [
             'newer' => $this->db->One(sprintf($sql, '>', '>', 'ASC', 'ASC'), $params),
             'older' => $this->db->One(sprintf($sql, '<', '<', 'DESC', 'DESC'), $params),
@@ -89,7 +120,8 @@ final class ArticleRepository
     /**
      * Creates ($id null) or updates an article.
      *
-     * @param array{title: string, slug?: string, excerpt?: string, body: string, status: string, published_at?: ?string, cover_id?: ?int} $input
+     * @param array{title: string, slug?: string, excerpt?: string, body: string, status: string, published_at?: ?string, cover_id?: ?int, category_id?: ?int} $input
+     *        A missing category_id keeps the article's category; null files it under none.
      * @return int The article's id.
      */
     public function Save(?int $id, array $input, ?int $authorId): int
@@ -117,18 +149,19 @@ final class ArticleRepository
             'status' => $status,
             'published_at' => $publishedAt,
             'cover_id' => $input['cover_id'] ?? null,
+            'category_id' => array_key_exists('category_id', $input) ? $input['category_id'] : ($existing['category_id'] ?? null),
             'updated_at' => $now,
         ];
 
         if ($existing === null)
         {
-            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, updated_at, created_at, author_id)
-                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :updated_at, :created_at, :author_id)',
+            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, category_id, updated_at, created_at, author_id)
+                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :category_id, :updated_at, :created_at, :author_id)',
                 $values + ['created_at' => $now, 'author_id' => $authorId]);
         }
 
         $this->db->Run('UPDATE articles SET slug = :slug, title = :title, excerpt = :excerpt, body_markdown = :body_markdown,
-            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, updated_at = :updated_at WHERE id = :id',
+            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, category_id = :category_id, updated_at = :updated_at WHERE id = :id',
             $values + ['id' => $id]);
         return $id;
     }

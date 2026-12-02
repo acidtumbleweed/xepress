@@ -7,6 +7,7 @@ use Xepress\Plugin\Components;
 use Xepress\Plugin\Registry;
 use Xepress\Http\Request;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\View\Present;
@@ -37,6 +38,7 @@ final class SiteTheme
         private readonly ArticleRepository $articles,
         private readonly ?Menu $menu = null,
         private readonly ?Registry $plugins = null,
+        private readonly ?CategoryRepository $categories = null,
     ) {}
 
     /** Draws plugin components with a theme's build (for blocks and for components in articles and pages). */
@@ -283,7 +285,7 @@ final class SiteTheme
         $prepared = [
             'id' => $block['id'], 'type' => $block['type'], 'title' => $block['title'] ?? '', 'html' => '', 'text' => '',
             'items' => [], 'image' => null, 'caption' => '', 'link' => '', 'label' => '', 'url' => '', 'wide' => false,
-            'style' => '', 'dates' => false, 'plugin' => false,
+            'style' => '', 'dates' => false, 'counts' => false, 'plugin' => false,
         ];
         $type = Blocks::Types()[$block['type']] ?? null;
         if (isset($type['component']))
@@ -315,6 +317,10 @@ final class SiteTheme
                     $prepared['items'][] = ['label' => $article['title'], 'url' => $article['url'], 'date' => $article['date'], 'datetime' => $article['datetime'], 'active' => $article['url'] === $request->Url($request->route)];
                 }
                 break;
+            case 'categories':
+                $prepared['counts'] = (bool)$block['counts'];
+                $prepared['items'] = $this->CategoryLinks($request, (bool)$block['empty']);
+                break;
             case 'image':
                 $prepared['image'] = $this->Image((int)$block['image'], $request);
                 $prepared['caption'] = $block['caption'];
@@ -328,6 +334,28 @@ final class SiteTheme
                 break;
         }
         return $prepared;
+    }
+
+    /**
+     * The categories for the Categories block: label, url, count (published, its sub-categories' included), active,
+     * children.
+     */
+    private function CategoryLinks(Request $request, bool $empty): array
+    {
+        $here = $request->Url($request->route);
+        $link = fn(array $c, int $count) => ['label' => $c['name'], 'url' => Present::CategoryUrl($c['slug'], $request), 'count' => $count,
+            'active' => Present::CategoryUrl($c['slug'], $request) === $here, 'current' => Present::CategoryUrl($c['slug'], $request) === $here, 'children' => []];
+        $links = [];
+        foreach ($this->categories?->Tree() ?? [] as $top)
+        {
+            $item = $link($top, $top['published'] + array_sum(array_column($top['children'], 'published')));
+            foreach ($top['children'] as $child)
+                if ($empty || $child['published'] > 0)
+                    $item['children'][] = $link($child, $child['published']);
+            if ($empty || $item['count'] > 0)
+                $links[] = $item;
+        }
+        return $links;
     }
 
     /** @return array<int, array{label: string, url: string, active: bool}> */

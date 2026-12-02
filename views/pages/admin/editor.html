@@ -51,6 +51,13 @@
                         <p class="help">Shown on the home page and at the top of the article.</p>
                     </div>
 
+                    <div class="field">
+                        <label class="label">Category</label>
+                        <div class="control"><div class="select is-fullwidth"><select name="category_id">
+                            <foreach collection="{categories}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                        </select></div></div>
+                        <p class="help"><a href="{categoriesUrl}">Manage categories</a></p>
+                    </div>
                     <bulma-field label="Publish date" help="Leave empty to use the moment you publish. A future date schedules the article. Times are UTC.">
                         <bulma-input type="datetime-local" name="published_at" value="{form[published_at]}" />
                     </bulma-field>

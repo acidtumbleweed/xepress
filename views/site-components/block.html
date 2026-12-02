@@ -32,6 +32,21 @@
                 <li class="block-empty">Nothing published yet.</li>
             </foreach>
         </ul>
+    <elseif cond="{block[type]}" eq="categories" />
+        <ul class="block-categories block-links block-links-list">
+            <foreach collection="{block[items]}" as="item">
+                <li class:has-children="{item[children]}">
+                    <a href="{item[url]}" class:active="{item[active]}">{item[label]}</a><if cond="{block[counts]}"> <span class="block-count">{item[count]}</span></if>
+                    <if cond="{item[children]}">
+                        <ul class="block-submenu">
+                            <foreach collection="{item[children]}" as="child"><li><a href="{child[url]}" class:active="{child[current]}">{child[label]}</a><if cond="{block[counts]}"> <span class="block-count">{child[count]}</span></if></li></foreach>
+                        </ul>
+                    </if>
+                </li>
+            <else />
+                <li class="block-empty">No categories yet.</li>
+            </foreach>
+        </ul>
     <elseif cond="{block[type]}" eq="image" />
         <if cond="{block[image]}">
             <figure class="block-figure">

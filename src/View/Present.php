@@ -31,6 +31,11 @@ final class Present
             'state' => $state,
             'url' => $request->Url('/article/' . rawurlencode($row['slug'])),
             'editUrl' => $request->Url('/admin/articles/' . $row['id'] . '/edit'),
+            'category' => ($row['category_slug'] ?? null) === null ? null : [
+                'name' => $row['category_name'],
+                'slug' => $row['category_slug'],
+                'url' => self::CategoryUrl($row['category_slug'], $request),
+            ],
             'cover' => ($row['cover_path'] ?? null) === null ? null : [
                 'id' => (int)$row['cover_id'],
                 'url' => self::UploadUrl($row['cover_path'], $request),
@@ -64,6 +69,39 @@ final class Present
             'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
             'updateUrl' => $request->Url('/admin/media/' . $row['id']),
         ];
+    }
+
+    public static function CategoryUrl(string $slug, Request $request): string
+    {
+        return $request->Url('/category/' . rawurlencode($slug));
+    }
+
+    /**
+     * A category's page, shaped like a feed page ({content[...]}) so every theme's page template draws it: the title,
+     * the description, its sub-categories as links, then its articles. `category` says what it is.
+     */
+    public static function Category(array $category, array $children, ?array $parent, Request $request): array
+    {
+        $html = '';
+        if ($children !== [])
+        {
+            $html .= '<ul class="category-children">';
+            foreach ($children as $child)
+                $html .= '<li><a href="' . htmlspecialchars(self::CategoryUrl($child['slug'], $request), ENT_QUOTES) . '">'
+                    . htmlspecialchars($child['name'], ENT_QUOTES) . '</a></li>';
+            $html .= '</ul>';
+        }
+        $content = self::Page([
+            'id' => 0, 'slug' => $category['slug'], 'title' => $category['name'], 'description' => $category['description'],
+            'kind' => \Xepress\Repository\PageRepository::FEED, 'body_html' => $html, 'updated_at' => Clock::Now(),
+        ], $request);
+        $content['url'] = $content['article']['url'] = self::CategoryUrl($category['slug'], $request);
+        $content['editUrl'] = $content['article']['editUrl'] = $request->Url('/admin/articles/categories');
+        $content['isCategory'] = true;
+        $content['category'] = ['name' => $category['name'], 'slug' => $category['slug'], 'url' => $content['url']];
+        $content['parentName'] = $parent['name'] ?? '';
+        $content['parentUrl'] = $parent === null ? '' : self::CategoryUrl($parent['slug'], $request);
+        return $content;
     }
 
     public static function UploadUrl(string $path, Request $request): string
@@ -115,11 +153,15 @@ final class Present
             'front' => $front,
             'editUrl' => $editUrl,
             'updated' => $date,
+            'isCategory' => false,
+            'category' => null,
+            'parentName' => '',
+            'parentUrl' => '',
             'article' => [
                 'id' => (int)$row['id'], 'slug' => $row['slug'], 'title' => $row['title'], 'excerpt' => $row['description'],
                 'body' => $body, 'author' => '', 'date' => $date, 'datetime' => $datetime, 'updated' => $date,
                 'minutes' => max(1, (int)ceil($words / 200)), 'words' => $words, 'state' => 'published', 'url' => $url,
-                'editUrl' => $editUrl, 'cover' => null,
+                'editUrl' => $editUrl, 'cover' => null, 'category' => null,
             ],
         ];
     }

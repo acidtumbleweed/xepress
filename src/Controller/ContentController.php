@@ -105,7 +105,15 @@ final class ContentController
             'site' => $request->Input('site') === '1',
             'theme' => $request->Input('theme') === '1',
             'menu' => $request->Input('menu') === '1',
+            'pages' => $request->Input('choose_pages') !== '1' || $request->Input('pages') === '1',
         ];
+        // Some categories ticked = only their articles; all of them = everything.
+        if ($request->Input('choose_categories') === '1')
+        {
+            $chosen = array_values(array_filter((array)($request->post['categories'] ?? []), 'is_string'));
+            if (count($chosen) < (int)$request->Input('category_count'))
+                $options['categories'] = $chosen;
+        }
         try
         {
             $report = $this->Importer($request)->Apply($this->Package($pending), $options, (int)$this->auth->User()['id']);
@@ -183,6 +191,8 @@ final class ContentController
                 'counts' => $plan['counts'],
                 'existing' => $plan['counts']['skip'] > 0,
                 'has' => $plan['has'],
+                'categories' => array_map(fn(array $c) => $c + ['value' => $c['slug']], $plan['categories']),
+                'categoryCount' => count($plan['categories']),
             ],
             'result' => $result === null ? null : $result + ['items' => array_map(fn(array $i) => $i + ['tag' => self::Tag($i['action']), 'actionLabel' => self::Label($i['action'])], $result['items'])],
         ]);

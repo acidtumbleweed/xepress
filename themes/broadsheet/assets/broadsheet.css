@@ -143,3 +143,12 @@ body.footer-sticky > .colophon .colophon-line { margin: 0; }
 .section-bar .block-menu li.is-active > a, .section-bar .block-menu a.active { color: var(--accent); }
 .block-menu { list-style: none; margin: 0; padding: 0; }
 .block-menu .block-submenu { list-style: none; margin: 0 0 0 14px; padding: 0; }
+
+/* Categories: the kicker links, a category page's sub-categories, the Categories block */
+.kicker a { color: inherit; text-decoration: none; }
+.kicker a:hover { text-decoration: underline; }
+.category-children { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0; margin: 0; font: 700 12px/1.4 var(--text); letter-spacing: .1em; text-transform: uppercase; }
+.category-children a { color: var(--accent); text-decoration: none; }
+.block-categories .block-submenu { list-style: none; margin: 0 0 0 14px; padding: 0; }
+.block-categories .block-submenu li { border-bottom: 0; padding: 4px 0; }
+.block-count { color: var(--grey); font-size: .85em; }

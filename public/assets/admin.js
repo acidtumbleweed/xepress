@@ -871,3 +871,6 @@
 
     // endregion
 })();
+
+// A select that submits its form when changed (the article list's category filter).
+document.querySelectorAll('select[data-autosubmit]').forEach(select => select.addEventListener('change', () => select.form.submit()));

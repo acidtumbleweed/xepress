@@ -66,6 +66,13 @@
                         <bulma-field label="Articles per page" help="0 = the site's setting ({perPage}).">
                             <bulma-input type="number" name="per_page" value="{form[per_page]}" min="0" max="50" />
                         </bulma-field>
+                        <div class="field">
+                            <label class="label">Articles from</label>
+                            <div class="control"><div class="select is-fullwidth"><select name="category">
+                                <foreach collection="{categories}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                            </select></div></div>
+                            <p class="help">A category lists its sub-categories' articles too, in the order it's set to. <a href="{categoriesUrl}">Categories</a></p>
+                        </div>
                     </div>
                     <bulma-field label="URL" help="Leave empty to make it from the title.">
                         <bulma-input name="slug" value="{form[slug]}" placeholder="about" />

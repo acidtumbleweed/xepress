@@ -3,6 +3,7 @@
 namespace Xepress\Content;
 
 use Xepress\Http\Request;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Theme\Fields;
@@ -11,26 +12,29 @@ use Xepress\Theme\Fields;
  * The site menu (Admin → Pages → Menu), kept as JSON in the setting "menu": a list of items, each with up to one level
  * of children:
  *
- *   { "id": "a1b2c3d4", "kind": "home" | "page" | "link", "label": "...", "page": 12, "url": "https://...", "children": [...] }
+ *   { "id": "a1b2c3d4", "kind": "home" | "page" | "category" | "link", "label": "...", "page": 12, "category": 3,
+ *     "url": "https://...", "children": [...] }
  *
  * Home links to the front page; a page item follows its page (renamed, moved) and disappears while the page is a
- * draft or deleted; a link goes anywhere safe. Never saved = just Home.
+ * draft or deleted; a category item links to the category's page and disappears when it's deleted; a link goes
+ * anywhere safe. Never saved = just Home.
  */
 final class Menu
 {
-    public const KINDS = ['home', 'page', 'link'];
+    public const KINDS = ['home', 'page', 'category', 'link'];
     public const MAX_ITEMS = 40;
 
     public function __construct(
         private readonly SettingsRepository $settings,
         private readonly PageRepository $pages,
+        private readonly ?CategoryRepository $categories = null,
     ) {}
 
     /** The menu as stored (cleaned): what the admin edits. */
     public function Items(): array
     {
         $saved = json_decode($this->settings->Get('menu') ?: 'null', true);
-        return is_array($saved) ? self::Clean($saved) : [['id' => 'home0000', 'kind' => 'home', 'label' => 'Home', 'page' => 0, 'url' => '', 'children' => []]];
+        return is_array($saved) ? self::Clean($saved) : [['id' => 'home0000', 'kind' => 'home', 'label' => 'Home', 'page' => 0, 'category' => 0, 'url' => '', 'children' => []]];
     }
 
     public function Save(mixed $items): void
@@ -53,7 +57,7 @@ final class Menu
     {
         $items = $this->Items();
         if ($inMenu && !$this->Has($pageId))
-            $items[] = ['id' => bin2hex(random_bytes(4)), 'kind' => 'page', 'label' => $label, 'page' => $pageId, 'url' => '', 'children' => []];
+            $items[] = ['id' => bin2hex(random_bytes(4)), 'kind' => 'page', 'label' => $label, 'page' => $pageId, 'category' => 0, 'url' => '', 'children' => []];
         if (!$inMenu)
         {
             $keep = fn(array $item) => !($item['kind'] === 'page' && $item['page'] === $pageId);
@@ -92,6 +96,13 @@ final class Menu
                     $url = (int)$page['id'] === $frontPage ? $request->Url('/') : $request->Url('/' . rawurlencode($page['slug']));
                     $label = $item['label'] ?: $page['title'];
                     break;
+                case 'category':
+                    $category = $this->categories?->Find($item['category']);
+                    if ($category === null)
+                        return null;
+                    $url = $request->Url('/category/' . rawurlencode($category['slug']));
+                    $label = $item['label'] ?: $category['name'];
+                    break;
                 default:
                     $url = Fields::Href($item['url'], $request->base);
                     $label = $item['label'] ?: $item['url'];
@@ -129,6 +140,7 @@ final class Menu
                 'kind' => $raw['kind'],
                 'label' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($raw['label'] ?? ''))), 0, 80),
                 'page' => $raw['kind'] === 'page' ? max(0, (int)($raw['page'] ?? 0)) : 0,
+                'category' => $raw['kind'] === 'category' ? max(0, (int)($raw['category'] ?? 0)) : 0,
                 'url' => '',
                 'children' => [],
             ];
@@ -139,7 +151,7 @@ final class Menu
                     continue;
                 $item['url'] = $url;
             }
-            if ($raw['kind'] === 'page' && $item['page'] === 0)
+            if (($raw['kind'] === 'page' && $item['page'] === 0) || ($raw['kind'] === 'category' && $item['category'] === 0))
                 continue;
             if ($children)
                 $item['children'] = self::Clean($raw['children'] ?? [], false);

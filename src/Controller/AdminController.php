@@ -6,6 +6,7 @@ use Xepress\Database\Clock;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
@@ -29,6 +30,7 @@ final class AdminController
         private readonly Session $session,
         private readonly View $view,
         private readonly MediaRepository $media,
+        private readonly ?CategoryRepository $categories = null,
     ) {}
 
     // region Signing in
@@ -65,18 +67,51 @@ final class AdminController
 
     // region Articles
 
+    /** The articles, optionally only one category's (?category=<id>, or "none"). */
     public function Dashboard(Request $request): Response
     {
-        return $this->Guard($request) ?? $this->view->Render('admin/dashboard', [
-            'articles' => Present::Articles($this->articles->All(), $request),
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $filter = $request->Query('category');
+        $rows = $this->articles->All();
+        if ($filter === 'none')
+            $rows = array_values(array_filter($rows, fn(array $r) => $r['category_id'] === null));
+        elseif (ctype_digit($filter) && $this->categories?->Find((int)$filter) !== null)
+        {
+            $family = $this->categories->Family((int)$filter);
+            $rows = array_values(array_filter($rows, fn(array $r) => in_array((int)$r['category_id'], $family, true)));
+        }
+        else
+            $filter = '';
+        $filters = [['value' => '', 'label' => 'Every category', 'selected' => $filter === '']];
+        foreach ($this->categories?->Options() ?? [] as $option)
+            $filters[] = ['value' => (string)$option['id'], 'label' => $option['label'], 'selected' => (string)$option['id'] === $filter];
+        if (count($filters) > 1)
+            $filters[] = ['value' => 'none', 'label' => 'No category', 'selected' => $filter === 'none'];
+        return $this->view->Render('admin/dashboard', [
+            'articles' => Present::Articles($rows, $request),
             'counts' => $this->articles->Counts(),
+            'filters' => count($filters) > 1 ? $filters : [],
+            'filtered' => $filter !== '',
+            'tabs' => self::Tabs($request),
+            'tabCurrent' => $request->Url('/admin'),
         ]);
+    }
+
+    /** Articles | Categories */
+    public static function Tabs(Request $request): array
+    {
+        return [
+            ['text' => 'Articles', 'url' => $request->Url('/admin')],
+            ['text' => 'Categories', 'url' => $request->Url('/admin/articles/categories')],
+        ];
     }
 
     public function NewArticle(Request $request): Response
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '', 'cover_id' => '',
+            'category_id' => $request->Query('category'),
         ]);
     }
 
@@ -96,6 +131,7 @@ final class AdminController
             'cover_id' => $row['cover_id'] === null ? '' : (string)$row['cover_id'],
             'status' => $row['status'],
             'published_at' => Clock::ToInput($row['published_at']),
+            'category_id' => $row['category_id'] === null ? '' : (string)$row['category_id'],
         ]);
     }
 
@@ -116,6 +152,7 @@ final class AdminController
                 ? ArticleRepository::PUBLISHED : ArticleRepository::DRAFT,
             'published_at' => $request->Input('published_at'),
             'cover_id' => $request->Input('cover_id'),
+            'category_id' => $request->Input('category_id'),
         ];
         if ($request->Input('action') === 'unpublish')
             $form['status'] = ArticleRepository::DRAFT;
@@ -131,10 +168,14 @@ final class AdminController
         $cover = ctype_digit($form['cover_id']) ? $this->media->Find((int)$form['cover_id']) : null;
         if ($form['cover_id'] !== '' && ($cover === null || !str_starts_with($cover['mime'], 'image/')))
             $errors[] = 'The cover image no longer exists. Choose another one.';
+        $category = ctype_digit($form['category_id']) ? $this->categories?->Find((int)$form['category_id']) : null;
+        if ($form['category_id'] !== '' && $form['category_id'] !== '0' && $category === null)
+            $errors[] = 'That category doesn\'t exist anymore. Choose another one.';
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
-        $id = $this->articles->Save($id, ['published_at' => $publishedAt, 'cover_id' => $cover === null ? null : (int)$cover['id']] + $form, (int)$this->auth->User()['id']);
+        $id = $this->articles->Save($id, ['published_at' => $publishedAt, 'cover_id' => $cover === null ? null : (int)$cover['id'],
+            'category_id' => $category === null ? null : $category['id']] + $form, (int)$this->auth->User()['id']);
         $saved = $this->articles->Find($id);
 
         $this->session->Flash('success', match (true)
@@ -169,6 +210,8 @@ final class AdminController
             'errors' => $errors,
             'action' => $request->Url($row === null ? '/admin/articles' : '/admin/articles/' . $row['id']),
             'deleteAction' => $row === null ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
+            'categories' => PagesController::CategoryChoices($this->categories, (int)($form['category_id'] ?? 0), 'None'),
+            'categoriesUrl' => $request->Url('/admin/articles/categories'),
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
         ], $errors === [] ? 200 : 422);
     }

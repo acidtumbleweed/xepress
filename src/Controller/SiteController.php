@@ -7,6 +7,7 @@ use Xepress\Http\Response;
 use Xepress\Content\Embeds;
 use Xepress\Plugin\Registry;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Theme\SiteTheme;
@@ -28,6 +29,7 @@ final class SiteController
         private readonly bool $signedIn = false,
         private readonly ?PageRepository $pages = null,
         private readonly ?Registry $plugins = null,
+        private readonly ?CategoryRepository $categories = null,
     ) {}
 
     /**
@@ -152,15 +154,48 @@ final class SiteController
         $variables = ['content' => $content, 'hasNeighbours' => false];
         if ($content['feed'])
         {
-            $perPage = (int)($page['options']['per_page'] ?? 0) ?: max(1, (int)$this->settings->Get('per_page'));
-            $total = $this->articles->CountPublished();
-            $number = max(1, (int)$request->Query('page', '1'));
-            if ($number > 1 && ($number - 1) * $perPage >= $total)
+            // A feed of one category (and its sub-categories), in that category's order; a deleted one = every article.
+            $category = $this->categories?->Find((int)($page['options']['category'] ?? 0));
+            $feed = $this->Feed($request, (int)($page['options']['per_page'] ?? 0), $content['url'],
+                $category === null ? null : $this->categories->Family($category['id']), $category['sort'] ?? 'newest');
+            if ($feed === null)
                 return $this->NotFound($request);
-            $variables['articles'] = Present::Articles($this->articles->Published($number, $perPage), $request);
-            $variables['pagination'] = Present::Pagination($number, $total, $perPage, $content['url']);
+            $variables += $feed;
         }
         return $this->Render($request, 'page', $variables, 200, $front ? 'home' : 'page');
+    }
+
+    /** A category's page at /category/<slug>: drawn with the theme's page template, like a feed page. */
+    public function Category(Request $request, string $slug): Response
+    {
+        $category = $this->categories?->FindBySlug($slug);
+        if ($category === null)
+            return $this->NotFound($request);
+        $children = $this->categories->Children($category['id']);
+        $parent = $category['parent_id'] === null ? null : $this->categories->Find($category['parent_id']);
+        $content = Present::Category($category, $children, $parent, $request);
+        $feed = $this->Feed($request, 0, $content['url'], $this->categories->Family($category['id']), $category['sort']);
+        if ($feed === null)
+            return $this->NotFound($request);
+        return $this->Render($request, 'page', ['content' => $content, 'hasNeighbours' => false] + $feed, 200, 'page');
+    }
+
+    /**
+     * A feed's articles and pagination, or null for a page number past the end.
+     *
+     * @param int[]|null $categories
+     */
+    private function Feed(Request $request, int $perPage, string $url, ?array $categories, string $sort): ?array
+    {
+        $perPage = $perPage ?: max(1, (int)$this->settings->Get('per_page'));
+        $total = $this->articles->CountPublished($categories);
+        $number = max(1, (int)$request->Query('page', '1'));
+        if ($number > 1 && ($number - 1) * $perPage >= $total)
+            return null;
+        return [
+            'articles' => Present::Articles($this->articles->Published($number, $perPage, $categories, $sort), $request),
+            'pagination' => Present::Pagination($number, $total, $perPage, $url),
+        ];
     }
 
     public function NotFound(Request $request): Response

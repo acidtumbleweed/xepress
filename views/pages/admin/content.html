@@ -63,7 +63,19 @@
                         <if cond="{check[has][site]}"><label class="checkbox"><input type="checkbox" name="site" value="1" checked> Site settings (title, tagline, front page…)</label></if>
                         <if cond="{check[has][theme]}"><label class="checkbox"><input type="checkbox" name="theme" value="1" checked> Theme, its settings and layout</label></if>
                         <if cond="{check[has][menu]}"><label class="checkbox"><input type="checkbox" name="menu" value="1" checked> Replace the menu</label></if>
+                        <if cond="{check[has][pages]}"><input type="hidden" name="choose_pages" value="1"><label class="checkbox"><input type="checkbox" name="pages" value="1" checked> Pages</label></if>
                     </div>
+                    <if cond="{check[categories]}">
+                        <div class="field content-categories">
+                            <p class="label is-small">Articles from these categories</p>
+                            <input type="hidden" name="choose_categories" value="1">
+                            <input type="hidden" name="category_count" value="{check[categoryCount]}">
+                            <foreach collection="{check[categories]}" as="category">
+                                <label class="checkbox" class:is-child="{category[child]}"><input type="checkbox" name="categories[]" value="{category[value]}" checked> {category[name]} <span class="xp-muted">({category[articles]})</span></label>
+                            </foreach>
+                            <p class="help">A category brings its sub-categories' articles too. Untick the ones you don't want: the list above shows everything in the file.</p>
+                        </div>
+                    </if>
                     <div class="buttons">
                         <button type="submit" class="button is-primary" data-busy="Importing…">Import</button>
                         <button type="submit" class="button is-white" formaction="{cancelAction}">Cancel</button>

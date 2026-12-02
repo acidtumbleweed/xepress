@@ -31,6 +31,12 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `PageRepository::RESERVED`) and the **menu** (`Content\Menu`, JSON in setting `menu`, one level of children) are
   drawn by themes via `components/page.html` (`{content}`) and the `menu` block / `{menu}`; views/site-components/
   theme-page.html is the fallback for themes without page.html. Setting `front_page` = a page id (published only).
+- **Categories** (`CategoryRepository`, table `categories`, `articles.category_id`; one per article, one level of
+  sub-categories, `sort` newest|oldest|title): page `/category/{slug}` (`SiteController::Category`, drawn with the
+  theme's `page` component as a feed, `content[isCategory]`), admin `CategoriesController` (Articles → Categories tab),
+  menu kind `category`, block `categories`, feed pages' `options.category`. In content files: section `categories`,
+  `category` on articles/feed pages/menu items, `category:<slug>` links, import option `categories` (a list of slugs =
+  only those articles; CLI `--category=`).
 - **Media folders** are virtual (`media_folders`, `media.folder_id`): never move files on disk when filing them.
 - **Plugins** (`src/Plugin/`, docs/PLUGINS.md): folders with plugin.json + PHP; `Plugins` loads the enabled ones
   (list in storage/plugins.json; safe mode = none) on every request into a `Registry` via `Api`. Everything a plugin
@@ -43,7 +49,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Bundled examples: plugins/world-clock, plugins/magic-cards (Scryfall; tests fake it with `Http::$transport`). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
 - **Content as data** (docs/CONTENT.md): `Content\ContentPackage` (a .json, .zip or folder; files read by clean
   relative path only), `ContentImport` (`Plan()` changes nothing, `Apply()` does exactly that; errors block, warnings
-  don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:` references), `ContentExport`
+  don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:`/`category:` references), `ContentExport`
   (the reverse), `Markdown` (small, its output is always cleaned). Entry points: Admin → Tools → Import & export
   (`ContentController`, two steps, logged `content.import`), the installer's Start with (packs in `content/<name>/`),
   `bin/xepress content import|export`. A new kind of content or setting = read it in `ContentImport`, write it in

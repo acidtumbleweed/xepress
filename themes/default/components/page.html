@@ -1,6 +1,7 @@
 <theme-layout title="{content[title]}" description="{content[description]}">
     <article class="article page-content">
         <header class="article-header">
+            <if cond="{content[parentName]}"><p class="page-parent"><a href="{content[parentUrl]}">{content[parentName]}</a></p></if>
             <h1 class="article-title">{content[title]}</h1>
             <if cond="{content[description]}"><p class="page-lead muted">{content[description]}</p></if>
             <if cond="{user?}"><a class="edit-link" href="{content[editUrl]}">Edit this page</a></if>

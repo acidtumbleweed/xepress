@@ -195,3 +195,14 @@ body.footer-sticky > .site-footer { position: sticky; bottom: 0; z-index: 5; mar
 .block-menu .block-submenu { list-style: none; margin: 0 0 0 14px; padding: 0; }
 .block-links-inline.block-menu .block-submenu { margin: 0; }
 .footer-blocks .block-menu.block-links-inline { display: flex; gap: 14px; flex-wrap: wrap; }
+
+/* Categories: the meta line's link, a sub-category's parent, a category page's sub-categories, the Categories block */
+.meta-category { color: var(--accent); font-weight: 600; text-decoration: none; }
+.meta-category:hover { text-decoration: underline; }
+.page-parent { margin: 0 0 6px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+.page-parent a { color: var(--accent); text-decoration: none; }
+.category-children { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }
+.category-children a { display: inline-block; padding: 4px 12px; border: 1px solid var(--border); border-radius: 999px; text-decoration: none; font-size: 15px; }
+.block-categories .block-submenu { list-style: none; margin: 4px 0 0 14px; padding: 0; }
+.block-categories a.active { font-weight: 700; }
+.block-count { color: var(--muted); font-size: .85em; }

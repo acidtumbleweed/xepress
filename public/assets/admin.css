@@ -312,3 +312,8 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .install-content .install-choice input { margin-top: .3rem; }
 .install-content .install-choice .help { margin-top: 0; color: var(--xp-muted); }
 .install-content .install-file { padding-left: 1.4rem; }
+.content-categories .checkbox { display: block; margin: .15rem 0; }
+.content-categories .checkbox.is-child { margin-left: 1.4rem; }
+.categories .category-indent { color: var(--xp-muted); margin-right: .3rem; }
+.category-edit summary { cursor: pointer; color: var(--bulma-link); display: inline; }
+.article-filter { display: flex; justify-content: flex-end; }

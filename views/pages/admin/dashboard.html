@@ -4,6 +4,7 @@
         <bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button>
     </div>
 
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
     <bulma-columns mobile multiline>
         <bulma-column><stat-box label="Published" value="{counts[published]}" /></bulma-column>
         <bulma-column><stat-box label="Drafts" value="{counts[drafts]}" /></bulma-column>
@@ -11,12 +12,20 @@
         <bulma-column><stat-box label="Total" value="{counts[total]}" /></bulma-column>
     </bulma-columns>
 
+    <if cond="{filters}">
+        <form method="get" action="{base}/admin" class="article-filter mb-3">
+            <div class="select is-small"><select name="category" aria-label="Category" data-autosubmit>
+                <foreach collection="{filters}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+            </select></div>
+            <noscript><button class="button is-small">Show</button></noscript>
+        </form>
+    </if>
     <foreach collection="{articles}" as="article">
         <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>Title</th><th>Status</th><th>Date</th><th class="has-text-right">Actions</th></tr></thead><tbody></is_first>
         <tr>
             <td>
                 <a class="has-text-weight-semibold" href="{article[editUrl]}">{article[title]}</a>
-                <p class="is-size-7 has-text-grey">/article/{article[slug]} · {article[words]} words</p>
+                <p class="is-size-7 has-text-grey">/article/{article[slug]} · {article[words]} words<if cond="{article[category]}"> · {article[category][name]}</if></p>
             </td>
             <td><status-tag state="{article[state]}" /></td>
             <td class="is-size-7">
@@ -35,11 +44,13 @@
         </tr>
         <is_last></tbody></table></div></is_last>
     <else />
+        <if cond="{filtered}"><div class="box has-text-centered py-5"><p class="xp-muted">No articles in this category yet.</p></div><else />
         <div class="box has-text-centered py-6">
             <p class="title is-5">No articles yet</p>
             <p class="mb-4 has-text-grey">Your first article is one click away.</p>
             <bulma-button href="{base}/admin/articles/new" color="primary">Write an article</bulma-button>
         </div>
+        </if>
     </foreach>
 
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>

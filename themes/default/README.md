@@ -111,9 +111,10 @@ built (PHP itself isn't allowed in templates):
 
 | component | variables |
 |---|---|
-| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
-| `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`), `hasNeighbours` |
+| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, or empty), `category` (`name`, `slug`, `url`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
+| `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`; in the article's category when it has one), `hasNeighbours` |
 | `page` | `content`: `title`, `description`, `body` (HTML), `hasBody`, `feed` (true for an article feed), `url`, `editUrl`, `updated`; for a feed also `articles` and `pagination`, as on `home` |
+| `page`, for a category | A category's page (`/category/<slug>`) is drawn with `page` too, as a feed: `content[title]` is its name, `content[description]` its description, `content[body]` its sub-categories as `ul.category-children` links, `content[isCategory]` is true, `content[category]` (`name`, `slug`, `url`), and `content[parentName]` / `content[parentUrl]` the category it's in (empty for a top-level one). `{page}` is `page`. |
 | `not-found` | nothing extra |
 
 ## Blocks
@@ -130,6 +131,7 @@ block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `activ
 | `text` | `title`, `body` (HTML) | `.block-text` |
 | `links` | `title`, `links` ("Label \| URL" lines), `style` (`list`, `inline`, `buttons`) | `ul.block-links.block-links-STYLE` |
 | `recent` | `title`, `count` (1–10), `dates` | `ul.block-recent` |
+| `categories` | `title`, `counts` (show how many articles), `empty` (show categories with nothing published) | `ul.block-categories.block-links` > `li.has-children` > `ul.block-submenu`; counts in `span.block-count` |
 | `image` | `image` (media id), `caption`, `link`, `wide` | `figure.block-figure` |
 | `button` | `title`, `text`, `label`, `url` | `.block-cta-text`, `a.block-button` |
 

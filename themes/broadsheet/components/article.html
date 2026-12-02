@@ -2,7 +2,7 @@
     <div class="front" class:has-rail="{theme[rail_on_articles]}">
         <article class="feature" class:drop-cap="{theme[drop_cap]}">
             <header class="feature-head">
-                <if cond="{theme[kicker]}"><p class="kicker">{theme[kicker]}</p></if>
+                <if cond="{article[category]}"><p class="kicker"><a href="{article[category][url]}">{article[category][name]}</a></p><elseif cond="{theme[kicker]}" /><p class="kicker">{theme[kicker]}</p></if>
                 <h1 class="feature-headline">{article[title]}</h1>
                 <p class="standfirst">{article[excerpt]}</p>
                 <theme-byline article="{article}" />

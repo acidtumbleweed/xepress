@@ -60,6 +60,11 @@ final class Blocks
                 ['key' => 'count', 'label' => 'How many', 'type' => 'number', 'min' => 1, 'max' => 10, 'default' => 5],
                 ['key' => 'dates', 'label' => 'Show dates', 'type' => 'toggle', 'default' => true],
             ]],
+            'categories' => ['Categories', '🗂', 'Every article category with a link to its page, sub-categories under their category.', [
+                ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'default' => 'Categories'],
+                ['key' => 'counts', 'label' => 'Show how many articles', 'type' => 'toggle', 'default' => true],
+                ['key' => 'empty', 'label' => 'Show empty categories', 'type' => 'toggle', 'help' => 'Categories with nothing published yet.'],
+            ]],
             'image' => ['Image', '🖼', 'A picture or banner from the media library, with an optional link.', [
                 ['key' => 'image', 'label' => 'Image', 'type' => 'image'],
                 ['key' => 'caption', 'label' => 'Caption', 'type' => 'text'],

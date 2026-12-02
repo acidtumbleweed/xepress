@@ -6,6 +6,7 @@ use Xepress\Config;
 use Xepress\Database\Database;
 use Xepress\Plugin\Registry;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PageRepository;
@@ -34,8 +35,13 @@ use Xepress\Theme\Themes;
 final class ContentImport
 {
     public const MAX_ITEMS = 2000;
-    public const SECTIONS = ['format', 'version', 'title', 'summary', 'site', 'theme', 'folders', 'media', 'pages', 'articles', 'menu'];
-    public const DEFAULTS = ['update' => false, 'site' => true, 'theme' => true, 'menu' => true];
+    public const SECTIONS = ['format', 'version', 'title', 'summary', 'site', 'theme', 'folders', 'media', 'categories', 'pages', 'articles', 'menu'];
+    /**
+     * update: replace what's already there (same slug); site, theme, menu, pages: import those parts; categories: null =
+     * every article, or a list of category slugs (each with its sub-categories; "" = articles without a category):
+     * only those articles and the categories they need.
+     */
+    public const DEFAULTS = ['update' => false, 'site' => true, 'theme' => true, 'menu' => true, 'pages' => true, 'categories' => null];
 
     private readonly SettingsRepository $settings;
     private readonly ArticleRepository $articles;
@@ -43,6 +49,7 @@ final class ContentImport
     private readonly MediaRepository $media;
     private readonly MediaFolderRepository $folders;
     private readonly Menu $menu;
+    private readonly CategoryRepository $categories;
     private readonly Themes $themes;
 
     private array $errors = [];
@@ -63,16 +70,21 @@ final class ContentImport
         $this->pages = new PageRepository($db);
         $this->media = new MediaRepository($db);
         $this->folders = new MediaFolderRepository($db);
-        $this->menu = new Menu($this->settings, $this->pages);
+        $this->categories = new CategoryRepository($db);
+        $this->menu = new Menu($this->settings, $this->pages, $this->categories);
         $this->themes = new Themes($config);
     }
 
-    /** @return array{update: bool, site: bool, theme: bool, menu: bool} */
+    /** @return array{update: bool, site: bool, theme: bool, menu: bool, pages: bool, categories: ?string[]} */
     public static function Options(array $options): array
     {
         $clean = [];
         foreach (self::DEFAULTS as $key => $default)
             $clean[$key] = array_key_exists($key, $options) ? (bool)$options[$key] : $default;
+        $chosen = $options['categories'] ?? null;
+        $clean['categories'] = is_array($chosen)
+            ? array_values(array_unique(array_map(fn($slug) => trim((string)$slug) === '' ? '' : Slug::From((string)$slug), $chosen)))
+            : null;
         return $clean;
     }
 
@@ -85,8 +97,10 @@ final class ContentImport
     {
         $options = self::Options($options);
         $content = $this->Read($package);
+        $all = $content;
+        $content = $this->Choose($content, $options);
         $items = $this->errors === [] ? $this->Items($content, $options) : [];
-        return $this->Report($items, $content);
+        return $this->Report($items, $all);
     }
 
     /**
@@ -99,8 +113,10 @@ final class ContentImport
     {
         $options = self::Options($options);
         $content = $this->Read($package);
+        $all = $content;
+        $content = $this->Choose($content, $options);
         if ($this->errors !== [])
-            return $this->Report([], $content) + ['applied' => false];
+            return $this->Report([], $all) + ['applied' => false];
         $items = $this->Items($content, $options);
         $authorId ??= (($first = $this->db->Value('SELECT id FROM users ORDER BY id LIMIT 1')) === null ? null : (int)$first);
 
@@ -138,7 +154,7 @@ final class ContentImport
                 $this->warnings[] = "The theme “{$content['theme']['active']}” couldn't be switched on: " . $e->getMessage();
             }
         }
-        return $this->Report($items, $content) + ['applied' => true];
+        return $this->Report($items, $all) + ['applied' => true];
     }
 
     // region Reading the file
@@ -153,7 +169,7 @@ final class ContentImport
             if (!in_array($key, self::SECTIONS, true))
                 $this->warnings[] = "“{$key}” isn't something xepress imports; it was left out.";
 
-        $content = ['site' => $this->ReadSite($data['site'] ?? null), 'theme' => $this->ReadTheme($data['theme'] ?? null), 'folders' => [], 'media' => [], 'pages' => [], 'articles' => [], 'menu' => null];
+        $content = ['site' => $this->ReadSite($data['site'] ?? null), 'theme' => $this->ReadTheme($data['theme'] ?? null), 'folders' => [], 'media' => [], 'categories' => [], 'pages' => [], 'articles' => [], 'menu' => null];
         foreach ($this->ListOf($data, 'folders') as $n => $path)
         {
             $folder = is_string($path) ? self::FolderPath($path) : null;
@@ -171,6 +187,14 @@ final class ContentImport
                 if ($file['folder'] !== [])
                     $content['folders'][implode('/', $file['folder'])] = $file['folder'];
             }
+        foreach ($this->ListOf($data, 'categories') as $n => $raw)
+            if (($category = $this->ReadCategory($raw, "categories[$n]")) !== null)
+            {
+                if (isset($content['categories'][$category['slug']]))
+                    $this->errors[] = "categories[$n]: the slug “{$category['slug']}” is used twice.";
+                $content['categories'][$category['slug']] = $category;
+            }
+        $this->CheckCategories($content['categories']);
         foreach (['pages' => 'page', 'articles' => 'article'] as $section => $kind)
             foreach ($this->ListOf($data, $section) as $n => $raw)
                 if (($entry = $this->ReadEntry($package, $raw, $kind, "{$section}[$n]")) !== null)
@@ -433,6 +457,7 @@ final class ContentImport
                 if ($entry['published_at'] === null)
                     $this->errors[] = "$where: \"published_at\" should be a date like \"2026-12-01\" or \"2026-12-01 09:30\" (UTC).";
             }
+            $entry['category'] = $this->CategoryRef($raw, $where);
             $entry['cover'] = null;
             if (isset($raw['cover']))
             {
@@ -450,6 +475,12 @@ final class ContentImport
             $entry['kind'] = isset(PageRepository::KINDS[$pageKind]) ? $pageKind : PageRepository::CONTENT;
             $entry['description'] = is_string($raw['description'] ?? null) ? $raw['description'] : '';
             $entry['options'] = isset($raw['per_page']) && is_int($raw['per_page']) ? ['per_page' => $raw['per_page']] : [];
+            $entry['category'] = $this->CategoryRef($raw, $where);
+            if ($entry['category'] !== null && $entry['kind'] !== PageRepository::FEED)
+            {
+                $this->warnings[] = "$where: only a feed page lists a category's articles; “category” was left out.";
+                $entry['category'] = null;
+            }
             $entry['menu'] = match (true) {
                 ($raw['menu'] ?? false) === true => '',
                 is_string($raw['menu'] ?? null) => mb_substr(trim($raw['menu']), 0, 80),
@@ -457,7 +488,7 @@ final class ContentImport
             };
             $entry['front'] = ($raw['front'] ?? false) === true;
         }
-        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front']) as $key)
+        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category']) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return $entry;
     }
@@ -498,11 +529,13 @@ final class ContentImport
                 $item = ['kind' => 'home', 'label' => $label ?: 'Home'];
             elseif (is_string($raw['page'] ?? null))
                 $item = ['kind' => 'page', 'label' => $label, 'slug' => Slug::From($raw['page'])];
+            elseif (is_string($raw['category'] ?? null))
+                $item = ['kind' => 'category', 'label' => $label, 'slug' => Slug::From($raw['category'])];
             elseif (is_string($raw['url'] ?? null) && Fields::SafeUrl(trim($raw['url'])))
                 $item = ['kind' => 'link', 'label' => $label, 'url' => trim($raw['url'])];
             else
             {
-                $this->errors[] = "$at: needs \"page\" (a page's slug), a safe \"url\" (https://…, /path, mailto:) or \"home\": true.";
+                $this->errors[] = "$at: needs \"page\" (a page's slug), \"category\" (a category's slug), a safe \"url\" (https://…, /path, mailto:) or \"home\": true.";
                 continue;
             }
             $item['children'] = [];
@@ -518,12 +551,163 @@ final class ContentImport
         return $items;
     }
 
-    /** media:, article: and page: references in bodies, covers and the menu point at something real. */
+    /** A category: {"slug", "name", "description", "parent": "<slug>", "sort": "newest|oldest|title", "position"}. */
+    private function ReadCategory(mixed $raw, string $where): ?array
+    {
+        if (!is_array($raw) || array_is_list($raw))
+        {
+            $this->errors[] = "$where: should be an object: {\"name\": …, \"slug\": …}.";
+            return null;
+        }
+        $name = is_string($raw['name'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $raw['name'])) : '';
+        if ($name === '')
+        {
+            $this->errors[] = "$where: needs a \"name\".";
+            return null;
+        }
+        $where .= " (“{$name}”)";
+        $sort = $raw['sort'] ?? 'newest';
+        if (!isset(CategoryRepository::SORTS[$sort]))
+        {
+            $this->warnings[] = "$where: \"sort\" is newest, oldest or title; it's newest.";
+            $sort = 'newest';
+        }
+        if (isset($raw['parent']) && !is_string($raw['parent']))
+            $this->errors[] = "$where: \"parent\" is a category's slug.";
+        if (isset($raw['position']) && !is_int($raw['position']))
+            $this->errors[] = "$where: \"position\" is a whole number.";
+        foreach (array_diff(array_keys($raw), ['slug', 'name', 'description', 'parent', 'sort', 'position']) as $key)
+            $this->warnings[] = "$where: “{$key}” isn't imported.";
+        return [
+            'slug' => Slug::From(is_string($raw['slug'] ?? null) && $raw['slug'] !== '' ? $raw['slug'] : $name),
+            'name' => mb_substr($name, 0, 100),
+            'description' => is_string($raw['description'] ?? null) ? mb_substr(trim($raw['description']), 0, 1000) : '',
+            'parent' => is_string($raw['parent'] ?? null) && trim($raw['parent']) !== '' ? Slug::From($raw['parent']) : null,
+            'sort' => $sort,
+            'position' => is_int($raw['position'] ?? null) ? max(-9999, min(9999, $raw['position'])) : 0,
+            'where' => $where,
+        ];
+    }
+
+    /** Categories go one level deep; a parent is in the file or on the site. */
+    private function CheckCategories(array &$categories): void
+    {
+        foreach ($categories as $slug => &$category)
+        {
+            $parent = $category['parent'];
+            if ($parent === null)
+                continue;
+            if ($parent === $slug)
+                $this->errors[] = "{$category['where']}: a category can't be inside itself.";
+            elseif (isset($categories[$parent]))
+            {
+                if ($categories[$parent]['parent'] !== null)
+                    $this->errors[] = "{$category['where']}: “{$parent}” is a sub-category itself; categories go one level deep.";
+            }
+            elseif (($onSite = $this->categories->FindBySlug($parent)) !== null)
+            {
+                if ($onSite['parent_id'] !== null)
+                    $this->errors[] = "{$category['where']}: “{$parent}” is a sub-category on this site; categories go one level deep.";
+            }
+            else
+            {
+                $this->warnings[] = "{$category['where']}: there's no category “{$parent}” to put it in; it's a top-level category.";
+                $category['parent'] = null;
+            }
+        }
+        unset($category);
+    }
+
+    /** An article's or page's "category" (a slug), or null. */
+    private function CategoryRef(array $raw, string $where): ?string
+    {
+        if (!isset($raw['category']))
+            return null;
+        if (!is_string($raw['category']) || trim($raw['category']) === '')
+        {
+            $this->errors[] = "$where: \"category\" is a category's slug.";
+            return null;
+        }
+        return Slug::From($raw['category']);
+    }
+
+    private function CategoryKnown(array $content, string $slug): bool
+    {
+        return isset($content['categories'][$slug]) || $this->categories->FindBySlug($slug) !== null;
+    }
+
+    /**
+     * Only what the options ask for: no pages when "pages" is off; with "categories", only the articles filed under
+     * those categories (and their sub-categories; "" = articles without one) and the categories they need.
+     */
+    private function Choose(array $content, array $options): array
+    {
+        if (!$options['pages'])
+            $content['pages'] = [];
+        $chosen = $options['categories'];
+        if ($chosen === null)
+            return $content;
+
+        $selected = [];
+        foreach ($chosen as $slug)
+        {
+            if ($slug === '')
+                continue;
+            if (!$this->CategoryKnown($content, $slug))
+                $this->warnings[] = "There's no category “{$slug}” in the file.";
+            $selected[$slug] = true;
+            foreach ($content['categories'] as $child)
+                if ($child['parent'] === $slug)
+                    $selected[$child['slug']] = true;
+            if (($onSite = $this->categories->FindBySlug($slug)) !== null)
+                foreach ($this->categories->Children($onSite['id']) as $child)
+                    $selected[$child['slug']] = true;
+        }
+        $content['articles'] = array_filter($content['articles'], fn(array $a) => $a['category'] === null ? in_array('', $chosen, true) : isset($selected[$a['category']]));
+        $keep = [];
+        foreach ($content['categories'] as $slug => $category)
+            if (isset($selected[$slug]))
+            {
+                $keep[$slug] = true;
+                if ($category['parent'] !== null)
+                    $keep[$category['parent']] = true;
+            }
+        $content['categories'] = array_filter($content['categories'], fn(array $c) => isset($keep[$c['slug']]));
+        return $content;
+    }
+
+    /**
+     * The file's categories to choose from (Admin → Tools → Import's check screen): tree order, each with how many
+     * articles are filed directly under it, plus "" for the articles without a category.
+     *
+     * @return array<int, array{slug: string, name: string, label: string, child: bool, articles: int}>
+     */
+    private function CategoryChoices(array $content): array
+    {
+        $counts = array_count_values(array_map(fn(array $a) => $a['category'] ?? '', $content['articles']));
+        $choices = [];
+        foreach ($content['categories'] as $slug => $category)
+        {
+            if ($category['parent'] !== null && isset($content['categories'][$category['parent']]))
+                continue;
+            $choices[] = ['slug' => $slug, 'name' => $category['name'], 'label' => $category['name'], 'child' => false, 'articles' => $counts[$slug] ?? 0];
+            foreach ($content['categories'] as $childSlug => $child)
+                if ($child['parent'] === $slug)
+                    $choices[] = ['slug' => $childSlug, 'name' => $child['name'], 'label' => "{$category['name']} › {$child['name']}", 'child' => true, 'articles' => $counts[$childSlug] ?? 0];
+        }
+        if ($choices !== [] && isset($counts['']))
+            $choices[] = ['slug' => '', 'name' => 'No category', 'label' => 'Articles without a category', 'child' => false, 'articles' => $counts['']];
+        return $choices;
+    }
+
+    /** media:, article:, page: and category: references in bodies, covers and the menu point at something real. */
     private function CheckReferences(array $content): void
     {
         foreach (['articles', 'pages'] as $section)
             foreach ($content[$section] as $entry)
             {
+                if (($entry['category'] ?? null) !== null && !$this->CategoryKnown($content, $entry['category']))
+                    $this->warnings[] = "{$entry['where']}: there's no category “{$entry['category']}” in the file or on the site; it was left out.";
                 foreach (self::References($entry['html']) as [$type, $key])
                 {
                     if ($type === 'media' && !isset($content['media'][$key]))
@@ -532,6 +716,8 @@ final class ContentImport
                         $this->warnings[] = "{$entry['where']}: links to an article “{$key}” that isn't in the file or on the site.";
                     if ($type === 'page' && !isset($content['pages'][$key]) && !$this->db->Value('SELECT 1 FROM pages WHERE slug = ?', [$key]))
                         $this->warnings[] = "{$entry['where']}: links to a page “{$key}” that isn't in the file or on the site.";
+                    if ($type === 'category' && !$this->CategoryKnown($content, $key))
+                        $this->warnings[] = "{$entry['where']}: links to a category “{$key}” that isn't in the file or on the site.";
                 }
                 if (($entry['cover'] ?? null) !== null)
                 {
@@ -543,8 +729,12 @@ final class ContentImport
             }
         foreach ($content['menu'] ?? [] as $item)
             foreach ([$item, ...$item['children']] as $entry)
+            {
                 if ($entry['kind'] === 'page' && !isset($content['pages'][$entry['slug']]) && !$this->db->Value('SELECT 1 FROM pages WHERE slug = ?', [$entry['slug']]))
                     $this->warnings[] = "The menu's “" . ($entry['label'] ?: $entry['slug']) . "” is for a page “{$entry['slug']}” that isn't in the file or on the site; it was left out.";
+                if ($entry['kind'] === 'category' && !$this->CategoryKnown($content, $entry['slug']))
+                    $this->warnings[] = "The menu's “" . ($entry['label'] ?: $entry['slug']) . "” is for a category “{$entry['slug']}” that isn't in the file or on the site; it was left out.";
+            }
         $themeRefs = [];
         array_walk_recursive($content['theme'], function ($value) use (&$themeRefs) {
             if (is_string($value) && preg_match('/^media:([A-Za-z0-9][\w.-]*)$/', $value, $m))
@@ -561,7 +751,7 @@ final class ContentImport
     /** @return array<int, array{0: string, 1: string}> [type, key] of every reference in some HTML */
     private static function References(string $html): array
     {
-        preg_match_all('/\b(?:src|href|poster)=(["\'])(media|article|page):([A-Za-z0-9][\w.-]*)\1/', $html, $m, PREG_SET_ORDER);
+        preg_match_all('/\b(?:src|href|poster)=(["\'])(media|article|page|category):([A-Za-z0-9][\w.-]*)\1/', $html, $m, PREG_SET_ORDER);
         return array_map(fn($r) => [$r[2], $r[2] === 'media' ? $r[3] : Slug::From($r[3])], $m);
     }
 
@@ -583,11 +773,15 @@ final class ContentImport
             $add('Folders', str_replace('/', ' / ', $path), $this->FolderId($names, false) === null ? 'create' : 'same');
         foreach ($content['media'] as $file)
             $add('Media', $file['name'], $file['existing'] === null ? 'create' : 'same', MediaStore::Bytes($file['size']) . ($file['folder'] !== [] ? ' · ' . implode(' / ', $file['folder']) : ''));
+        foreach ($content['categories'] as $category)
+            $add('Categories', $category['name'], $this->categories->FindBySlug($category['slug']) !== null ? ($options['update'] ? 'update' : 'same') : 'create',
+                '/category/' . $category['slug'] . ($category['parent'] !== null ? ' · in ' . ($content['categories'][$category['parent']]['name'] ?? $category['parent']) : ''));
         foreach (['pages' => 'Pages', 'articles' => 'Articles'] as $section => $label)
             foreach ($content[$section] as $entry)
             {
                 $exists = $this->db->Value("SELECT 1 FROM $section WHERE slug = ?", [$entry['slug']]);
-                $add($label, $entry['title'], $exists ? ($options['update'] ? 'update' : 'skip') : 'create', $entry['slug'] . ($entry['status'] === 'draft' ? ' · draft' : ''));
+                $category = ($entry['category'] ?? null) === null ? '' : ' · ' . ($content['categories'][$entry['category']]['name'] ?? $entry['category']);
+                $add($label, $entry['title'], $exists ? ($options['update'] ? 'update' : 'skip') : 'create', $entry['slug'] . ($entry['status'] === 'draft' ? ' · draft' : '') . ($section === 'articles' ? $category : ''));
             }
         if ($content['menu'] !== null)
             $add('Menu', count($content['menu']) . ' item' . (count($content['menu']) === 1 ? '' : 's'), $options['menu'] ? 'replace' : 'skip');
@@ -604,7 +798,8 @@ final class ContentImport
             'warnings' => array_values(array_unique($this->warnings)),
             'items' => $items,
             'counts' => $counts,
-            'has' => ['site' => $content['site'] !== [], 'theme' => $content['theme'] !== [], 'menu' => $content['menu'] !== null],
+            'has' => ['site' => $content['site'] !== [], 'theme' => $content['theme'] !== [], 'menu' => $content['menu'] !== null, 'pages' => $content['pages'] !== []],
+            'categories' => $this->CategoryChoices($content),
         ];
     }
 
@@ -651,6 +846,9 @@ final class ContentImport
                 $this->media->SetAlt($media[$key]['id'], $file['alt']);
         }
 
+        // Categories, top-level ones first: articles, feed pages and the menu point at them.
+        $categoryIds = $this->WriteCategories($content['categories'], $options);
+
         // Pages first (articles and the menu may link to them), then articles. Slugs map to the real ones: a page or
         // article may get another address when its own is taken or reserved.
         $slugs = ['pages' => [], 'articles' => []];
@@ -676,7 +874,7 @@ final class ContentImport
             {
                 if (!empty($entry['skip']))
                     continue;
-                $id = $this->Save($section, $ids[$section][$slug], $entry, '', $media, $authorId);
+                $id = $this->Save($section, $ids[$section][$slug], $entry, '', $media, $authorId, $categoryIds);
                 $ids[$section][$slug] = $id;
                 $slugs[$section][$slug] = (string)$this->db->Value("SELECT slug FROM $section WHERE id = ?", [$id]);
                 $saved[] = [$section, $slug];
@@ -685,7 +883,7 @@ final class ContentImport
         foreach ($saved as [$section, $slug])
         {
             $entry = $content[$section][$slug];
-            $this->Save($section, $ids[$section][$slug], $entry, $this->Resolve($entry['html'], $media, $slugs, $front), $media, $authorId);
+            $this->Save($section, $ids[$section][$slug], $entry, $this->Resolve($entry['html'], $media, $slugs, $front, $categoryIds), $media, $authorId, $categoryIds);
         }
 
         // Site settings, the front page, the menu, the theme's settings
@@ -705,7 +903,7 @@ final class ContentImport
         if ($content['menu'] !== null)
         {
             if ($options['menu'])
-                $this->menu->Save($this->MenuItems($content['menu'], $ids['pages']));
+                $this->menu->Save($this->MenuItems($content['menu'], $ids['pages'], $categoryIds));
         }
         else
         {
@@ -717,22 +915,61 @@ final class ContentImport
             $this->WriteTheme($content['theme'], $media);
     }
 
-    private function Save(string $section, ?int $id, array $entry, string $html, array $media, ?int $authorId): int
+    private function Save(string $section, ?int $id, array $entry, string $html, array $media, ?int $authorId, array $categoryIds): int
     {
+        $category = $entry['category'] === null ? null : $this->CategoryId($entry['category'], $categoryIds);
         if ($section === 'pages')
             return $this->pages->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'kind' => $entry['kind'], 'body' => $html,
-                'description' => $entry['description'], 'status' => $entry['status'], 'options' => $entry['options']]);
+                'description' => $entry['description'], 'status' => $entry['status'], 'options' => $entry['options'] + ['category' => $category ?? 0]]);
+        // An article without a category in the file keeps the one it has on the site.
         return $this->articles->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'body' => $html, 'excerpt' => $entry['excerpt'],
-            'status' => $entry['status'], 'published_at' => $entry['published_at'], 'cover_id' => $entry['cover'] === null ? null : $media[$entry['cover']]['id']], $authorId);
+            'status' => $entry['status'], 'published_at' => $entry['published_at'], 'cover_id' => $entry['cover'] === null ? null : $media[$entry['cover']]['id']]
+            + ($category === null ? [] : ['category_id' => $category]), $authorId);
+    }
+
+    /** A category's id: one written by this import, or one already on the site. */
+    private function CategoryId(string $slug, array $categoryIds): ?int
+    {
+        return $categoryIds[$slug] ?? $this->categories->FindBySlug($slug)['id'] ?? null;
+    }
+
+    /** @return array<string, int> slug => id of every category in the file */
+    private function WriteCategories(array $categories, array $options): array
+    {
+        $ids = [];
+        $ordered = [...array_filter($categories, fn($c) => $c['parent'] === null || !isset($categories[$c['parent']])),
+            ...array_filter($categories, fn($c) => $c['parent'] !== null && isset($categories[$c['parent']]))];
+        foreach ($ordered as $slug => $category)
+        {
+            $existing = $this->categories->FindBySlug($slug);
+            if ($existing !== null && !$options['update'])
+            {
+                $ids[$slug] = $existing['id'];
+                continue;
+            }
+            $parent = $category['parent'] === null ? null : $this->CategoryId($category['parent'], $ids);
+            try
+            {
+                $ids[$slug] = $this->categories->Save($existing['id'] ?? null, ['name' => $category['name'], 'slug' => $slug, 'description' => $category['description'],
+                    'parent_id' => $parent, 'sort' => $category['sort'], 'position' => $category['position']]);
+            }
+            catch (\InvalidArgumentException $e)
+            {
+                throw new ContentException("{$category['where']}: " . $e->getMessage(), 0, $e);
+            }
+        }
+        $this->categories->Forget();
+        return $ids;
     }
 
     /** media:, article: and page: references → real URLs. */
-    private function Resolve(string $html, array $media, array $slugs, ?int $front): string
+    private function Resolve(string $html, array $media, array $slugs, ?int $front, array $categoryIds = []): string
     {
-        return preg_replace_callback('/\b(src|href|poster)=(["\'])(media|article|page):([A-Za-z0-9][\w.-]*)\2/', function ($m) use ($media, $slugs, $front) {
+        return preg_replace_callback('/\b(src|href|poster)=(["\'])(media|article|page|category):([A-Za-z0-9][\w.-]*)\2/', function ($m) use ($media, $slugs, $front, $categoryIds) {
             $url = match ($m[3]) {
                 'media' => $this->assetBase . '/uploads/' . implode('/', array_map('rawurlencode', explode('/', $media[$m[4]]['path']))),
                 'article' => $this->base . '/article/' . rawurlencode($slugs['articles'][Slug::From($m[4])] ?? Slug::From($m[4])),
+                'category' => $this->base . '/category/' . rawurlencode(($this->categories->Find($this->CategoryId(Slug::From($m[4]), $categoryIds) ?? 0)['slug'] ?? null) ?? Slug::From($m[4])),
                 default => $this->PageUrl($slugs['pages'][Slug::From($m[4])] ?? Slug::From($m[4]), $front),
             };
             return $m[1] . '=' . $m[2] . htmlspecialchars($url, ENT_QUOTES) . $m[2];
@@ -759,12 +996,19 @@ final class ContentImport
         return $id === null ? null : (int)$id;
     }
 
-    private function MenuItems(array $items, array $pageIds): array
+    private function MenuItems(array $items, array $pageIds, array $categoryIds = []): array
     {
         $out = [];
         foreach ($items as $item)
         {
-            $entry = ['kind' => $item['kind'], 'label' => $item['label'], 'page' => 0, 'url' => $item['url'] ?? '', 'children' => []];
+            $entry = ['kind' => $item['kind'], 'label' => $item['label'], 'page' => 0, 'category' => 0, 'url' => $item['url'] ?? '', 'children' => []];
+            if ($item['kind'] === 'category')
+            {
+                $id = $this->CategoryId($item['slug'], $categoryIds);
+                if ($id === null)
+                    continue;
+                $entry['category'] = $id;
+            }
             if ($item['kind'] === 'page')
             {
                 $id = $pageIds[$item['slug']] ?? $this->db->Value('SELECT id FROM pages WHERE slug = ?', [$item['slug']]);
@@ -772,7 +1016,7 @@ final class ContentImport
                     continue;
                 $entry['page'] = (int)$id;
             }
-            $entry['children'] = $this->MenuItems($item['children'], $pageIds);
+            $entry['children'] = $this->MenuItems($item['children'], $pageIds, $categoryIds);
             $out[] = $entry;
         }
         return $out;

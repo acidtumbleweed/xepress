@@ -349,6 +349,8 @@
         var menuData = JSON.parse(menuForm.dataset.menu);
         var pagesById = {};
         menuData.pages.forEach(function (p) { pagesById[p.id] = p; });
+        var categoriesById = {};
+        (menuData.categories || []).forEach(function (c) { categoriesById[c.id] = c; });
         var rows = [];   // the menu as a flat list: each item with depth 0 (top) or 1 (under the item above)
         menuData.items.forEach(function (item) {
             rows.push(Object.assign({}, item, { depth: 0 }));
@@ -374,6 +376,11 @@
                 if (!page) return { tag: 'Page', placeholder: 'Deleted page', note: 'This page no longer exists: remove it.' };
                 return { tag: 'Page', placeholder: page.title, note: page.path + (page.published ? '' : ' · a draft: hidden until it\'s published') };
             }
+            if (row.kind === 'category') {
+                var category = categoriesById[row.category];
+                if (!category) return { tag: 'Category', placeholder: 'Deleted category', note: 'This category no longer exists: remove it.' };
+                return { tag: 'Category', placeholder: category.title.split(' › ').pop(), note: category.path };
+            }
             return { tag: 'Link', placeholder: row.url, note: '' };
         };
 
@@ -392,7 +399,7 @@
                     + (row.depth === 0 ? '<button type="button" class="button is-small is-white" data-do="in" title="Put it under the item above (a sub-menu)"' + (i === 0 ? ' disabled' : '') + '>→</button>'
                                        : '<button type="button" class="button is-small is-white" data-do="out" title="Back to the top level">←</button>')
                     + '<button type="button" class="button is-small is-white has-text-danger" data-do="remove" title="Remove">✕</button></span></li>';
-            }).join('') || '<li class="layout-empty">The menu is empty: add Home, pages or links below.</li>';
+            }).join('') || '<li class="layout-empty">The menu is empty: add Home, pages, categories or links below.</li>';
         };
 
         list.addEventListener('input', function (event) {
@@ -473,11 +480,19 @@
         pageSelect.innerHTML = menuData.pages.length
             ? menuData.pages.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title + (p.published ? '' : ' (draft)')) + '</option>'; }).join('')
             : '<option value="">No pages yet</option>';
+        var categorySelect = menuForm.querySelector('[data-add-category]');
+        if (categorySelect) categorySelect.innerHTML = (menuData.categories || []).length
+            ? menuData.categories.map(function (c) { return '<option value="' + c.id + '">' + esc(c.title) + '</option>'; }).join('')
+            : '<option value="">No categories yet</option>';
         var addError = menuForm.querySelector('[data-add-error]');
         menuForm.querySelectorAll('[data-add]').forEach(function (button) {
             button.addEventListener('click', function () {
                 addError.textContent = '';
-                var row = { id: uid(), kind: button.dataset.add, label: '', page: 0, url: '', depth: 0, children: [] };
+                var row = { id: uid(), kind: button.dataset.add, label: '', page: 0, category: 0, url: '', depth: 0, children: [] };
+                if (row.kind === 'category') {
+                    if (!categorySelect || !categorySelect.value) { addError.textContent = 'Create a category first (Articles → Categories).'; return; }
+                    row.category = Number(categorySelect.value);
+                }
                 if (row.kind === 'page') {
                     if (!pageSelect.value) { addError.textContent = 'Create a page first (Pages → New page).'; return; }
                     row.page = Number(pageSelect.value);
@@ -500,7 +515,7 @@
             saveForm(menuForm, function () {
                 var tree = [];
                 rows.forEach(function (row) {
-                    var item = { id: row.id, kind: row.kind, label: row.label, page: row.page, url: row.url, children: [] };
+                    var item = { id: row.id, kind: row.kind, label: row.label, page: row.page, category: row.category || 0, url: row.url, children: [] };
                     if (row.depth === 1 && tree.length) tree[tree.length - 1].children.push(item); else tree.push(item);
                 });
                 menuForm.querySelector('[data-menu-input]').value = JSON.stringify(tree);

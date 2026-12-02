@@ -5,6 +5,7 @@ namespace Xepress\Content;
 use Xepress\Config;
 use Xepress\Database\Database;
 use Xepress\Repository\ArticleRepository;
+use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PageRepository;
@@ -14,8 +15,9 @@ use Xepress\Theme\Themes;
 
 /**
  * The site's content as a content file (docs/CONTENT.md), the same format ContentImport reads: site settings, the
- * active theme's settings/layout/CSS, media folders and files, pages, articles and the menu. Links in bodies to the
- * site's own uploads, articles and pages become media:, article: and page: references, so the file can be imported
+ * active theme's settings/layout/CSS, media folders and files, categories, pages, articles and the menu. Links in bodies
+ * to the site's own uploads, articles, pages and categories become media:, article:, page: and category: references,
+ * so the file can be imported
  * anywhere. Users, passwords, plugins and theme code are never in it.
  */
 final class ContentExport
@@ -33,7 +35,8 @@ final class ContentExport
         $pages = new PageRepository($this->db);
         $media = new MediaRepository($this->db);
         $folders = new MediaFolderRepository($this->db);
-        $menu = new Menu($settings, $pages);
+        $categories = new CategoryRepository($this->db);
+        $menu = new Menu($settings, $pages, $categories);
         $siteTheme = new SiteTheme(new Themes($this->config), $settings, $media, $articles, $menu);
 
         $data = ['format' => ContentPackage::FORMAT, 'version' => ContentPackage::VERSION, 'title' => $settings->Get('title'), 'summary' => 'Exported ' . gmdate('Y-m-d H:i') . ' UTC'];
@@ -76,9 +79,22 @@ final class ContentExport
         if ($siteTheme->Css($theme) !== '')
             $data['theme']['css'] = $siteTheme->Css($theme);
 
+        // Categories, top-level ones first (a sub-category names its parent).
+        $categorySlugs = array_column($categories->All(), 'slug', 'id');
+        $data['categories'] = [];
+        foreach ($categories->Tree() as $top)
+            foreach ([$top, ...$top['children']] as $category)
+                $data['categories'][] = array_filter([
+                    'slug' => $category['slug'], 'name' => $category['name'], 'description' => $category['description'],
+                    'parent' => $category['parent_id'] === null ? null : $categorySlugs[$category['parent_id']],
+                    'sort' => $category['sort'] === 'newest' ? null : $category['sort'], 'position' => $category['position'] ?: null,
+                ], fn($v) => $v !== null && $v !== '');
+        if ($data['categories'] === [])
+            unset($data['categories']);
+
         $articleRows = $this->db->All('SELECT a.*, m.path AS cover_path FROM articles a LEFT JOIN media m ON m.id = a.cover_id ORDER BY a.published_at IS NULL, a.published_at, a.id');
         $articleSlugs = array_column($articleRows, 'slug');
-        $references = fn(string $html) => $this->References($html, $keys, $articleSlugs, array_values($pageSlugs), $pageSlugs[$front] ?? null);
+        $references = fn(string $html) => $this->References($html, $keys, $articleSlugs, array_values($pageSlugs), $pageSlugs[$front] ?? null, array_values($categorySlugs));
 
         $data['pages'] = [];
         foreach ($pageRows as $row)
@@ -87,6 +103,7 @@ final class ContentExport
             $data['pages'][] = array_filter([
                 'slug' => $row['slug'], 'title' => $row['title'], 'kind' => $row['kind'], 'status' => $row['status'],
                 'description' => $row['description'], 'per_page' => $row['kind'] === PageRepository::FEED ? (int)($options['per_page'] ?? 0) : null,
+                'category' => $row['kind'] === PageRepository::FEED ? ($categorySlugs[(int)($options['category'] ?? 0)] ?? null) : null,
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }
@@ -97,6 +114,7 @@ final class ContentExport
                 'slug' => $row['slug'], 'title' => $row['title'], 'status' => $row['status'], 'published_at' => $row['published_at'],
                 'excerpt' => $row['excerpt'] === Html::Excerpt((string)$row['body_html']) ? null : $row['excerpt'],
                 'cover' => $row['cover_path'] !== null && isset($keys[$row['cover_path']]) ? $keys[$row['cover_path']] : null,
+                'category' => $row['category_id'] === null ? null : ($categorySlugs[(int)$row['category_id']] ?? null),
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }
@@ -104,11 +122,11 @@ final class ContentExport
         $data['menu'] = [];
         foreach ($menu->Items() as $item)
         {
-            $entry = $this->MenuItem($item, $pageSlugs);
+            $entry = $this->MenuItem($item, $pageSlugs, $categorySlugs);
             if ($entry !== null)
             {
                 foreach ($item['children'] as $child)
-                    if (($sub = $this->MenuItem($child, $pageSlugs)) !== null)
+                    if (($sub = $this->MenuItem($child, $pageSlugs, $categorySlugs)) !== null)
                         $entry['children'][] = $sub;
                 $data['menu'][] = $entry;
             }
@@ -152,11 +170,12 @@ final class ContentExport
         return json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
     }
 
-    private function MenuItem(array $item, array $pageSlugs): ?array
+    private function MenuItem(array $item, array $pageSlugs, array $categorySlugs): ?array
     {
         $entry = match ($item['kind']) {
             'home' => ['home' => true],
             'page' => isset($pageSlugs[$item['page']]) ? ['page' => $pageSlugs[$item['page']]] : null,
+            'category' => isset($categorySlugs[$item['category']]) ? ['category' => $categorySlugs[$item['category']]] : null,
             default => ['url' => $item['url']],
         };
         if ($entry === null)
@@ -164,10 +183,10 @@ final class ContentExport
         return ($item['label'] !== '' ? ['label' => $item['label']] : []) + $entry;
     }
 
-    /** Links to the site's own uploads, articles and pages → media:, article:, page: (wherever the site was installed). */
-    private function References(string $html, array $mediaKeys, array $articleSlugs, array $pageSlugs, ?string $frontSlug): string
+    /** Links to the site's own uploads, articles, pages and categories → media:, article:, page:, category: (wherever the site was installed). */
+    private function References(string $html, array $mediaKeys, array $articleSlugs, array $pageSlugs, ?string $frontSlug, array $categorySlugs = []): string
     {
-        return preg_replace_callback('/\b(src|href|poster)="([^"]*)"/', function ($m) use ($mediaKeys, $articleSlugs, $pageSlugs) {
+        return preg_replace_callback('/\b(src|href|poster)="([^"]*)"/', function ($m) use ($mediaKeys, $articleSlugs, $pageSlugs, $categorySlugs) {
             $url = html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5);
             if (!str_starts_with($url, '/') || str_starts_with($url, '//'))
                 return $m[0];
@@ -176,6 +195,8 @@ final class ContentExport
                 return "{$m[1]}=\"media:" . $mediaKeys[rawurldecode($u[1])] . '"';
             if (preg_match('#/article/([a-z0-9-]+)/?$#', $path, $a) && in_array($a[1], $articleSlugs, true) && !str_contains($url, '#'))
                 return "{$m[1]}=\"article:{$a[1]}\"";
+            if (preg_match('#/category/([a-z0-9-]+)/?$#', $path, $c) && in_array($c[1], $categorySlugs, true) && !str_contains($url, '#'))
+                return "{$m[1]}=\"category:{$c[1]}\"";
             if (preg_match('#^(?:/[^/]*)*?/([a-z0-9-]+)/?$#', $path, $p) && in_array($p[1], $pageSlugs, true) && !str_contains($url, '#') && !str_contains($path, '/uploads/'))
                 return "{$m[1]}=\"page:{$p[1]}\"";
             return $m[0];

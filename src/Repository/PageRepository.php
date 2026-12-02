@@ -20,7 +20,7 @@ final class PageRepository
     public const DRAFT = 'draft';
 
     /** Addresses that belong to xepress itself, so no page can take them. */
-    public const RESERVED = ['admin', 'article', 'articles', 'install', 'theme', 'themes', 'assets', 'uploads', 'plugins', 'index-php', 'index', 'build', 'storage', 'vendor', 'feed', 'rss', 'sitemap', 'robots-txt', 'favicon-ico'];
+    public const RESERVED = ['admin', 'article', 'articles', 'category', 'categories', 'install', 'theme', 'themes', 'assets', 'uploads', 'plugins', 'index-php', 'index', 'build', 'storage', 'vendor', 'feed', 'rss', 'sitemap', 'robots-txt', 'favicon-ico'];
 
     public function __construct(
         private readonly Database $db,
@@ -96,11 +96,11 @@ final class PageRepository
         return $this->db->Run('DELETE FROM pages WHERE id = ?', [$id]) > 0;
     }
 
-    /** A kind's options, checked: a feed's per_page (1-50, 0 = the site's setting). */
+    /** A kind's options, checked: a feed's per_page (1-50, 0 = the site's setting) and category (an id, 0 = every article). */
     public static function CleanOptions(string $kind, array $options): array
     {
         if ($kind === self::FEED)
-            return ['per_page' => max(0, min(50, (int)($options['per_page'] ?? 0)))];
+            return ['per_page' => max(0, min(50, (int)($options['per_page'] ?? 0))), 'category' => max(0, (int)($options['category'] ?? 0))];
         return [];
     }
 

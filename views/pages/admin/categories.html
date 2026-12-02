@@ -1,0 +1,101 @@
+<admin-layout title="Categories">
+    <div class="page-head">
+        <bulma-title size="3">Articles</bulma-title>
+        <bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <p class="mb-4 xp-muted">File each article under a category (in the editor's sidebar). Every category has its own page at
+        <code>/category/&lt;name&gt;</code> listing its articles and its sub-categories' articles. Categories go one level deep.
+        Put them in the <a href="{base}/admin/pages/menu">menu</a>, or show them all with the <strong>Categories</strong> block in
+        Appearance → Layout. A guide that's read in order is a category sorted <em>oldest first</em>.</p>
+
+    <foreach collection="{errors}" as="error"><is_first><div class="notification is-danger"></is_first><p>{error}</p><is_last></div></is_last></foreach>
+
+    <foreach collection="{categories}" as="category">
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles categories"><thead><tr><th>Category</th><th>Articles</th><th>Order</th><th></th></tr></thead><tbody></is_first>
+        <tr id="category-{category[id]}">
+            <td>
+                <if cond="{category[child]}"><span class="category-indent" aria-hidden="true">↳</span></if>
+                <strong>{category[name]}</strong>
+                <p class="is-size-7 xp-muted">/category/{category[slug]}<if cond="{category[child]}"> · in {category[parentName]}</if></p>
+                <details class="category-edit mt-2">
+                    <summary class="is-size-7">Edit</summary>
+                    <form method="post" action="{category[action]}" class="mt-2" data-confirm="">
+                        <csrf-field />
+                        <div class="columns is-multiline is-variable is-2">
+                            <div class="column is-6"><bulma-field label="Name"><bulma-input name="name" value="{category[name]}" maxlength="100" required /></bulma-field></div>
+                            <div class="column is-6"><bulma-field label="Address"><bulma-input name="slug" value="{category[slug]}" /></bulma-field></div>
+                            <div class="column is-12"><bulma-field label="Description" help="Shown at the top of its page."><bulma-textarea name="description" rows="2">{category[description]}</bulma-textarea></bulma-field></div>
+                            <div class="column is-5">
+                                <div class="field"><label class="label">In</label>
+                                    <if cond="{category[parents]}">
+                                        <div class="control"><div class="select is-fullwidth"><select name="parent_id">
+                                            <foreach collection="{category[parents]}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                                        </select></div></div>
+                                    <else />
+                                        <input type="hidden" name="parent_id" value="0"><p class="is-size-7 xp-muted">It has sub-categories, so it stays at the top.</p>
+                                    </if>
+                                </div>
+                            </div>
+                            <div class="column is-5">
+                                <div class="field"><label class="label">Its page lists articles</label>
+                                    <div class="control"><div class="select is-fullwidth"><select name="sort">
+                                        <foreach collection="{category[sorts]}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                                    </select></div></div>
+                                </div>
+                            </div>
+                            <div class="column is-2"><bulma-field label="Position"><bulma-input type="number" name="position" value="{category[position]}" /></bulma-field></div>
+                        </div>
+                        <bulma-button type="submit" size="small" color="primary">Save</bulma-button>
+                    </form>
+                </details>
+            </td>
+            <td class="is-size-7">{category[published]} published<if cond="{category[total]}" gt="{category[published]}"> · {category[total]} in all</if></td>
+            <td class="is-size-7">{category[sortLabel]}</td>
+            <td class="has-text-right">
+                <div class="actions">
+                    <a class="button is-small is-white" href="{category[url]}" target="_blank" rel="noopener">View ↗</a>
+                    <form method="post" action="{category[deleteAction]}" data-confirm="Delete the category “{category[name]}”?{category[deleteNote]}">
+                        <csrf-field />
+                        <bulma-button type="submit" size="small" color="danger" outlined>Delete</bulma-button>
+                    </form>
+                </div>
+            </td>
+        </tr>
+        <is_last></tbody></table></div></is_last>
+    <else />
+        <div class="box has-text-centered py-5">
+            <p class="title is-5">No categories yet</p>
+            <p class="xp-muted">Add the first one below: “News”, “Guides”, “Recipes”…</p>
+        </div>
+    </foreach>
+
+    <div class="box">
+        <p class="title is-5">New category</p>
+        <form method="post" action="{action}" data-confirm="">
+            <csrf-field />
+            <div class="columns is-multiline is-variable is-2">
+                <div class="column is-6"><bulma-field label="Name"><bulma-input name="name" value="{form[name]}" maxlength="100" required /></bulma-field></div>
+                <div class="column is-6"><bulma-field label="Address" help="Leave empty to make it from the name."><bulma-input name="slug" value="{form[slug]}" placeholder="guides" /></bulma-field></div>
+                <div class="column is-12"><bulma-field label="Description" help="Shown at the top of its page."><bulma-textarea name="description" rows="2">{form[description]}</bulma-textarea></bulma-field></div>
+                <div class="column is-5">
+                    <div class="field"><label class="label">In</label>
+                        <div class="control"><div class="select is-fullwidth"><select name="parent_id">
+                            <foreach collection="{parents}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                        </select></div></div>
+                    </div>
+                </div>
+                <div class="column is-5">
+                    <div class="field"><label class="label">Its page lists articles</label>
+                        <div class="control"><div class="select is-fullwidth"><select name="sort">
+                            <foreach collection="{sorts}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[label]}</option><else /><option value="{choice[value]}">{choice[label]}</option></if></foreach>
+                        </select></div></div>
+                    </div>
+                </div>
+                <div class="column is-2"><bulma-field label="Position" help="Lower first."><bulma-input type="number" name="position" value="{form[position]}" /></bulma-field></div>
+            </div>
+            <bulma-button type="submit" color="primary">Add the category</bulma-button>
+        </form>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

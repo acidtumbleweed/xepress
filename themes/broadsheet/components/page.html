@@ -2,6 +2,7 @@
     <div class="front" class:has-rail="{layout[rail]}">
         <div class="front-main">
             <header class="feature-head page-head-bs">
+                <if cond="{content[parentName]}"><p class="kicker"><a href="{content[parentUrl]}">{content[parentName]}</a></p><elseif cond="{content[isCategory]}" /><p class="kicker">Section</p></if>
                 <h1 class="feature-headline">{content[title]}</h1>
                 <if cond="{content[description]}"><p class="standfirst">{content[description]}</p></if>
                 <if cond="{user?}"><p class="edit"><a href="{content[editUrl]}">Edit this page</a></p></if>

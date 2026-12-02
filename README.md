@@ -20,8 +20,11 @@ serves them as a clean, responsive blog.
 - A public blog: home page with pagination, article pages with reading time and older/newer links, and a 404 page.
 - **Pages** next to articles: a page you write (About, Contact...) or an **article feed** (an introduction, then your
   latest articles with pagination), with drafts, and any page can be the **front page**.
-- A **site menu** you arrange: Home, pages and links, dragged into order, with one level of sub-menus (themes show
-  them as drop-downs).
+- **Categories** for articles (one level of sub-categories): each has its own page at `/category/<name>` in the order
+  you choose (newest first, or oldest first for a guide read in order), and shows up in the menu, a Categories block,
+  feed pages of one category, and in content files, so a site can import just one category of someone else's content.
+- A **site menu** you arrange: Home, pages, categories and links, dragged into order, with one level of sub-menus
+  (themes show them as drop-downs).
 - An admin for the owner:
   - articles list with published, draft and scheduled counts;
   - a rich text editor ([Jodit](https://xdsoft.net/jodit/), bundled) with a full toolbar: headings, fonts, sizes,
@@ -274,7 +277,7 @@ COMPOSER=composer.local.json composer install
 ## Roadmap
 
 - MySQL support (the SQL is already portable; only the connection needs configuring)
-- Tags and categories, RSS feed
+- Tags, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
 - Plugins' own database tables, and a shared directory to find themes and plugins
 - Multiple authors and roles
