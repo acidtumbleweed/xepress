@@ -342,6 +342,179 @@
 
     // endregion
 
+    // region Menu editor (Admin → Pages → Menu)
+
+    var menuForm = document.getElementById('menu-form');
+    if (menuForm) {
+        var menuData = JSON.parse(menuForm.dataset.menu);
+        var pagesById = {};
+        menuData.pages.forEach(function (p) { pagesById[p.id] = p; });
+        var rows = [];   // the menu as a flat list: each item with depth 0 (top) or 1 (under the item above)
+        menuData.items.forEach(function (item) {
+            rows.push(Object.assign({}, item, { depth: 0 }));
+            (item.children || []).forEach(function (child) { rows.push(Object.assign({}, child, { depth: 1 })); });
+        });
+        var list = menuForm.querySelector('[data-menu-root]');
+        var menuDrag = null;
+        var menuChanged = function () { dirty = true; status(menuForm, 'Unsaved changes'); };
+        var uid = function () { return Math.random().toString(16).slice(2, 10).padEnd(8, '0'); };
+
+        // A top item and the sub-items that follow it move together.
+        var blockOf = function (index) {
+            var end = index + 1;
+            if (rows[index].depth === 0) while (end < rows.length && rows[end].depth === 1) end++;
+            return [index, end];
+        };
+        var normalize = function () { if (rows.length) rows[0].depth = 0; };
+
+        var describe = function (row) {
+            if (row.kind === 'home') return { tag: 'Home', placeholder: 'Home', note: 'The front page' };
+            if (row.kind === 'page') {
+                var page = pagesById[row.page];
+                if (!page) return { tag: 'Page', placeholder: 'Deleted page', note: 'This page no longer exists: remove it.' };
+                return { tag: 'Page', placeholder: page.title, note: page.path + (page.published ? '' : ' · a draft: hidden until it\'s published') };
+            }
+            return { tag: 'Link', placeholder: row.url, note: '' };
+        };
+
+        var renderMenu = function () {
+            list.innerHTML = rows.map(function (row, i) {
+                var d = describe(row);
+                return '<li class="menu-row depth-' + row.depth + '" draggable="true" data-index="' + i + '">'
+                    + '<span class="layout-handle" title="Drag to move">⋮⋮</span>'
+                    + '<span class="tag is-light is-small">' + esc(d.tag) + '</span>'
+                    + '<div class="menu-row-fields"><input class="input is-small" data-field="label" value="' + esc(row.label) + '" placeholder="' + esc(d.placeholder) + '" aria-label="Label">'
+                    + (row.kind === 'link' ? '<input class="input is-small" data-field="url" value="' + esc(row.url) + '" placeholder="https://…" aria-label="Link">' : '')
+                    + (d.note ? '<p class="help mt-0">' + esc(d.note) + '</p>' : '') + '</div>'
+                    + '<span class="layout-tools">'
+                    + '<button type="button" class="button is-small is-white" data-do="up" title="Move up">↑</button>'
+                    + '<button type="button" class="button is-small is-white" data-do="down" title="Move down">↓</button>'
+                    + (row.depth === 0 ? '<button type="button" class="button is-small is-white" data-do="in" title="Put it under the item above (a sub-menu)"' + (i === 0 ? ' disabled' : '') + '>→</button>'
+                                       : '<button type="button" class="button is-small is-white" data-do="out" title="Back to the top level">←</button>')
+                    + '<button type="button" class="button is-small is-white has-text-danger" data-do="remove" title="Remove">✕</button></span></li>';
+            }).join('') || '<li class="layout-empty">The menu is empty: add Home, pages or links below.</li>';
+        };
+
+        list.addEventListener('input', function (event) {
+            var li = event.target.closest('[data-index]');
+            if (!li || !event.target.dataset.field) return;
+            rows[Number(li.dataset.index)][event.target.dataset.field] = event.target.value;
+            menuChanged();
+        });
+        list.addEventListener('click', function (event) {
+            var button = event.target.closest('button[data-do]');
+            if (!button) return;
+            var i = Number(button.closest('[data-index]').dataset.index);
+            var block = blockOf(i), moving;
+            switch (button.dataset.do) {
+                case 'up':
+                    if (i === 0) return;
+                    if (rows[i].depth === 0) {
+                        var prev = i - 1; while (prev > 0 && rows[prev].depth === 1) prev--;
+                        moving = rows.splice(block[0], block[1] - block[0]);
+                        rows.splice.apply(rows, [prev, 0].concat(moving));
+                    } else rows.splice(i - 1, 0, rows.splice(i, 1)[0]);
+                    break;
+                case 'down':
+                    if (block[1] >= rows.length) return;
+                    if (rows[i].depth === 0) {
+                        var next = blockOf(block[1]);
+                        moving = rows.splice(block[0], block[1] - block[0]);
+                        rows.splice.apply(rows, [block[0] + (next[1] - next[0]), 0].concat(moving));
+                    } else rows.splice(i + 1, 0, rows.splice(i, 1)[0]);
+                    break;
+                case 'in':
+                    // Its own sub-items come along, at the same level.
+                    for (var k = block[0]; k < block[1]; k++) rows[k].depth = 1;
+                    break;
+                case 'out': rows[i].depth = 0; break;
+                case 'remove': rows.splice(block[0], block[1] - block[0]); break;
+            }
+            normalize(); menuChanged(); renderMenu();
+        });
+
+        // Drag and drop: a top item brings its sub-items; drop on the right half of an item to tuck under it.
+        var menuMarker = document.createElement('li');
+        menuMarker.className = 'layout-marker';
+        list.addEventListener('dragstart', function (event) {
+            var li = event.target.closest && event.target.closest('[data-index]');
+            if (!li || event.target.closest('input')) return;
+            menuDrag = Number(li.dataset.index);
+            li.classList.add('is-dragging');
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', String(menuDrag));
+        });
+        list.addEventListener('dragend', function () { menuDrag = null; menuMarker.remove(); renderMenu(); });
+        list.addEventListener('dragover', function (event) {
+            if (menuDrag === null) return;
+            event.preventDefault();
+            var after = Array.prototype.find.call(list.querySelectorAll('[data-index]:not(.is-dragging)'), function (item) {
+                var box = item.getBoundingClientRect();
+                return event.clientY < box.top + box.height / 2;
+            });
+            after ? list.insertBefore(menuMarker, after) : list.appendChild(menuMarker);
+        });
+        list.addEventListener('drop', function (event) {
+            if (menuDrag === null) return;
+            event.preventDefault();
+            var target = menuMarker.nextElementSibling && menuMarker.nextElementSibling.dataset.index !== undefined ? Number(menuMarker.nextElementSibling.dataset.index) : rows.length;
+            var block = blockOf(menuDrag);
+            if (target > block[0] && target < block[1]) return;   // into itself
+            var moving = rows.splice(block[0], block[1] - block[0]);
+            if (target > block[0]) target -= moving.length;
+            rows.splice.apply(rows, [target, 0].concat(moving));
+            // Dropped between two sub-items: it becomes one too.
+            if (moving.length === 1 && rows[target + 1] && rows[target + 1].depth === 1 && target > 0) moving[0].depth = 1;
+            normalize(); menuDrag = null; menuChanged(); renderMenu();
+        });
+
+        // Adding
+        var pageSelect = menuForm.querySelector('[data-add-page]');
+        pageSelect.innerHTML = menuData.pages.length
+            ? menuData.pages.map(function (p) { return '<option value="' + p.id + '">' + esc(p.title + (p.published ? '' : ' (draft)')) + '</option>'; }).join('')
+            : '<option value="">No pages yet</option>';
+        var addError = menuForm.querySelector('[data-add-error]');
+        menuForm.querySelectorAll('[data-add]').forEach(function (button) {
+            button.addEventListener('click', function () {
+                addError.textContent = '';
+                var row = { id: uid(), kind: button.dataset.add, label: '', page: 0, url: '', depth: 0, children: [] };
+                if (row.kind === 'page') {
+                    if (!pageSelect.value) { addError.textContent = 'Create a page first (Pages → New page).'; return; }
+                    row.page = Number(pageSelect.value);
+                }
+                if (row.kind === 'link') {
+                    var url = menuForm.querySelector('[data-add-url]').value.trim();
+                    if (!/^(https?:\/\/[^\/]|mailto:|tel:|\/(?!\/)|#)/i.test(url)) { addError.textContent = 'Links start with https://, / (a page of this site), # or mailto:.'; return; }
+                    row.url = url;
+                    row.label = menuForm.querySelector('[data-add-label]').value.trim();
+                    menuForm.querySelector('[data-add-url]').value = '';
+                    menuForm.querySelector('[data-add-label]').value = '';
+                }
+                rows.push(row);
+                menuChanged(); renderMenu();
+            });
+        });
+
+        menuForm.addEventListener('submit', function (event) {
+            event.preventDefault();
+            saveForm(menuForm, function () {
+                var tree = [];
+                rows.forEach(function (row) {
+                    var item = { id: row.id, kind: row.kind, label: row.label, page: row.page, url: row.url, children: [] };
+                    if (row.depth === 1 && tree.length) tree[tree.length - 1].children.push(item); else tree.push(item);
+                });
+                menuForm.querySelector('[data-menu-input]').value = JSON.stringify(tree);
+            });
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.defaultPrevented) return;
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); menuForm.requestSubmit(); }
+        });
+        renderMenu();
+    }
+
+    // endregion
+
     // region Code highlighting (CodeMirror, with phpxe's own syntax on top of HTML)
 
     var CM = window.CodeMirror;

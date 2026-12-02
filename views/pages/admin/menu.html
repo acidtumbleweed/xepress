@@ -1,0 +1,48 @@
+<admin-layout title="Menu">
+    <div class="page-head">
+        <bulma-title size="3">Pages</bulma-title>
+        <bulma-button href="{base}/admin/pages/new" color="primary">+ New page</bulma-button>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <if cond="{menuMissing}">
+        <article class="message is-warning">
+            <div class="message-body editor-copy">
+                <div><strong>{themeName} doesn't show this menu yet.</strong> Its layout was saved before the site menu existed, so it still has its own links.</div>
+                <form method="post" action="{placeAction}"><csrf-field /><button type="submit" class="button is-small is-primary">Put the site menu in the header</button></form>
+            </div>
+        </article>
+    </if>
+    <div class="columns appearance-columns">
+        <div class="column is-5">
+            <p class="help mb-3">The site menu. Drag items to reorder them, use <strong>→</strong> to put one under the item above it (a sub-menu) and <strong>←</strong> to bring it back. Themes show it with the <em>Site menu</em> block (<a href="{appearanceUrl}">Appearance</a> → Layout).</p>
+            <form method="post" action="{action}" id="menu-form" data-menu="{data}">
+                <csrf-field />
+                <input type="hidden" name="menu" value="" data-menu-input>
+                <ol class="menu-list-edit" data-menu-root></ol>
+                <div class="box menu-add">
+                    <p class="has-text-weight-semibold mb-2">Add to the menu</p>
+                    <div class="field has-addons">
+                        <div class="control is-expanded"><div class="select is-small is-fullwidth"><select data-add-page></select></div></div>
+                        <div class="control"><button type="button" class="button is-small" data-add="page">+ Page</button></div>
+                    </div>
+                    <div class="field has-addons">
+                        <div class="control"><input class="input is-small" data-add-label placeholder="Label"></div>
+                        <div class="control is-expanded"><input class="input is-small" data-add-url placeholder="https://… or /a-page"></div>
+                        <div class="control"><button type="button" class="button is-small" data-add="link">+ Link</button></div>
+                    </div>
+                    <button type="button" class="button is-small is-white" data-add="home">+ Home</button>
+                    <p class="help is-danger" data-add-error></p>
+                </div>
+                <div class="sticky-actions">
+                    <button type="submit" class="button is-primary" data-busy="Saving…">Save menu</button>
+                    <span class="help" data-live-status></span>
+                </div>
+            </form>
+        </div>
+        <div class="column">
+            <preview-frame url="{previewUrl}" />
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/appearance.js"></script></slot>
+</admin-layout>

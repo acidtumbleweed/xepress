@@ -1,0 +1,150 @@
+<?php
+
+namespace Xepress\Content;
+
+use Xepress\Http\Request;
+use Xepress\Repository\PageRepository;
+use Xepress\Repository\SettingsRepository;
+use Xepress\Theme\Fields;
+
+/**
+ * The site menu (Admin → Pages → Menu), kept as JSON in the setting "menu": a list of items, each with up to one level
+ * of children:
+ *
+ *   { "id": "a1b2c3d4", "kind": "home" | "page" | "link", "label": "...", "page": 12, "url": "https://...", "children": [...] }
+ *
+ * Home links to the front page; a page item follows its page (renamed, moved) and disappears while the page is a
+ * draft or deleted; a link goes anywhere safe. Never saved = just Home.
+ */
+final class Menu
+{
+    public const KINDS = ['home', 'page', 'link'];
+    public const MAX_ITEMS = 40;
+
+    public function __construct(
+        private readonly SettingsRepository $settings,
+        private readonly PageRepository $pages,
+    ) {}
+
+    /** The menu as stored (cleaned): what the admin edits. */
+    public function Items(): array
+    {
+        $saved = json_decode($this->settings->Get('menu') ?: 'null', true);
+        return is_array($saved) ? self::Clean($saved) : [['id' => 'home0000', 'kind' => 'home', 'label' => 'Home', 'page' => 0, 'url' => '', 'children' => []]];
+    }
+
+    public function Save(mixed $items): void
+    {
+        $this->settings->Save(['menu' => json_encode(self::Clean($items), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
+    }
+
+    /** True when a page has an item in the menu (at any level). */
+    public function Has(int $pageId): bool
+    {
+        foreach ($this->Items() as $item)
+            foreach ([$item, ...$item['children']] as $entry)
+                if ($entry['kind'] === 'page' && $entry['page'] === $pageId)
+                    return true;
+        return false;
+    }
+
+    /** Adds a page at the end of the menu, or takes it out (wherever it is). */
+    public function SetPage(int $pageId, bool $inMenu, string $label = ''): void
+    {
+        $items = $this->Items();
+        if ($inMenu && !$this->Has($pageId))
+            $items[] = ['id' => bin2hex(random_bytes(4)), 'kind' => 'page', 'label' => $label, 'page' => $pageId, 'url' => '', 'children' => []];
+        if (!$inMenu)
+        {
+            $keep = fn(array $item) => !($item['kind'] === 'page' && $item['page'] === $pageId);
+            $items = array_values(array_filter($items, $keep));
+            foreach ($items as &$item)
+                $item['children'] = array_values(array_filter($item['children'], $keep));
+            unset($item);
+        }
+        $this->Save($items);
+    }
+
+    /**
+     * The menu ready for templates: label, url, active (this page, or a child of it), children. Pages that aren't
+     * published are left out.
+     *
+     * @return array<int, array{label: string, url: string, active: bool, current: bool, children: array}>
+     */
+    public function Links(Request $request, ?int $frontPage): array
+    {
+        $published = [];
+        foreach ($this->pages->Published() as $page)
+            $published[(int)$page['id']] = $page;
+        $here = $request->Url($request->route);
+
+        $link = function (array $item) use ($published, $request, $here, $frontPage): ?array {
+            switch ($item['kind'])
+            {
+                case 'home':
+                    $url = $request->Url('/');
+                    $label = $item['label'] ?: 'Home';
+                    break;
+                case 'page':
+                    $page = $published[$item['page']] ?? null;
+                    if ($page === null)
+                        return null;
+                    $url = (int)$page['id'] === $frontPage ? $request->Url('/') : $request->Url('/' . rawurlencode($page['slug']));
+                    $label = $item['label'] ?: $page['title'];
+                    break;
+                default:
+                    $url = Fields::Href($item['url'], $request->base);
+                    $label = $item['label'] ?: $item['url'];
+            }
+            return ['label' => $label, 'url' => $url, 'current' => $url === $here, 'active' => $url === $here, 'children' => []];
+        };
+
+        $links = [];
+        foreach ($this->Items() as $item)
+        {
+            $top = $link($item);
+            if ($top === null)
+                continue;
+            foreach ($item['children'] as $child)
+                if (($sub = $link($child)) !== null)
+                    $top['children'][] = $sub;
+            $top['active'] = $top['current'] || in_array(true, array_column($top['children'], 'current'), true);
+            $links[] = $top;
+        }
+        return $links;
+    }
+
+    /** Only known kinds, safe links, one level of children, at most MAX_ITEMS. */
+    public static function Clean(mixed $items, bool $children = true): array
+    {
+        if (!is_array($items))
+            return [];
+        $clean = [];
+        foreach (array_values($items) as $raw)
+        {
+            if (!is_array($raw) || !in_array($raw['kind'] ?? '', self::KINDS, true) || count($clean) >= self::MAX_ITEMS)
+                continue;
+            $item = [
+                'id' => is_string($raw['id'] ?? null) && preg_match('/^[a-z0-9]{4,16}$/', $raw['id']) ? $raw['id'] : bin2hex(random_bytes(4)),
+                'kind' => $raw['kind'],
+                'label' => mb_substr(trim(preg_replace('/\s+/', ' ', (string)($raw['label'] ?? ''))), 0, 80),
+                'page' => $raw['kind'] === 'page' ? max(0, (int)($raw['page'] ?? 0)) : 0,
+                'url' => '',
+                'children' => [],
+            ];
+            if ($raw['kind'] === 'link')
+            {
+                $url = trim((string)($raw['url'] ?? ''));
+                if (!Fields::SafeUrl($url))
+                    continue;
+                $item['url'] = $url;
+            }
+            if ($raw['kind'] === 'page' && $item['page'] === 0)
+                continue;
+            if ($children)
+                $item['children'] = self::Clean($raw['children'] ?? [], false);
+            $clean[] = $item;
+        }
+        return $clean;
+    }
+}

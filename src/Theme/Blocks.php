@@ -11,7 +11,7 @@ namespace Xepress\Theme;
  */
 final class Blocks
 {
-    public const SHOW = ['everywhere' => 'Every page', 'home' => 'Front page only', 'article' => 'Article pages only', 'not-home' => 'Every page but the front page'];
+    public const SHOW = ['everywhere' => 'Every page', 'home' => 'Front page only', 'article' => 'Articles only', 'page' => 'Pages only', 'not-home' => 'Every page but the front page'];
 
     /** @return array<string, array{label: string, icon: string, description: string, fields: array<int, array>}> */
     public static function Types(): array
@@ -26,7 +26,11 @@ final class Blocks
                 $title,
                 ['key' => 'body', 'label' => 'Text', 'type' => 'html', 'help' => 'HTML is allowed (links, bold, lists...); it is cleaned like articles.'],
             ]],
-            'links' => ['Links', '☰', 'A menu: links to pages, profiles or other sites.', [
+            'menu' => ['Site menu', '🧭', 'The site\'s menu (Admin → Pages → Menu): home, pages and links, with sub-menus.', [
+                ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'help' => 'Optional heading above the menu.'],
+                ['key' => 'style', 'label' => 'Show as', 'type' => 'select', 'options' => ['inline' => 'A row (sub-menus drop down)', 'list' => 'A list (sub-menus indented)']],
+            ]],
+            'links' => ['Links', '☰', 'A list of links of your own: profiles, other sites.', [
                 $title,
                 ['key' => 'links', 'label' => 'Links', 'type' => 'links', 'default' => "Home | /", 'help' => 'One per line: Label | URL. Use /path for pages on this site.'],
                 ['key' => 'style', 'label' => 'Show as', 'type' => 'select', 'options' => ['list' => 'A list', 'inline' => 'A row', 'buttons' => 'Buttons']],
@@ -106,6 +110,7 @@ final class Blocks
         {
             'home' => $page === 'home',
             'article' => $page === 'article',
+            'page' => $page === 'page',
             'not-home' => $page !== 'home',
             default => true,
         };

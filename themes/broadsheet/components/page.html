@@ -1,0 +1,23 @@
+<theme-layout title="{content[title]}" description="{content[description]}">
+    <div class="front" class:has-rail="{layout[rail]}">
+        <div class="front-main">
+            <header class="feature-head page-head-bs">
+                <h1 class="feature-headline">{content[title]}</h1>
+                <if cond="{content[description]}"><p class="standfirst">{content[description]}</p></if>
+                <if cond="{user?}"><p class="edit"><a href="{content[editUrl]}">Edit this page</a></p></if>
+            </header>
+            <if cond="{content[hasBody]}"><div class="copy" class:drop-cap="{theme[drop_cap]}">{content[body]}</div></if>
+            <if cond="{content[feed]}">
+                <div class="stories columns-{theme[columns]} page-stories">
+                    <foreach collection="{articles}" as="article">
+                        <theme-story article="{article}" />
+                    <else />
+                        <div class="stop-press"><p class="headline">Nothing published yet.</p></div>
+                    </foreach>
+                </div>
+                <theme-pages info="{pagination}" />
+            </if>
+        </div>
+        <if cond="{layout[rail]}"><aside class="rail"><region blocks="{layout[rail]}" /></aside></if>
+    </div>
+</theme-layout>

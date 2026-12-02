@@ -176,3 +176,22 @@ body.footer-bottom > .page, body.footer-sticky > .page { flex: 1 0 auto; }
 body.footer-bottom > .site-footer, body.footer-sticky > .site-footer { flex-shrink: 0; }
 body.footer-sticky > .site-footer { position: sticky; bottom: 0; z-index: 5; margin-top: 72px; padding: 14px 0; box-shadow: 0 -4px 16px rgb(0 0 0 / .06); }
 .has-sidebar .page { width: min(calc(var(--width) + var(--sidebar) + 48px), 100% - 32px); }
+
+/* Pages */
+.page-lead { font-size: 20px; margin: 0; }
+.page-feed { margin-top: 40px; }
+
+/* The site menu in the header: a row, with sub-menus that drop down */
+.nav .block-menu { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.nav .block-menu > li { position: relative; }
+.nav .block-menu > li.has-children > a::after { content: " ▾"; font-size: .8em; }
+.nav .block-submenu { display: none; position: absolute; top: 100%; left: 0; z-index: 20; min-width: 200px; list-style: none; margin: 0; padding: 6px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / .12); }
+.nav .block-menu > li:hover > .block-submenu, .nav .block-menu > li:focus-within > .block-submenu { display: block; }
+.nav .block-submenu a { display: block; border-radius: 8px; }
+.nav .block-menu a.active, .nav .block-menu li.is-active > a { color: var(--accent); background: var(--accent-soft); }
+/* A menu block elsewhere (sidebar, footer): a list, sub-menus indented */
+.block-menu { list-style: none; margin: 0; padding: 0; }
+.block-menu .block-submenu { list-style: none; margin: 0 0 0 14px; padding: 0; }
+.block-links-inline.block-menu .block-submenu { margin: 0; }
+.footer-blocks .block-menu.block-links-inline { display: flex; gap: 14px; flex-wrap: wrap; }

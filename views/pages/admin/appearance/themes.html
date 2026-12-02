@@ -1,9 +1,16 @@
 <admin-layout title="Appearance">
     <div class="page-head">
         <bulma-title size="3">Appearance</bulma-title>
-        <a class="button is-small" href="{pluginsUrl}">Add a theme…</a>
+        <div class="buttons mb-0">
+            <form method="post" action="{base}/admin/appearance/default/copy" class="field has-addons mb-0" title="Starts from a copy of xepress Default that you can change completely: its templates, CSS, regions and settings.">
+                <csrf-field />
+                <div class="control"><input class="input is-small" name="name" placeholder="New theme's name" maxlength="60" required></div>
+                <div class="control"><button type="submit" class="button is-small is-primary">New theme</button></div>
+            </form>
+            <a class="button is-small" href="{pluginsUrl}">Upload a theme…</a>
+        </div>
     </div>
-    <p class="mb-5 has-text-grey">Pick your site's theme, then make it yours: <strong>Customize</strong> its colours, fonts and options, arrange its <strong>Layout</strong> (menus, sidebars, banners), or <strong>Edit</strong> its templates and CSS.</p>
+    <p class="mb-5 has-text-grey"><strong>New theme</strong> starts you off with a copy of the default theme to change in the browser; <strong>Upload</strong> adds one made elsewhere. Pick your site's theme, then make it yours: <strong>Customize</strong> its colours, fonts and options, arrange its <strong>Layout</strong> (menus, sidebars, banners), or <strong>Edit</strong> its templates and CSS.</p>
 
     <div class="theme-grid">
         <foreach collection="{themes}" as="theme">

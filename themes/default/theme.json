@@ -15,7 +15,7 @@
 
     "layout": {
         "menu": [
-            { "type": "links", "links": "Home | /", "style": "inline" }
+            { "type": "menu", "style": "inline" }
         ],
         "footer": [
             { "type": "text", "body": "<p>Powered by xepress · compiled with phpxe</p>" }

@@ -2,6 +2,7 @@
 
 namespace Xepress\Theme;
 
+use Xepress\Content\Menu;
 use Xepress\Http\Request;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaRepository;
@@ -22,7 +23,8 @@ use Xepress\View\View;
  *   {theme[...]}   the theme's settings (images as URLs, toggles as true/false), plus name, slug, version,
  *                  assets (the URL of its assets/ folder) and style (a <style> with --theme-* variables + the CSS)
  *   {layout[...]}  per region, the blocks that show on this page, ready to draw with <region blocks="..." />
- *   {page}         home | article | not-found
+ *   {page}         home | article | page | not-found
+ *   {menu}         the site menu: label, url, active, children (Admin → Pages → Menu)
  */
 final class SiteTheme
 {
@@ -31,7 +33,19 @@ final class SiteTheme
         private readonly SettingsRepository $settings,
         private readonly MediaRepository $media,
         private readonly ArticleRepository $articles,
+        private readonly ?Menu $menu = null,
     ) {}
+
+    private ?array $menuLinks = null;
+
+    /** The site menu for templates (see Menu::Links), worked out once per request. */
+    public function MenuLinks(Request $request): array
+    {
+        if ($this->menu === null)
+            return [];
+        $front = (int)$this->settings->Get('front_page');
+        return $this->menuLinks ??= $this->menu->Links($request, $front > 0 ? $front : null);
+    }
 
     public function Themes(): Themes
     {
@@ -119,6 +133,46 @@ final class SiteTheme
         $this->settings->Save(["theme.$theme->slug.layout" => json_encode($clean, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]);
     }
 
+    /** True when the theme's layout has a Site menu block somewhere. */
+    public function ShowsMenu(Theme $theme): bool
+    {
+        foreach ($this->Layout($theme) as $blocks)
+            foreach ($blocks as $block)
+                if ($block['type'] === 'menu')
+                    return true;
+        return false;
+    }
+
+    /**
+     * Puts the Site menu into a theme's layout: in place of the old hand-made "Home | /" links block if there is
+     * one, else at the start of its "menu" region (or its first region). Returns the region's label, or null when
+     * the theme has no regions.
+     */
+    public function PlaceMenu(Theme $theme): ?string
+    {
+        if ($theme->regions === [])
+            return null;
+        $layout = $this->Layout($theme);
+        $menu = ['id' => bin2hex(random_bytes(4)), 'type' => 'menu', 'show' => 'everywhere', 'title' => '', 'style' => 'inline'];
+        foreach ($layout as $region => $blocks)
+        {
+            foreach ($blocks as $i => $block)
+            {
+                $links = array_column(Fields::ParseLinks((string)($block['links'] ?? '')), 'url');
+                if ($block['type'] === 'links' && $links === ['/'])
+                {
+                    $layout[$region][$i] = $menu + ['style' => $block['style'] === 'list' ? 'list' : 'inline'];
+                    $this->SaveLayout($theme, $layout);
+                    return $theme->regions[$region]['label'];
+                }
+            }
+        }
+        $region = isset($theme->regions['menu']) ? 'menu' : array_key_first($theme->regions);
+        array_unshift($layout[$region], $menu);
+        $this->SaveLayout($theme, $layout);
+        return $theme->regions[$region]['label'];
+    }
+
     public function ResetLayout(Theme $theme): void
     {
         $this->settings->Save(["theme.$theme->slug.layout" => '']);
@@ -171,7 +225,7 @@ final class SiteTheme
                     $layout[$region][] = $this->Prepare($block, $request);
         }
 
-        return ['theme' => $vars, 'layout' => $layout, 'page' => $page];
+        return ['theme' => $vars, 'layout' => $layout, 'page' => $page, 'menu' => $this->MenuLinks($request)];
     }
 
     /**
@@ -208,6 +262,11 @@ final class SiteTheme
             'items' => [], 'image' => null, 'caption' => '', 'link' => '', 'label' => '', 'url' => '', 'wide' => false,
             'style' => '', 'dates' => false,
         ];
+        if ($block['type'] === 'menu')
+        {
+            $prepared['items'] = $this->MenuLinks($request);
+            $prepared['style'] = $block['style'];
+        }
         switch ($block['type'])
         {
             case 'text':

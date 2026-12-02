@@ -1,0 +1,99 @@
+<admin-layout title="Page editor">
+    <slot name="head"><link rel="stylesheet" href="{assets}/assets/vendor/jodit/jodit.min.css"></slot>
+
+    <form method="post" action="{action}" id="editor" novalidate
+          data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
+        <csrf-field />
+        <input type="hidden" name="status" value="{form[status]}">
+
+        <div class="page-head">
+            <bulma-title size="3"><if cond="{page?}">Edit page<else />New page</if></bulma-title>
+            <div class="page-head-tools">
+                <if cond="{page?}"><status-tag state="{page[state]}" /></if>
+                <button type="button" class="button is-small" data-panel-toggle aria-controls="editor-side" aria-expanded="true">Hide settings</button>
+            </div>
+        </div>
+
+        <form-errors errors="{errors}" />
+
+        <div class="columns" data-editor-columns>
+            <div class="column is-two-thirds" data-editor-main>
+                <bulma-field>
+                    <bulma-input name="title" value="{form[title]}" placeholder="Page title" size="large" maxlength="255" autofocus />
+                </bulma-field>
+                <div class="field page-kinds">
+                    <foreach collection="{kinds}" as="kind">
+                        <label class="radio page-kind">
+                            <if cond="{kind[checked]}"><input type="radio" name="kind" value="{kind[value]}" checked data-kind-choice><else /><input type="radio" name="kind" value="{kind[value]}" data-kind-choice></if>
+                            <span><strong>{kind[label]}</strong><br><span class="help mt-0">{kind[help]}</span></span>
+                        </label>
+                    </foreach>
+                </div>
+                <p class="help mb-2" data-for-kind="feed" hidden>Write an introduction for the top of the feed (or leave it empty): your latest articles follow it.</p>
+                <textarea name="body" data-editor>{form[body]}</textarea>
+            </div>
+
+            <div class="column" id="editor-side" data-editor-side>
+                <bulma-box>
+                    <div class="buttons is-flex-direction-column is-align-items-stretch mb-4">
+                        <if cond="{form[status]}" eq="published">
+                            <bulma-button type="submit" name="action" value="save" data-editor-action="save" color="primary">Update</bulma-button>
+                            <bulma-button type="submit" name="action" value="unpublish" data-editor-action="unpublish">Unpublish (back to draft)</bulma-button>
+                        <else />
+                            <bulma-button type="submit" name="action" value="publish" data-editor-action="publish" color="primary">Publish</bulma-button>
+                            <bulma-button type="submit" name="action" value="draft" data-editor-action="draft">Save draft</bulma-button>
+                        </if>
+                    </div>
+
+                    <div class="field">
+                        <label class="checkbox setting-toggle">
+                            <input type="hidden" name="in_menu" value="0">
+                            <if cond="{form[in_menu]}" eq="1"><input type="checkbox" name="in_menu" value="1" checked><else /><input type="checkbox" name="in_menu" value="1"></if>
+                            <span>Show in the menu</span>
+                        </label>
+                        <p class="help">Adds it at the end of the <a href="{menuUrl}">menu</a>, where you can move it, rename it or put it under another item. Drafts stay out of the menu until they're published.</p>
+                    </div>
+                    <div class="field">
+                        <label class="checkbox setting-toggle">
+                            <input type="hidden" name="front" value="0">
+                            <if cond="{form[front]}" eq="1"><input type="checkbox" name="front" value="1" checked><else /><input type="checkbox" name="front" value="1"></if>
+                            <span>Use as the front page</span>
+                        </label>
+                        <p class="help">Visitors see it at your site's address. Untick it to go back to the latest articles.</p>
+                    </div>
+
+                    <div data-for-kind="feed" hidden>
+                        <bulma-field label="Articles per page" help="0 = the site's setting ({perPage}).">
+                            <bulma-input type="number" name="per_page" value="{form[per_page]}" min="0" max="50" />
+                        </bulma-field>
+                    </div>
+                    <bulma-field label="URL" help="Leave empty to make it from the title.">
+                        <bulma-input name="slug" value="{form[slug]}" placeholder="about" />
+                    </bulma-field>
+                    <bulma-field label="Description" help="For search engines and link previews; themes may show it under the title.">
+                        <bulma-textarea name="description" rows="2" maxlength="300">{form[description]}</bulma-textarea>
+                    </bulma-field>
+
+                    <if cond="{page?}">
+                        <if cond="{page[state]}" eq="published"><p><a href="{page[url]}" target="_blank" rel="noopener">View page ↗</a></p></if>
+                        <p class="is-size-7 has-text-grey mt-2">Last saved {page[updated]}</p>
+                    </if>
+                </bulma-box>
+            </div>
+        </div>
+    </form>
+
+    <if cond="{deleteAction?}">
+        <form method="post" action="{deleteAction}" class="mt-2" data-confirm="Delete this page? This can't be undone.">
+            <csrf-field />
+            <bulma-button type="submit" color="danger" outlined size="small">Delete page</bulma-button>
+        </form>
+    </if>
+
+    <media-picker />
+
+    <slot name="scripts">
+        <script src="{assets}/assets/vendor/jodit/jodit.min.js"></script>
+        <script src="{assets}/assets/admin.js"></script>
+    </slot>
+</admin-layout>

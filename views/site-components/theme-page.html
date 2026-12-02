@@ -1,0 +1,7 @@
+<!-- A page, for themes that have no components/page.html of their own (a theme's page.html replaces this):
+     an article feed is drawn like the front page, content like an article. -->
+<if cond="{content[feed]}">
+    <theme-home />
+<else />
+    <theme-article article="{content[article]}" />
+</if>

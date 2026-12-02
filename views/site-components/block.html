@@ -2,6 +2,19 @@
     <if cond="{block[title]}"><h2 class="block-title">{block[title]}</h2></if>
     <if cond="{block[type]}" eq="text">
         <div class="block-text">{block[html]}</div>
+    <elseif cond="{block[type]}" eq="menu" />
+        <ul class="block-menu block-links block-links-{block[style]}">
+            <foreach collection="{block[items]}" as="item">
+                <li class:has-children="{item[children]}" class:is-active="{item[active]}">
+                    <a href="{item[url]}" class:active="{item[active]}">{item[label]}</a>
+                    <if cond="{item[children]}">
+                        <ul class="block-submenu">
+                            <foreach collection="{item[children]}" as="child"><li><a href="{child[url]}" class:active="{child[current]}">{child[label]}</a></li></foreach>
+                        </ul>
+                    </if>
+                </li>
+            </foreach>
+        </ul>
     <elseif cond="{block[type]}" eq="links" />
         <ul class="block-links block-links-{block[style]}">
             <foreach collection="{block[items]}" as="link">

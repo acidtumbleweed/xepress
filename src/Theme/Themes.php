@@ -159,7 +159,7 @@ final class Themes
 
         try
         {
-            $problems = $theme->Problems();
+            $problems = [...$theme->Problems(), ...$this->UnknownSettings($theme)];
             if ($problems !== [])
                 throw new ThemeException(implode(' ', $problems));
 
@@ -232,6 +232,33 @@ final class Themes
             }
         }
         return $results;
+    }
+
+    /**
+     * Templates that use a setting theme.json doesn't have ({theme[x]} with no "x" in its settings) would stop the
+     * site with an error on every page, so they don't build. {theme[x?]}, optional, is fine.
+     *
+     * @return string[]
+     */
+    public function UnknownSettings(Theme $theme): array
+    {
+        $known = array_fill_keys([...Fields::RESERVED, ...array_column($theme->settings, 'key')], true);
+        foreach ($theme->settings as $field)
+            if ($field['type'] === 'image')
+                $known[$field['key'] . '_alt'] = true;
+
+        $problems = [];
+        foreach (['components', 'overrides'] as $folder)
+        {
+            foreach (glob("$theme->directory/$folder/*.html") ?: [] as $file)
+            {
+                preg_match_all('/\{theme\[([A-Za-z0-9_]+)\](\?)?\}/', (string)file_get_contents($file), $matches, PREG_SET_ORDER);
+                foreach ($matches as $m)
+                    if (!isset($known[$m[1]]) && ($m[2] ?? '') === '')
+                        $problems["$folder/" . basename($file) . $m[1]] = "$folder/" . basename($file) . " uses {theme[{$m[1]}]}, but theme.json has no setting \"{$m[1]}\": add it, or write {theme[{$m[1]}]?}.";
+            }
+        }
+        return array_values($problems);
     }
 
     /** Compiler messages name temporary or absolute paths: make them about the theme's own files. */

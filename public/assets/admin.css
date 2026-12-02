@@ -242,3 +242,18 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .tag.is-warning.is-light { background-color: color-mix(in srgb, var(--bulma-warning) 18%, var(--bulma-scheme-main)); color: color-mix(in srgb, var(--bulma-warning) 35%, var(--bulma-text-strong)); }
 .tag.is-info.is-light, .tag.is-link.is-light, .tag.is-primary.is-light { background-color: color-mix(in srgb, var(--bulma-link) 16%, var(--bulma-scheme-main)); color: color-mix(in srgb, var(--bulma-link) 40%, var(--bulma-text-strong)); }
 .tool-card .tag.is-light { background-color: transparent; border: 1px dashed var(--bulma-border); color: var(--xp-muted); }
+
+/* Pages: the editor's kind choice, and the menu editor */
+.page-kinds { display: flex; gap: .75rem; flex-wrap: wrap; }
+.page-kind { display: flex; gap: .5rem; align-items: flex-start; flex: 1 1 14rem; padding: .6rem .8rem; border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius); background: var(--bulma-scheme-main); }
+.page-kind:has(input:checked) { border-color: var(--bulma-link); box-shadow: 0 0 0 1px var(--bulma-link); }
+.page-kind input { margin-top: .3rem; }
+.radio + .radio { margin-left: 0; }
+.menu-list-edit { list-style: none; margin: 0 0 1rem; padding: 0; }
+.menu-row { display: flex; align-items: flex-start; gap: .5rem; padding: .5rem; margin-bottom: .4rem; border: 1px solid var(--bulma-border); border-radius: var(--bulma-radius-small); background: var(--bulma-scheme-main); }
+.menu-row.depth-1 { margin-left: 2rem; border-left: 3px solid var(--bulma-link); }
+.menu-row.is-dragging { opacity: .4; }
+.menu-row .tag { margin-top: .3rem; min-width: 3.2rem; justify-content: center; }
+.menu-row .layout-handle { margin-top: .35rem; }
+.menu-row-fields { flex: 1; display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+.menu-add .field { margin-bottom: .5rem; }

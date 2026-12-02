@@ -88,4 +88,36 @@ final class Present
             'next' => $page < $pages ? $link($page + 1) : null,
         ];
     }
+
+    /** A page for templates: {content[...]}, plus an article-shaped version for themes without a page template. */
+    public static function Page(array $row, Request $request, bool $front = false): array
+    {
+        $url = $front ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug']));
+        $body = View::Html($row['body_html']);
+        $hasBody = trim(strip_tags($row['body_html'], '<img><iframe><video><audio><table><hr>')) !== '';
+        $date = Clock::Human($row['updated_at']);
+        $datetime = str_replace(' ', 'T', $row['updated_at']) . 'Z';
+        $editUrl = $request->Url('/admin/pages/' . $row['id'] . '/edit');
+        $words = \Xepress\Content\Html::Words($row['body_html']);
+        return [
+            'id' => (int)$row['id'],
+            'slug' => $row['slug'],
+            'title' => $row['title'],
+            'description' => $row['description'],
+            'kind' => $row['kind'],
+            'feed' => $row['kind'] === \Xepress\Repository\PageRepository::FEED,
+            'body' => $body,
+            'hasBody' => $hasBody,
+            'url' => $url,
+            'front' => $front,
+            'editUrl' => $editUrl,
+            'updated' => $date,
+            'article' => [
+                'id' => (int)$row['id'], 'slug' => $row['slug'], 'title' => $row['title'], 'excerpt' => $row['description'],
+                'body' => $body, 'author' => '', 'date' => $date, 'datetime' => $datetime, 'updated' => $date,
+                'minutes' => max(1, (int)ceil($words / 200)), 'words' => $words, 'state' => 'published', 'url' => $url,
+                'editUrl' => $editUrl, 'cover' => null,
+            ],
+        ];
+    }
 }

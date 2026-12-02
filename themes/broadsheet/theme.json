@@ -15,7 +15,7 @@
 
     "layout": {
         "menu": [
-            { "type": "links", "links": "Front page | /", "style": "inline" }
+            { "type": "menu", "style": "inline" }
         ],
         "rail": [
             { "type": "recent", "title": "Latest", "count": 6, "dates": true }

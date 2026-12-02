@@ -1,0 +1,39 @@
+<admin-layout title="Pages">
+    <div class="page-head">
+        <bulma-title size="3">Pages</bulma-title>
+        <bulma-button href="{base}/admin/pages/new" color="primary">+ New page</bulma-button>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <p class="mb-4 has-text-grey">Pages live at their own address, like <code>/about</code>: a page you write, or an <strong>article feed</strong> (an introduction, then your latest articles). Put them in the <a href="{base}/admin/pages/menu">menu</a>, and make one the front page if you like.
+        <if cond="{frontIsFeed}">Right now the front page is the latest articles.</if></p>
+
+    <foreach collection="{pages}" as="page">
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>Page</th><th>Kind</th><th>Status</th><th>Edited</th><th></th></tr></thead><tbody></is_first>
+        <tr>
+            <td>
+                <a class="has-text-weight-semibold" href="{page[editUrl]}">{page[title]}</a>
+                <p class="is-size-7 has-text-grey">{page[path]}
+                    <if cond="{page[front]}"> · <strong>the front page</strong></if>
+                    <if cond="{page[inMenu]}"> · in the menu</if>
+                </p>
+            </td>
+            <td class="is-size-7">{page[kind]}</td>
+            <td><status-tag state="{page[state]}" /></td>
+            <td class="is-size-7">{page[updated]}</td>
+            <td class="has-text-right">
+                <div class="actions">
+                    <if cond="{page[state]}" eq="published"><a class="button is-small is-white" href="{page[viewUrl]}" target="_blank" rel="noopener">View ↗</a></if>
+                    <a class="button is-small" href="{page[editUrl]}">Edit</a>
+                </div>
+            </td>
+        </tr>
+        <is_last></tbody></table></div></is_last>
+    <else />
+        <div class="box has-text-centered py-6">
+            <p class="title is-5">No pages yet</p>
+            <p class="has-text-grey mb-4">An “About” page is a good start. Or an article feed, if you'd like a static front page and your articles on their own page.</p>
+            <bulma-button href="{base}/admin/pages/new" color="primary">Create a page</bulma-button>
+        </div>
+    </foreach>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

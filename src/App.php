@@ -3,9 +3,11 @@
 namespace Xepress;
 
 use Xepress\Content\MediaStore;
+use Xepress\Content\Menu;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\AppearanceController;
 use Xepress\Controller\InstallController;
+use Xepress\Controller\PagesController;
 use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
 use Xepress\Controller\ToolsController;
@@ -17,6 +19,7 @@ use Xepress\Http\Router;
 use Xepress\Repository\AdminLog;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\MediaRepository;
+use Xepress\Repository\PageRepository;
 use Xepress\Repository\PluginRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
@@ -112,6 +115,7 @@ final class App
         $menu = [
             ['text' => 'Articles', 'url' => $request->Url('/admin')],
             ['text' => 'New article', 'url' => $request->Url('/admin/articles/new')],
+            ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
             ['text' => 'Media', 'url' => $request->Url('/admin/media')],
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance')],
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins')],
@@ -124,11 +128,14 @@ final class App
 
         $media = new MediaRepository($db);
         $themes = new Themes($this->config);
-        $siteTheme = new SiteTheme($themes, $settings, $media, $articles);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null);
+        $pages = new PageRepository($db);
+        $menu = new Menu($settings, $pages);
+        $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->User() !== null, $pages);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads));
 
+        $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
@@ -147,6 +154,15 @@ final class App
             ->Get('/admin/articles/{id}/edit', fn(array $p) => $admin->EditArticle($request, (int)$p['id']))
             ->Post('/admin/articles/{id}', fn(array $p) => $admin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/{id}/delete', fn(array $p) => $admin->Delete($request, (int)$p['id']))
+            ->Get('/admin/pages', fn() => $pagesAdmin->Index($request))
+            ->Get('/admin/pages/new', fn() => $pagesAdmin->New($request))
+            ->Post('/admin/pages', fn() => $pagesAdmin->Save($request, null))
+            ->Get('/admin/pages/menu', fn() => $pagesAdmin->Menu($request))
+            ->Post('/admin/pages/menu', fn() => $pagesAdmin->SaveMenu($request))
+            ->Post('/admin/pages/menu/place', fn() => $pagesAdmin->PlaceMenu($request))
+            ->Get('/admin/pages/{id}/edit', fn(array $p) => $pagesAdmin->Edit($request, (int)$p['id']))
+            ->Post('/admin/pages/{id}', fn(array $p) => $pagesAdmin->Save($request, (int)$p['id']))
+            ->Post('/admin/pages/{id}/delete', fn(array $p) => $pagesAdmin->Delete($request, (int)$p['id']))
             ->Get('/admin/media', fn() => $admin->Media($request))
             ->Post('/admin/media', fn() => $admin->Upload($request))
             ->Post('/admin/media/{id}', fn(array $p) => $admin->UpdateMedia($request, (int)$p['id']))
@@ -173,7 +189,8 @@ final class App
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
-            ->Post('/admin/settings', fn() => $admin->SaveSettings($request));
+            ->Post('/admin/settings', fn() => $admin->SaveSettings($request))
+            ->Get('/{slug}', fn(array $p) => $site->Page($request, $p['slug']));   // pages: keep this last
 
         $match = $router->Match($request->method, $request->route);
         if ($match !== null)

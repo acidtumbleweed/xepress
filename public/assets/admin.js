@@ -317,19 +317,32 @@
         // Cover image
         var coverInput = editorForm.querySelector('[data-cover-input]');
         var coverPreview = editorForm.querySelector('[data-cover-preview]');
-        editorForm.querySelector('[data-cover-choose]').addEventListener('click', function () {
+        if (coverInput) editorForm.querySelector('[data-cover-choose]').addEventListener('click', function () {
             openPicker(true, function (item) {
                 coverInput.value = item.id;
                 coverPreview.innerHTML = '<img src="' + escape(item.url) + '" alt="">';
                 dirty = true;
             });
         });
-        editorForm.querySelector('[data-cover-remove]').addEventListener('click', function () {
+        if (coverInput) editorForm.querySelector('[data-cover-remove]').addEventListener('click', function () {
             coverInput.value = '';
             coverPreview.innerHTML = '';
             dirty = true;
         });
     }
+
+    // endregion
+
+    // region Page editor: options that belong to one kind of page
+
+    document.querySelectorAll('[data-kind-choice]').forEach(function (choice) {
+        var show = function () {
+            var kind = (document.querySelector('[data-kind-choice]:checked') || {}).value;
+            document.querySelectorAll('[data-for-kind]').forEach(function (el) { el.hidden = el.dataset.forKind !== kind; });
+        };
+        choice.addEventListener('change', show);
+        show();
+    });
 
     // endregion
 

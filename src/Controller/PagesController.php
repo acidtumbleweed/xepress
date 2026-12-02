@@ -1,0 +1,252 @@
+<?php
+
+namespace Xepress\Controller;
+
+use Xepress\Content\Menu;
+use Xepress\Database\Clock;
+use Xepress\Http\Request;
+use Xepress\Http\Response;
+use Xepress\Repository\PageRepository;
+use Xepress\Repository\SettingsRepository;
+use Xepress\Security\Auth;
+use Xepress\Security\Csrf;
+use Xepress\Security\Session;
+use Xepress\Theme\SiteTheme;
+use Xepress\View\View;
+
+/**
+ * Admin → Pages: pages (content, or an article feed), which one is the front page, and the site menu.
+ */
+final class PagesController
+{
+    public function __construct(
+        private readonly PageRepository $pages,
+        private readonly Menu $menu,
+        private readonly SettingsRepository $settings,
+        private readonly Auth $auth,
+        private readonly Csrf $csrf,
+        private readonly Session $session,
+        private readonly View $view,
+        private readonly ?SiteTheme $theme = null,
+    ) {}
+
+    public function Index(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $front = (int)$this->settings->Get('front_page');
+        $rows = array_map(fn(array $row) => [
+            'title' => $row['title'],
+            'path' => (int)$row['id'] === $front ? '/' : '/' . $row['slug'],
+            'kind' => PageRepository::KINDS[$row['kind']] ?? $row['kind'],
+            'state' => $row['status'] === PageRepository::PUBLISHED ? 'published' : 'draft',
+            'front' => (int)$row['id'] === $front,
+            'inMenu' => $this->menu->Has((int)$row['id']),
+            'updated' => Clock::Human($row['updated_at']),
+            'editUrl' => $request->Url('/admin/pages/' . $row['id'] . '/edit'),
+            'viewUrl' => (int)$row['id'] === $front ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug'])),
+        ], $this->pages->All());
+
+        return $this->view->Render('admin/pages', [
+            'pages' => $rows,
+            'counts' => $this->pages->Counts(),
+            'frontIsFeed' => $front === 0,
+            'tabs' => $this->Tabs($request),
+            'tabCurrent' => $request->Url('/admin/pages'),
+        ]);
+    }
+
+    public function New(Request $request): Response
+    {
+        return $this->Guard($request) ?? $this->Editor($request, null, [
+            'title' => '', 'slug' => '', 'kind' => PageRepository::CONTENT, 'body' => '', 'description' => '', 'status' => PageRepository::DRAFT,
+            'per_page' => '0', 'in_menu' => '1', 'menu_label' => '', 'front' => '',
+        ]);
+    }
+
+    public function Edit(Request $request, int $id): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $row = $this->pages->Find($id);
+        if ($row === null)
+            return $this->Missing($request);
+        return $this->Editor($request, $row, [
+            'title' => $row['title'], 'slug' => $row['slug'], 'kind' => $row['kind'], 'body' => $row['body_html'],
+            'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0),
+            'in_menu' => $this->menu->Has($id) ? '1' : '', 'menu_label' => '', 'front' => (int)$this->settings->Get('front_page') === $id ? '1' : '',
+        ]);
+    }
+
+    public function Save(Request $request, ?int $id): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $row = $id === null ? null : $this->pages->Find($id);
+        if ($id !== null && $row === null)
+            return $this->Missing($request);
+
+        $action = $request->Input('action');
+        $form = [
+            'title' => $request->Input('title'),
+            'slug' => $request->Input('slug'),
+            'kind' => $request->Input('kind', PageRepository::CONTENT),
+            'body' => str_replace("\r\n", "\n", (string)($request->post['body'] ?? '')),
+            'description' => $request->Input('description'),
+            'status' => $action === 'publish' || ($action === 'save' && $request->Input('status') === PageRepository::PUBLISHED) ? PageRepository::PUBLISHED : PageRepository::DRAFT,
+            'per_page' => $request->Input('per_page', '0'),
+            'in_menu' => $request->Input('in_menu'),
+            'menu_label' => $request->Input('menu_label'),
+            'front' => $request->Input('front'),
+        ];
+        if ($action === 'unpublish')
+            $form['status'] = PageRepository::DRAFT;
+
+        $errors = [];
+        if ($form['title'] === '')
+            $errors[] = 'Give the page a title.';
+        if (mb_strlen($form['title']) > 255)
+            $errors[] = 'Keep the title under 255 characters.';
+        if ($form['front'] === '1' && $form['status'] !== PageRepository::PUBLISHED)
+            $errors[] = 'Only a published page can be the front page: publish it, or untick "Use as the front page".';
+        if ($errors !== [])
+            return $this->Editor($request, $row, $form, $errors);
+
+        $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page']]]);
+        $saved = $this->pages->Find($id);
+
+        // The menu and the front page follow the boxes in the editor.
+        $wasInMenu = $this->menu->Has($id);
+        if (($form['in_menu'] === '1') !== $wasInMenu)
+            $this->menu->SetPage($id, $form['in_menu'] === '1', $form['menu_label']);
+        $front = (int)$this->settings->Get('front_page');
+        if ($form['front'] === '1' && $front !== $id)
+            $this->settings->Save(['front_page' => (string)$id]);
+        elseif (($form['front'] !== '1' || $saved['status'] !== PageRepository::PUBLISHED) && $front === $id)
+            $this->settings->Save(['front_page' => '']);
+
+        $this->session->Flash('success', $saved['status'] === PageRepository::PUBLISHED ? 'Published.' : 'Draft saved.');
+        return Response::Redirect($request->Url("/admin/pages/$id/edit"));
+    }
+
+    public function Delete(Request $request, int $id): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $row = $this->pages->Find($id);
+        if ($row !== null)
+        {
+            $this->menu->SetPage($id, false);
+            if ((int)$this->settings->Get('front_page') === $id)
+                $this->settings->Save(['front_page' => '']);
+            $this->pages->Delete($id);
+            $this->session->Flash('success', "Deleted “{$row['title']}”.");
+        }
+        return Response::Redirect($request->Url('/admin/pages'));
+    }
+
+    // region The menu
+
+    public function Menu(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $front = (int)$this->settings->Get('front_page');
+        $pages = array_map(fn(array $row) => [
+            'id' => (int)$row['id'], 'title' => $row['title'], 'published' => $row['status'] === PageRepository::PUBLISHED,
+            'path' => (int)$row['id'] === $front ? '/' : '/' . $row['slug'],
+        ], $this->pages->All());
+        $data = ['items' => $this->menu->Items(), 'pages' => $pages];
+        return $this->view->Render('admin/menu', [
+            'data' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
+            'action' => $request->Url('/admin/pages/menu'),
+            'tabs' => $this->Tabs($request),
+            'tabCurrent' => $request->Url('/admin/pages/menu'),
+            'appearanceUrl' => $request->Url('/admin/appearance'),
+            'previewUrl' => $request->Url('/'),
+            'themeName' => $this->theme?->Active()->name ?? '',
+            'menuMissing' => $this->theme !== null && !$this->theme->ShowsMenu($this->theme->Active()) && $this->theme->Active()->regions !== [],
+            'placeAction' => $request->Url('/admin/pages/menu/place'),
+        ]);
+    }
+
+    public function SaveMenu(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $request->WantsJson() ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403) : $guard;
+        $items = json_decode((string)($request->post['menu'] ?? ''), true);
+        if (!is_array($items))
+        {
+            $this->session->Flash('danger', 'The menu didn\'t arrive in one piece: nothing was changed.');
+            return Response::Redirect($request->Url('/admin/pages/menu'));
+        }
+        $this->menu->Save($items);
+        if ($request->WantsJson())
+            return Response::Json(['ok' => true, 'items' => $this->menu->Items()]);
+        $this->session->Flash('success', 'Saved the menu.');
+        return Response::Redirect($request->Url('/admin/pages/menu'));
+    }
+
+    /** Puts the Site menu into the active theme's layout (for layouts saved before the menu existed). */
+    public function PlaceMenu(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $theme = $this->theme?->Active();
+        $region = $theme === null ? null : $this->theme->PlaceMenu($theme);
+        $this->session->Flash($region === null ? 'warning' : 'success', $region === null
+            ? 'Your theme has no regions to put the menu in.'
+            : "The menu is now in $theme->name's “{$region}” region. Move it in Appearance → Layout if you like.");
+        return Response::Redirect($request->Url('/admin/pages/menu'));
+    }
+
+    // endregion
+
+    private function Editor(Request $request, ?array $row, array $form, array $errors = []): Response
+    {
+        $id = $row === null ? null : (int)$row['id'];
+        $kinds = [];
+        foreach (PageRepository::KINDS as $value => $label)
+            $kinds[] = ['value' => $value, 'label' => $label, 'checked' => $form['kind'] === $value,
+                'help' => $value === PageRepository::FEED ? 'An introduction, then your latest articles with pages to browse.' : 'A page you write, like an article: about, contact, a portfolio.'];
+        return $this->view->Render('admin/page-editor', [
+            'page' => $row === null ? null : [
+                'state' => $row['status'] === PageRepository::PUBLISHED ? 'published' : 'draft',
+                'url' => (int)$this->settings->Get('front_page') === $id ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug'])),
+                'updated' => Clock::Human($row['updated_at']),
+            ],
+            'form' => $form,
+            'kinds' => $kinds,
+            'errors' => $errors,
+            'action' => $request->Url($id === null ? '/admin/pages' : "/admin/pages/$id"),
+            'deleteAction' => $id === null ? null : $request->Url("/admin/pages/$id/delete"),
+            'libraryUrl' => $request->Url('/admin/media') . '?format=json',
+            'uploadUrl' => $request->Url('/admin/media') . '?format=json',
+            'menuUrl' => $request->Url('/admin/pages/menu'),
+            'perPage' => $this->settings->Get('per_page'),
+        ], $errors === [] ? 200 : 422);
+    }
+
+    private function Tabs(Request $request): array
+    {
+        return [
+            ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
+            ['text' => 'Menu', 'url' => $request->Url('/admin/pages/menu')],
+        ];
+    }
+
+    private function Missing(Request $request): Response
+    {
+        $this->session->Flash('warning', 'That page doesn\'t exist anymore.');
+        return Response::Redirect($request->Url('/admin/pages'));
+    }
+
+    private function Guard(Request $request, bool $post = false): ?Response
+    {
+        if ($this->auth->User() === null)
+            return Response::Redirect($request->Url('/admin/login'));
+        if ($post && !$this->csrf->Valid($request))
+            return Response::Text('Your session expired. Go back, reload the page and try again.', 419);
+        return null;
+    }
+}
