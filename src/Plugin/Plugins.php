@@ -286,15 +286,42 @@ final class Plugins
         $configuration = CompilerConfiguration::FromFile($this->config->root . '/phpxe.json');
         if ($plugin->HasComponents())
             $configuration->DiscoverComponents($plugin->directory . '/components', false, $plugin->Prefix());
+        // Like a theme: compiled into a fresh folder, then swapped in, so a failed build never replaces a working one
+        // and only build/plugins itself has to be writable (not folders an earlier build left, maybe by another user).
         $target = $this->AdminBuildDirectory($plugin->slug);
+        $parent = dirname($target);
+        if (!is_dir($parent) && !@mkdir($parent, 0775, true))
+            throw new PluginException("Can't create $parent: make build/ writable by the web server (see Admin → Tools).");
+        if (!is_writable($parent))
+            throw new PluginException("Can't write to $parent. It must be writable by the web server and by whoever runs "
+                . 'commands: sudo chgrp -R www-data build && sudo chmod -R g+rwX build');
+        $temporary = "$parent/.$plugin->slug-" . bin2hex(random_bytes(4));
         try
         {
-            $built = (new Compiler($configuration))->Build($plugin->directory . '/admin', $target);
+            $built = (new Compiler($configuration))->Build($plugin->directory . '/admin', $temporary);
         }
         catch (\Throwable $e)
         {
-            throw new PluginException("{$plugin->slug}'s admin pages don't compile: " . str_replace($plugin->directory . '/', '', $e->getMessage()), 0, $e);
+            Themes::Remove($temporary);
+            throw new PluginException("{$plugin->slug}'s admin pages don't compile: " . str_replace([$plugin->directory . '/', $temporary], ['', $target], $e->getMessage()), 0, $e);
         }
+        $old = null;
+        if (is_dir($target))
+        {
+            $old = "$parent/.$plugin->slug-old-" . bin2hex(random_bytes(4));
+            if (!@rename($target, $old))
+            {
+                Themes::Remove($temporary);
+                throw new PluginException("Can't replace $target: make build/plugins writable by the web server and by you (see Admin → Tools).");
+            }
+        }
+        rename($temporary, $target);
+        if ($old !== null)
+            Themes::Remove($old);
+        if (function_exists('opcache_invalidate'))
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($target, \FilesystemIterator::SKIP_DOTS)) as $file)
+                if ($file->getExtension() === 'php')
+                    @opcache_invalidate($file->getPathname(), true);
         return count($built);
     }
 

@@ -114,7 +114,7 @@ final class Commands
         $built = $compiler->Build("$root/views/pages", $build);
         $out(sprintf('Admin: compiled %d pages and components in %d ms.', count($built), (microtime(true) - $start) * 1000));
 
-        $failed = 0;
+        $failed = $failedPlugins = 0;
         foreach ((new Themes($this->config))->BuildAll() as $slug => $result)
         {
             $out("Theme $slug: $result");
@@ -131,13 +131,14 @@ final class Commands
             catch (\Xepress\Plugin\PluginException $e)
             {
                 $out("Plugin $plugin->slug: FAILED: " . $e->getMessage());
-                $failed++;
+                $failedPlugins++;
             }
         }
         if (function_exists('opcache_reset'))
             @opcache_reset();
-        $out($failed === 0 ? 'Done.' : "Done, but $failed theme(s) didn't build: the site keeps using their last good build.");
-        return $failed === 0 ? 0 : 1;
+        $problems = array_filter([$failed ? "$failed theme(s)" : '', $failedPlugins ? "$failedPlugins plugin(s)' admin pages" : '']);
+        $out($problems === [] ? 'Done.' : 'Done, but ' . implode(' and ', $problems) . " didn't build: the site keeps using their last good build.");
+        return $problems === [] ? 0 : 1;
     }
 
     private function Check(callable $out): int

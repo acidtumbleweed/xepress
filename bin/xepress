@@ -28,6 +28,10 @@ if (PHP_SAPI !== 'cli')
 $root = dirname(__DIR__);
 require "$root/vendor/autoload.php";
 
+// Files and folders xepress makes (builds, uploads, storage) are group-writable, so the web server (www-data) and the
+// person running commands, both in the group, can each update what the other made. See README "Install on a server".
+umask(0002);
+
 $args = array_slice($argv, 1);
 $name = $args[0] ?? 'help';
 $rest = array_slice($args, 1);

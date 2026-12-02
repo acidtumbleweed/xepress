@@ -27,7 +27,13 @@ sudo -u www-data php bin/xepress schema upgrade
 
 Or press **Upgrade the database** in Admin → Tools.
 
-On a server, run the commands as you (you own the code). If the build complains about permissions, run it again as the web server's user: `sudo -u www-data php bin/xepress build`.
+On a server, run the commands as you (you own the code). xepress makes its files group-writable, so you and the web server can each rebuild what the other built. On a site installed before that (or after a folder was created by hand), the build may say it **can't write** to `build/`: give the group its access back once, then run `composer install` again:
+
+```bash
+sudo chgrp -R www-data build storage public/uploads public/plugins
+sudo chmod -R g+rwX build storage public/uploads public/plugins
+sudo find build storage public/uploads public/plugins -type d -print0 | sudo xargs -0 chmod g+s
+```
 
 ### Updates and your themes
 

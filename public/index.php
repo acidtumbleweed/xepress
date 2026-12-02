@@ -21,6 +21,10 @@ if (!is_file("$root/vendor/autoload.php"))
 }
 require "$root/vendor/autoload.php";
 
+// Files and folders xepress makes (builds, uploads, storage) are group-writable, so the web server (www-data) and the
+// person running commands, both in the group, can each update what the other made. See README "Install on a server".
+umask(0002);
+
 $request = Request::FromGlobals();
 $app = new App(Config::Load($root), new NativeSession($request->secure, $request->assetBase . '/'));
 $app->Handle($request)->Send();
