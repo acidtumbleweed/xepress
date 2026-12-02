@@ -44,5 +44,5 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 - In phpxe templates a literal `{` that looks like a variable is written `&#123;`; `<?php` is refused.
 - Tests (must stay green): `composer test` (PHPUnit, real app in-process). Browser checks with Playwright against
   `PHPXE_REWRITE=1 php -S 127.0.0.1:8120 -t public public/index.php`.
-- Server: README "Install on a server". The web server needs write access to storage/, public/uploads/ and build/
+- Server: README "Install on a server". The web server needs write access to storage/, public/uploads/, public/plugins/ and build/
   (group www-data); run CLI commands on servers as `sudo -u www-data php bin/xepress ...`.

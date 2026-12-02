@@ -99,13 +99,14 @@ cd /var/www/html/xepress
 composer install --no-dev --optimize-autoloader
 ```
 
-Let the web server write to `storage/` (the database, installed themes), `public/uploads/` (media) and `build/`
-(compiled pages, so themes can be built from the admin), while you keep writing to them too:
+Let the web server write to `storage/` (the database, installed themes), `public/uploads/` (media), `build/`
+(compiled pages, so themes can be built from the admin) and `public/plugins/` (the Bulma and theme files every build
+publishes), while you keep writing to them too:
 
 ```bash
-sudo chgrp -R www-data build storage public/uploads
-sudo chmod -R g+rwX build storage public/uploads
-sudo find build storage public/uploads -type d -print0 | sudo xargs -0 chmod g+s
+sudo chgrp -R www-data build storage public/uploads public/plugins
+sudo chmod -R g+rwX build storage public/uploads public/plugins
+sudo find build storage public/uploads public/plugins -type d -print0 | sudo xargs -0 chmod g+s
 ```
 
 Admin → Tools shows whether each of these is writable by the web server.

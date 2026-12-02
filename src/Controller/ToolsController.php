@@ -46,7 +46,7 @@ final class ToolsController
         }
 
         $checks = [];
-        foreach (['storage/' => $this->config->storage, 'public/uploads/' => $this->config->Uploads(), 'build/' => $this->config->Build(), 'storage/themes/' => $this->config->storage . '/themes'] as $label => $dir)
+        foreach (['storage/' => $this->config->storage, 'public/uploads/' => $this->config->Uploads(), 'build/' => $this->config->Build(), 'public/plugins/' => $this->config->root . '/public/plugins', 'storage/themes/' => $this->config->storage . '/themes'] as $label => $dir)
         {
             $exists = is_dir($dir);
             $checks[] = [
