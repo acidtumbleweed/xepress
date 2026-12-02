@@ -37,7 +37,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   may do goes through `Api`: never hand plugins the Database, sessions, users' rows or Config. A failing Register()
   switches the plugin off. Components: plugin `components/*.html` compiled into every theme build (Themes::Build) and
   drawn by `Plugin\Components` (embeds in bodies via `Content\Embeds`, blocks "p-<slug>-<name>"); admin pages
-  compiled into build/plugins/<slug>. Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
+  compiled into build/plugins/<slug>. An embed is an EMPTY `<figure class="xp-embed xp-place-* xp-width-*">` in the
+  stored HTML (`Html::Clean` → `Embeds::Strip`); the editor draws it live from POST /admin/components/preview and
+  strips the drawing in Jodit's `afterGetValueFromEditor`; placement CSS is public/assets/components.css (site + editor).
+  Bundled examples: plugins/world-clock, plugins/magic-cards (Scryfall; tests fake it with `Http::$transport`). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

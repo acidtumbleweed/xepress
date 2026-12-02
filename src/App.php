@@ -153,7 +153,7 @@ final class App
             \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin))));
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
-            '<script type="application/json" id="xp-components">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
+            '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
             . $registry->AssetTags('editor')));
 
         $pages = new PageRepository($db);
@@ -222,6 +222,7 @@ final class App
             ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
             ->Get('/admin/plugins', fn() => $pluginAdmin->Index($request))
             ->Post('/admin/plugins/upload', fn() => $pluginAdmin->Upload($request))
+            ->Post('/admin/components/preview', fn() => $pluginAdmin->Preview($request, $siteTheme->Components($siteTheme->Active(), $request)))
             ->Get('/admin/plugins/themes', fn() => $plugins->Index($request))
             ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))
             ->Get('/admin/plugins/themes/{slug}/download', fn(array $p) => $plugins->DownloadTheme($request, $p['slug']))

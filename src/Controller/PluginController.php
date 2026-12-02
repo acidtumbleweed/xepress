@@ -301,6 +301,27 @@ final class PluginController
         return Response::Redirect($request->Url('/admin/plugins'));
     }
 
+    /**
+     * The editor's live view of components: POST items = [{key, config}, ...] (JSON) → {ok, html: [...]}, each drawn
+     * by its plugin with the active theme's build, exactly as on the site (just not placed: the editor places it).
+     */
+    public function Preview(Request $request, ?\Xepress\Plugin\Components $components): Response
+    {
+        if ($this->auth->User() === null || !$this->csrf->Valid($request))
+            return Response::Json(['ok' => false, 'error' => 'Your session expired: reload the page.'], 403);
+        $items = json_decode($request->Input('items'), true);
+        if (!is_array($items) || $components === null)
+            return Response::Json(['ok' => true, 'html' => []]);
+        $html = [];
+        foreach (array_slice($items, 0, 60) as $item)
+        {
+            $key = is_array($item) ? (string)($item['key'] ?? '') : '';
+            $config = is_array($item) && is_array($item['config'] ?? null) ? $item['config'] : [];
+            $html[] = $this->registry->Component($key) === null ? '' : $components->Render($key, $config);
+        }
+        return Response::Json(['ok' => true, 'html' => $html]);
+    }
+
     private function Guard(Request $request, bool $post = false): ?Response
     {
         if ($this->auth->User() === null)

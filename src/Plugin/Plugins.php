@@ -316,10 +316,17 @@ final class Plugins
 
     // region Assets
 
-    /** A version for asset URLs: changes when the plugin's version or plugin.json changes. */
+    /** A version for asset URLs: changes when the plugin's version, plugin.json or any file in assets/ changes. */
     public static function AssetVersion(PluginInfo $plugin): string
     {
-        return substr(sha1($plugin->version . '|' . @filemtime("$plugin->directory/plugin.json") . '|' . @filemtime("$plugin->directory/assets")), 0, 10);
+        static $versions = [];
+        if (isset($versions[$plugin->directory]))
+            return $versions[$plugin->directory];
+        $newest = (int)@filemtime("$plugin->directory/plugin.json");
+        if (is_dir("$plugin->directory/assets"))
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$plugin->directory/assets", \FilesystemIterator::SKIP_DOTS)) as $file)
+                $newest = max($newest, $file->getMTime());
+        return $versions[$plugin->directory] = substr(sha1($plugin->version . '|' . $newest), 0, 10);
     }
 
     /** @return array{file: string, type: string}|null a file in an enabled plugin's assets/ folder */

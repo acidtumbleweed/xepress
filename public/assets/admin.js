@@ -322,8 +322,14 @@
                         figure.dataset.config = JSON.stringify(chosen);
                         figure.innerHTML = html;
                         ed.synchronizeValues();
+                        if (window.xepressEditor.embeds) window.xepressEditor.embeds.draw([figure], figure);
                     } else {
-                        ed.s.insertHTML('<figure class="xp-embed" contenteditable="false" data-embed="' + escape(component.key) + '" data-config="' + escape(JSON.stringify(chosen)) + '">' + html + '</figure><p><br></p>');
+                        ed.s.insertHTML('<figure class="xp-embed xp-place-block xp-width-auto xp-embed-new" contenteditable="false" data-embed="' + escape(component.key) + '" data-config="' + escape(JSON.stringify(chosen)) + '">' + html + '</figure><p><br></p>');
+                        var added = ed.editor.querySelector('figure.xp-embed-new');
+                        if (added) {
+                            added.classList.remove('xp-embed-new');
+                            if (window.xepressEditor.embeds) window.xepressEditor.embeds.draw([added], added);
+                        }
                     }
                     close();
                 });
@@ -434,14 +440,298 @@
                 submitWith(keep);
             }
         });
-        // Placeholders of components: not editable as text; double-click to change.
-        var lockEmbeds = function () { editor.editor.querySelectorAll('figure.xp-embed').forEach(function (f) { f.setAttribute('contenteditable', 'false'); }); };
-        lockEmbeds();
-        editor.events.on('afterSetMode change', lockEmbeds);
-        editor.editor.addEventListener('dblclick', function (event) {
-            var figure = event.target.closest && event.target.closest('figure.xp-embed');
-            if (figure) { event.preventDefault(); openComponent(editor, figure); }
-        });
+        // Components in the text (Content\Embeds). Each is a <figure class="xp-embed xp-place-* xp-width-*"> placeholder:
+        // the editor draws the real component inside it (from /admin/components/preview, as the site would) and keeps
+        // that drawing out of the saved text. Click one for its toolbar (placement, width, move, copy, change,
+        // remove); double-click to change it; Delete/Backspace removes a chosen one.
+        var embeds = (function () {
+            var previewUrl = componentsData ? componentsData.dataset.preview : '';
+            var root = editor.editor, cache = {}, selected = null, bar = null;
+            var PLACES = [
+                ['block', 'On its own line', '<svg viewBox="0 0 24 24"><path d="M3 4h18v2H3zm2 4h14v8H5zm-2 10h18v2H3z"/></svg>'],
+                ['center', 'On its own line, centred', '<svg viewBox="0 0 24 24"><path d="M3 4h18v2H3zm5 4h8v8H8zm-5 10h18v2H3z"/></svg>'],
+                ['left', 'Left, with text around it', '<svg viewBox="0 0 24 24"><path d="M3 4h18v2H3zm0 4h8v8H3zm10 0h8v2h-8zm0 4h8v2h-8zm0 4h8v2h-8zM3 18h18v2H3z"/></svg>'],
+                ['right', 'Right, with text around it', '<svg viewBox="0 0 24 24"><path d="M3 4h18v2H3zm10 4h8v8h-8zM3 8h8v2H3zm0 4h8v2H3zm0 4h8v2H3zm0 2h18v2H3z"/></svg>'],
+                ['inline', 'Side by side with the next one', '<svg viewBox="0 0 24 24"><path d="M2 7h6v10H2zm7 0h6v10H9zm7 0h6v10h-6z"/></svg>']
+            ];
+            var WIDTHS = [['auto', 'Auto width'], ['25', '¼ wide'], ['33', '⅓ wide'], ['50', '½ wide'], ['66', '⅔ wide'], ['100', 'Full width']];
+            var LAYOUT = /^xp-(place|width)-/;
+
+            var figures = function () { return Array.prototype.slice.call(root.querySelectorAll('figure.xp-embed')); };
+            var layoutOf = function (figure) {
+                var place = 'block', width = 'auto';
+                figure.classList.forEach(function (c) {
+                    if (c.indexOf('xp-place-') === 0) place = c.slice(9);
+                    if (c.indexOf('xp-width-') === 0) width = c.slice(9);
+                });
+                return { place: place, width: width };
+            };
+            var setLayout = function (figure, place, width) {
+                Array.prototype.slice.call(figure.classList).forEach(function (c) { if (LAYOUT.test(c)) figure.classList.remove(c); });
+                figure.classList.add('xp-place-' + place, 'xp-width-' + width);
+            };
+            var keyOf = function (figure) { return (figure.dataset.embed || '') + '|' + (figure.dataset.config || ''); };
+            var isEmptyBlock = function (node) {
+                return node && node.nodeType === 1 && /^(P|DIV)$/.test(node.nodeName) && !node.querySelector('img, figure, iframe, video, table')
+                    && node.textContent.replace(/ |​/g, '').trim() === '';
+            };
+
+            // What is saved: every placeholder empty, with only its own classes.
+            var clean = function (html) {
+                if (html.indexOf('xp-embed') < 0) return html;
+                var box = document.createElement('div');
+                box.innerHTML = html;
+                box.querySelectorAll('figure.xp-embed').forEach(function (figure) {
+                    figure.innerHTML = '';
+                    Array.prototype.slice.call(figure.attributes).forEach(function (a) {
+                        if (a.name !== 'class' && a.name !== 'data-embed' && a.name !== 'data-config') figure.removeAttribute(a.name);
+                    });
+                    Array.prototype.slice.call(figure.classList).forEach(function (c) { if (c !== 'xp-embed' && !LAYOUT.test(c)) figure.classList.remove(c); });
+                });
+                return box.innerHTML;
+            };
+            editor.events.on('afterGetValueFromEditor', function (data) { if (data && typeof data.value === 'string') data.value = clean(data.value); });
+
+            var show = function (figure, html) {
+                var component = components.find(function (c) { return c.key === figure.dataset.embed; });
+                figure._xpDrawn = keyOf(figure);
+                if (html) {
+                    figure.innerHTML = '<div class="xp-embed-preview">' + html + '</div>';
+                    figure.title = (component ? component.label : 'Component') + ': click for placement, double-click to change';
+                } else {
+                    var values = {};
+                    try { values = JSON.parse(figure.dataset.config || '{}'); } catch (e) { values = {}; }
+                    figure.innerHTML = component ? componentLabel(component, values)
+                        : '<span class="xp-embed-icon">🧩</span><strong>' + escape(figure.dataset.embed || '') + '</strong><span class="xp-embed-hint">its plugin is off</span>';
+                    figure.removeAttribute('title');
+                }
+                figure.classList.toggle('xp-embed-drawn', !!html);
+                if (figure === selected) place();
+            };
+
+            // Draws the given figures (default: any not drawn yet, or changed), several in one request.
+            var draw = function (list, select) {
+                list = (list || figures()).filter(function (f) { return f._xpDrawn !== keyOf(f) || !f.firstChild; });
+                list.forEach(function (f) { f.setAttribute('contenteditable', 'false'); });
+                var missing = list.filter(function (f) {
+                    if (cache[keyOf(f)] !== undefined) { show(f, cache[keyOf(f)]); return false; }
+                    if (!f.firstChild) show(f, '');   // the label until the drawing arrives
+                    return true;
+                });
+                if (select) choose(select);
+                if (!missing.length || !previewUrl) return;
+                var items = missing.map(function (f) {
+                    var config = {};
+                    try { config = JSON.parse(f.dataset.config || '{}'); } catch (e) { config = {}; }
+                    return { key: f.dataset.embed, config: config };
+                });
+                var data = new FormData();
+                data.append('_token', token || (editorForm.querySelector('[name=_token]') || {}).value || '');
+                data.append('items', JSON.stringify(items));
+                fetch(previewUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+                    .then(function (r) { return r.json(); })
+                    .then(function (answer) {
+                        (answer.html || []).forEach(function (html, i) {
+                            var key = keyOf(missing[i]);
+                            cache[key] = html;
+                            if (keyOf(missing[i]) === key) show(missing[i], html);
+                        });
+                    })
+                    .catch(function () {});
+            };
+
+            // The toolbar of the chosen component, outside the text (so it's never saved).
+            var makeBar = function () {
+                bar = document.createElement('div');
+                bar.className = 'xp-embed-bar';
+                bar.setAttribute('role', 'toolbar');
+                bar.innerHTML = PLACES.map(function (p) {
+                    return '<button type="button" data-place="' + p[0] + '" title="' + p[1] + '" aria-label="' + p[1] + '">' + p[2] + '</button>';
+                }).join('')
+                    + '<span class="xp-embed-bar-sep"></span><select data-width aria-label="Width">' + WIDTHS.map(function (w) { return '<option value="' + w[0] + '">' + w[1] + '</option>'; }).join('') + '</select>'
+                    + '<span class="xp-embed-bar-sep"></span>'
+                    + '<button type="button" data-act="up" title="Move up" aria-label="Move up"><svg viewBox="0 0 24 24"><path d="M12 5l-7 7h4v7h6v-7h4z"/></svg></button>'
+                    + '<button type="button" data-act="down" title="Move down" aria-label="Move down"><svg viewBox="0 0 24 24"><path d="M12 19l7-7h-4V5H9v7H5z"/></svg></button>'
+                    + '<button type="button" data-act="copy" title="Add another one next to it" aria-label="Copy"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg></button>'
+                    + '<button type="button" data-act="edit" title="Change it" aria-label="Change"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg></button>'
+                    + '<button type="button" data-act="remove" class="is-danger" title="Remove it" aria-label="Remove"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button>';
+                document.body.appendChild(bar);
+                bar.addEventListener('mousedown', function (e) { if (e.target.nodeName !== 'SELECT') e.preventDefault(); });
+                bar.addEventListener('click', function (e) {
+                    var button = e.target.closest('button');
+                    if (!button || !selected) return;
+                    var figure = selected, layout = layoutOf(figure);
+                    if (button.dataset.place) {
+                        setLayout(figure, button.dataset.place, layout.width);
+                        if (button.dataset.place === 'inline') joinInline(figure);
+                    } else if (button.dataset.act === 'up' || button.dataset.act === 'down') {
+                        move(figure, button.dataset.act === 'up');
+                    } else if (button.dataset.act === 'copy') {
+                        var copy = figure.cloneNode(false);
+                        copy._xpDrawn = null;
+                        figure.parentNode.insertBefore(copy, figure.nextSibling);
+                        if (layout.place === 'block' || layout.place === 'center') {
+                            // A copy on its own line would land under it: put both side by side.
+                            setLayout(figure, 'inline', layout.width === 'auto' ? '33' : layout.width);
+                            setLayout(copy, 'inline', layout.width === 'auto' ? '33' : layout.width);
+                        }
+                        draw([copy], copy);
+                    } else if (button.dataset.act === 'edit') {
+                        openComponent(editor, figure);
+                    } else if (button.dataset.act === 'remove') {
+                        remove(figure);
+                        return;
+                    }
+                    changed();
+                });
+                bar.querySelector('[data-width]').addEventListener('change', function (e) {
+                    if (!selected) return;
+                    setLayout(selected, layoutOf(selected).place, e.target.value);
+                    changed();
+                });
+            };
+            var place = function () {
+                if (!bar || !selected || !selected.isConnected) return;
+                var layout = layoutOf(selected);
+                bar.querySelectorAll('[data-place]').forEach(function (b) { b.classList.toggle('is-active', b.dataset.place === layout.place); });
+                bar.querySelector('[data-width]').value = layout.width;
+                var r = selected.getBoundingClientRect(), area = root.getBoundingClientRect();
+                var top = r.top - bar.offsetHeight - 6;
+                if (top < Math.max(area.top, 0) + 2) top = Math.min(r.bottom + 6, window.innerHeight - bar.offsetHeight - 4);
+                bar.style.top = Math.max(4, top) + 'px';
+                bar.style.left = Math.max(4, Math.min(r.left, document.documentElement.clientWidth - bar.offsetWidth - 4)) + 'px';
+                bar.hidden = r.bottom < area.top || r.top > area.bottom;
+            };
+            var choose = function (figure) {
+                if (selected && selected !== figure) selected.classList.remove('xp-embed-selected');
+                selected = figure;
+                if (!figure) { if (bar) bar.hidden = true; return; }
+                figure.classList.add('xp-embed-selected');
+                if (!bar) makeBar();
+                bar.hidden = false;
+                place();
+            };
+            var changed = function () {
+                editor.synchronizeValues();
+                editor.events.fire('change');
+                place();
+            };
+            var remove = function (figure) {
+                choose(null);
+                figure.remove();
+                changed();
+            };
+            // Side by side: empty lines between it and the components side by side next to it would push them apart.
+            var joinInline = function (figure) {
+                ['previousElementSibling', 'nextElementSibling'].forEach(function (way) {
+                    var node = figure[way];
+                    while (isEmptyBlock(node) && node[way] && node[way].matches('figure.xp-embed.xp-place-inline')) {
+                        var gone = node; node = node[way]; gone.remove();
+                    }
+                });
+            };
+            var move = function (figure, up) {
+                var sibling = up ? figure.previousElementSibling : figure.nextElementSibling;
+                while (sibling && isEmptyBlock(sibling) && (up ? sibling.previousElementSibling : sibling.nextElementSibling)) sibling = up ? sibling.previousElementSibling : sibling.nextElementSibling;
+                if (!sibling) {
+                    // At the start or end of a table cell or a list item: move out of it, next to its table or list.
+                    var outer = figure.parentNode.closest('table, ul, ol, blockquote');
+                    if (!outer || !root.contains(outer)) return;
+                    outer.parentNode.insertBefore(figure, up ? outer : outer.nextSibling);
+                } else {
+                    sibling.parentNode.insertBefore(figure, up ? sibling : sibling.nextSibling);
+                }
+                figure.scrollIntoView({ block: 'nearest' });
+            };
+
+            root.addEventListener('mousedown', function (e) {
+                var figure = e.target.closest && e.target.closest('figure.xp-embed');
+                if (figure && root.contains(figure)) { e.preventDefault(); choose(figure); }
+                else choose(null);
+            });
+            root.addEventListener('dblclick', function (e) {
+                var figure = e.target.closest && e.target.closest('figure.xp-embed');
+                if (figure) { e.preventDefault(); openComponent(editor, figure); }
+            });
+            document.addEventListener('mousedown', function (e) {
+                if (selected && !root.contains(e.target) && !(bar && bar.contains(e.target)) && !e.target.closest('.modal')) choose(null);
+            });
+
+            // Keys: Delete/Backspace remove a chosen component; next to one, they take the empty line, not the component.
+            var blockOf = function (node) {
+                while (node && node !== root && !(node.nodeType === 1 && /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(node.nodeName))) node = node.parentNode;
+                return node === root ? null : node;
+            };
+            var atEdge = function (range, block, start) {
+                var probe = document.createRange();
+                probe.selectNodeContents(block);
+                if (start) probe.setEnd(range.startContainer, range.startOffset); else probe.setStart(range.endContainer, range.endOffset);
+                return probe.toString().replace(/​/g, '') === '' && !probe.cloneContents().querySelector('img, figure, iframe, video');
+            };
+            var caretAfter = function (node) {
+                var range = document.createRange();
+                range.setStartAfter(node); range.collapse(true);
+                var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+            };
+            // On the document, before the editor's own keys: Jodit would otherwise delete the component too.
+            document.addEventListener('keydown', function (e) {
+                if (!root.contains(e.target) && !(selected && e.target === document.body)) return;
+                var stop = function () { e.preventDefault(); e.stopPropagation(); };
+                if (selected) {
+                    if (e.key === 'Delete' || e.key === 'Backspace') { stop(); remove(selected); return; }
+                    if (e.key === 'Escape') { choose(null); return; }
+                    if (e.key === 'Enter') {
+                        stop();
+                        var p = document.createElement('p');
+                        p.innerHTML = '<br>';
+                        selected.parentNode.insertBefore(p, selected.nextSibling);
+                        choose(null);
+                        var range = document.createRange(); range.setStart(p, 0); range.collapse(true);
+                        var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range);
+                        changed();
+                        return;
+                    }
+                    if (e.key.indexOf('Arrow') !== 0 && e.key.length === 1) choose(null);
+                    else if (e.key.indexOf('Arrow') === 0) choose(null);
+                    return;
+                }
+                if (e.key !== 'Backspace' && e.key !== 'Delete') return;
+                var sel = window.getSelection();
+                if (!sel.rangeCount || !sel.isCollapsed) return;
+                var range = sel.getRangeAt(0), back = e.key === 'Backspace';
+                // Right next to a component in the same cell or line (no paragraph around the caret).
+                var container = range.startContainer, offset = range.startOffset;
+                if (container.nodeType === 1) {
+                    var near = back ? container.childNodes[offset - 1] : container.childNodes[offset];
+                    if (near && near.nodeName === 'BR') {
+                        var beyond = back ? near.previousSibling : near.nextSibling;
+                        if (beyond && beyond.nodeType === 1 && beyond.matches('figure.xp-embed')) { stop(); near.remove(); caretAfter(beyond); changed(); return; }
+                    }
+                    if (near && near.nodeType === 1 && near.matches('figure.xp-embed')) { stop(); choose(near); return; }
+                }
+                var block = blockOf(container);
+                if (!block || !atEdge(range, block, back)) return;
+                var neighbour = back ? block.previousElementSibling : block.nextElementSibling;
+                if (!neighbour || !neighbour.matches('figure.xp-embed')) return;
+                stop();
+                if (isEmptyBlock(block)) {
+                    // The empty line goes; the caret lands next to the component (or the component is chosen).
+                    block.remove();
+                    choose(neighbour);
+                    changed();
+                } else {
+                    choose(neighbour);
+                }
+            }, true);
+
+            window.addEventListener('scroll', place, { passive: true, capture: true });
+            window.addEventListener('resize', place);
+            editor.events.on('afterSetMode', function () { choose(null); draw(); });
+            editor.events.on('change', function () { draw(); if (selected && !selected.isConnected) choose(null); else place(); });
+            draw();
+            return { draw: draw, choose: choose, clean: clean };
+        })();
+        window.xepressEditor.embeds = embeds;
         window.xepressEditor.editor = editor;
         readyCallbacks.forEach(function (callback) { try { callback(editor); } catch (e) { console.error(e); } });
 

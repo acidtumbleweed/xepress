@@ -3,8 +3,9 @@
 namespace Xepress\Plugin;
 
 /**
- * An HTTP client for plugins that talk to other services (Scryfall, a shop, a payment provider...). GETs can be cached
- * on disk for a number of seconds, so a busy page doesn't call the service on every visit.
+ * An HTTP client for plugins that talk to other services (Scryfall, a shop, a payment provider...). GETs (and POSTs
+ * that only read) can be cached on disk for a number of seconds, so a busy page doesn't call the service on every
+ * visit. Successful answers are kept that long, "not found" (404) ones at most an hour; errors never.
  *
  *   $r = $api->Http()->Get('https://api.scryfall.com/cards/named?exact=Black+Lotus', ['cache' => 86400]);
  *   if ($r['ok']) $card = $r['json'];
@@ -16,6 +17,8 @@ final class Http
 {
     public const TIMEOUT = 10;
     public const MAX_BODY = 10 * 1024 * 1024;
+    /** "Not found" answers are cached too (a page asking for something that isn't there), for at most this long. */
+    public const NOT_FOUND_CACHE = 3600;
 
     /** @var callable|null For tests: fn(string $method, string $url, array $headers, ?string $body): array{status: int, body: string, headers: array} */
     public static $transport = null;
@@ -28,27 +31,13 @@ final class Http
     /** @param array{headers?: array<string, string>, cache?: int, timeout?: int} $options */
     public function Get(string $url, array $options = []): array
     {
-        $ttl = max(0, (int)($options['cache'] ?? 0));
-        $file = $this->cacheDirectory . '/' . sha1($url . "\0" . json_encode($options['headers'] ?? [])) . '.json';
-        if ($ttl > 0 && is_file($file) && filemtime($file) > time() - $ttl)
-        {
-            $cached = json_decode((string)file_get_contents($file), true);
-            if (is_array($cached))
-                return ['cached' => true] + $cached;
-        }
-        $result = $this->Send('GET', $url, $options['headers'] ?? [], null, (int)($options['timeout'] ?? self::TIMEOUT));
-        if ($ttl > 0 && $result['ok'])
-        {
-            if (!is_dir($this->cacheDirectory))
-                @mkdir($this->cacheDirectory, 0775, true);
-            @file_put_contents($file, json_encode($result), LOCK_EX);
-        }
-        return $result;
+        return $this->Cached('GET', $url, null, $options['headers'] ?? [], $options);
     }
 
     /**
      * @param array|string|null $body An array is sent as JSON.
-     * @param array{headers?: array<string, string>, timeout?: int} $options
+     * @param array{headers?: array<string, string>, cache?: int, timeout?: int} $options cache: only for POSTs that
+     *        just read (a search, a lookup of many things at once); the answer is kept by address + body.
      */
     public function Post(string $url, array|string|null $body = null, array $options = []): array
     {
@@ -58,7 +47,28 @@ final class Http
             $body = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             $headers += ['Content-Type' => 'application/json'];
         }
-        return $this->Send('POST', $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT));
+        return $this->Cached('POST', $url, $body, $headers, $options);
+    }
+
+    private function Cached(string $method, string $url, ?string $body, array $headers, array $options): array
+    {
+        $ttl = max(0, (int)($options['cache'] ?? 0));
+        $file = $this->cacheDirectory . '/' . sha1($method . "\0" . $url . "\0" . json_encode($headers) . "\0" . $body) . '.json';
+        if ($ttl > 0 && is_file($file))
+        {
+            $cached = json_decode((string)file_get_contents($file), true);
+            $age = time() - (int)filemtime($file);
+            if (is_array($cached) && $age < (($cached['status'] ?? 0) === 404 ? min($ttl, self::NOT_FOUND_CACHE) : $ttl))
+                return ['cached' => true] + $cached;
+        }
+        $result = $this->Send($method, $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT));
+        if ($ttl > 0 && ($result['ok'] || $result['status'] === 404))
+        {
+            if (!is_dir($this->cacheDirectory))
+                @mkdir($this->cacheDirectory, 0775, true);
+            @file_put_contents($file, json_encode($result), LOCK_EX);
+        }
+        return $result;
     }
 
     private function Send(string $method, string $url, array $headers, ?string $body, int $timeout): array

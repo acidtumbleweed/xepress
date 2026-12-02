@@ -213,6 +213,15 @@ final class Api
         return $this->http ??= new Http($this->config->storage . '/cache/http', 'xepress/' . Config::VERSION . " ({$this->info->slug})");
     }
 
+    /**
+     * Markup you built yourself, to print as-is in a template (values are escaped otherwise). Escape everything that
+     * came from outside (htmlspecialchars) before putting it in.
+     */
+    public function Html(string $html): \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable
+    {
+        return new \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable($html);
+    }
+
     /** Rebuilds the themes and the plugin's admin pages with the admin compiler (after changing templates). */
     public function Rebuild(): array
     {

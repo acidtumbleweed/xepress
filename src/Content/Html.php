@@ -60,7 +60,8 @@ final class Html
 
     public function Clean(string $html): string
     {
-        return trim($this->sanitizer->sanitize($html));
+        // A component's placeholder keeps no content: what the editor drew inside it (a preview) isn't stored.
+        return trim($this->sanitizer->sanitize(Embeds::Strip($html)));
     }
 
     /** Plain text, for word counts and excerpts. */

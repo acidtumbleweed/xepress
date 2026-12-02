@@ -51,8 +51,11 @@ serves them as a clean, responsive blog.
     compiled on save (a mistake never takes the site down: it keeps the last good build);
   - **Plugins**: PHP plugins that add components (placed in articles and pages with the editor's 🧩 button, or in
     theme regions), admin pages, settings, public addresses and editor tools, and can talk to other services. Install
-    a `.zip`, switch plugins on and off; a plugin that fails is switched off instead of taking the site down. *World
-    Clock* ships as the example. Themes live here too: submit a theme `.zip` (checked file by file and built before
+    a `.zip`, switch plugins on and off; a plugin that fails is switched off instead of taking the site down.
+    Components show in the editor as they will on the site; click one to place it (its own line, centred, left or
+    right with text around it, side by side) and size it. Two plugins ship as examples: *World Clock*, and
+    *Magic: The Gathering* (cards from Scryfall: card links that show the card on hover, `[[Card name]]`, a card and
+    a decklist component). Themes live here too: submit a theme `.zip` (checked file by file and built before
     it's added) or download any theme to share it. [docs/PLUGINS.md](docs/PLUGINS.md) is the guide to making plugins;
   - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
     changes to theme code;
@@ -185,6 +188,7 @@ views/site-components/    what every theme can use: <region> and <block>
 themes/default/           the default theme; its README is the guide to making themes
 themes/broadsheet/        a newspaper-style theme
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
+plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
 public/uploads/           media library files, by year/month (PHP is disabled here)
@@ -265,8 +269,7 @@ COMPOSER=composer.local.json composer install
 - MySQL support (the SQL is already portable; only the connection needs configuring)
 - Tags and categories, RSS feed
 - Image resizing (thumbnails and large-photo downscaling) and image captions
-- A Magic: The Gathering plugin (Scryfall cards, card links with hover previews), plugins' own database tables, and a
-  shared directory to find themes and plugins
+- Plugins' own database tables, and a shared directory to find themes and plugins
 - Multiple authors and roles
 
 ## License

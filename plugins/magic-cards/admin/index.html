@@ -1,0 +1,52 @@
+<admin-layout title="Magic: The Gathering">
+    <slot name="head"><link rel="stylesheet" href="{plugin[assets]}/magic.css"></slot>
+    <div class="page-head">
+        <bulma-title size="3">🃏 Magic: The Gathering</bulma-title>
+        <a class="button is-small" href="{plugin[settingsUrl]}">Settings</a>
+    </div>
+
+    <div class="columns">
+        <div class="column is-two-thirds">
+            <form method="get" class="mb-4">
+                <div class="field has-addons">
+                    <div class="control is-expanded"><input class="input" type="search" name="q" value="{query}" placeholder="Search Scryfall: a name, or t:dragon c:r, o:flying mv&lt;=3…" autofocus></div>
+                    <div class="control"><button class="button is-primary" type="submit">Search</button></div>
+                </div>
+                <p class="help">Scryfall's own search words work here: <a href="https://scryfall.com/docs/syntax" target="_blank" rel="noopener">the syntax guide</a>.</p>
+            </form>
+
+            <if cond="{error}"><div class="notification is-danger">{error}</div></if>
+            <if cond="{searched}">
+                <p class="mb-3 has-text-grey">{total} cards. Click a card's [[…]] to copy it, then paste it into an article.</p>
+                <div class="mtg-admin-grid">
+                    <foreach collection="{cards}" as="card">
+                        <div class="mtg-admin-card">
+                            <a href="{card[uri]}" target="_blank" rel="noopener noreferrer"><img src="{card[image]}" alt="{card[name]}" loading="lazy" width="488" height="680"></a>
+                            <p class="mtg-admin-name"><a class="mtg-card" href="{card[uri]}" target="_blank" rel="noopener noreferrer">{card[name]}</a></p>
+                            <p class="mtg-admin-meta">{card[set]}<if cond="{card[price]}"> · {card[price]}</if></p>
+                            <button type="button" class="button is-small is-fullwidth mtg-copy" data-copy="{card[brackets]}" title="Copy">{card[brackets]}</button>
+                        </div>
+                    <else />
+                        <p class="has-text-grey">No cards match.</p>
+                    </foreach>
+                </div>
+                <nav class="buttons mt-4">
+                    <if cond="{previous}"><a class="button" href="{previous}">← Previous</a></if>
+                    <if cond="{next}"><a class="button" href="{next}">Next →</a></if>
+                </nav>
+            </if>
+        </div>
+        <div class="column">
+            <div class="box">
+                <bulma-title size="5">Using it</bulma-title>
+                <div class="content">
+                    <p><strong>Card links.</strong> In the editor, select a card's name and press the card button <span class="mtg-kbd">🃏</span> (or press it and type the name). The link opens the card on Scryfall in a new tab<if cond="{hover}">, and visitors who hover it see the whole card</if>.</p>
+                    <p><strong>[[Card name]].</strong> <if cond="{brackets}">Type a card's name in double brackets anywhere in an article: [[Lightning Bolt]], or [[Lightning Bolt|M10]] for a printing.<else />Switched off in Settings.</if></p>
+                    <p><strong>A card or a decklist.</strong> The editor's Component button (🧩) → <em>Magic card</em> shows a card's picture, text and price; <em>Magic decklist</em> takes a list pasted from Arena, MTGO or Moxfield. Both also go in your theme's sidebar or footer under Appearance → Layout.</p>
+                    <p class="has-text-grey is-size-7">Card data and pictures © Wizards of the Coast, from <a href="https://scryfall.com" target="_blank" rel="noopener">Scryfall</a>. Cards are kept for a day, so prices are at most a day old.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{plugin[assets]}/admin.js" defer></script></slot>
+</admin-layout>

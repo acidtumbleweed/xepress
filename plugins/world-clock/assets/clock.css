@@ -12,6 +12,8 @@
 .wc-city { font-size: .8em; text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
 .wc-time { font-size: 1.6em; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .wc-meta { font-size: .78em; opacity: .7; }
-.xp-component .wc-clock { margin: .4em 0; }
+.xp-component .wc-clock { margin: 0; }
+/* Given a width (Own line ⅓, Side by side ½...), a clock fills it. */
+:is(.xp-component, figure.xp-embed):not(.xp-width-auto) .wc-clock { display: flex; }
 .wc-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
 .wc-admin-grid .box { margin: 0; }

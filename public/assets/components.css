@@ -1,0 +1,41 @@
+/*
+ * Plugin components placed in an article or a page (Content\Embeds): where each sits and how wide it is.
+ * Shared by the site (.xp-component, around the drawn component) and the editor (figure.xp-embed, the placeholder),
+ * so what you see while writing is where it lands.
+ */
+.xp-component, .jodit-wysiwyg figure.xp-embed { box-sizing: border-box; max-width: 100%; }
+.xp-component > :first-child { margin-top: 0; }
+.xp-component > :last-child { margin-bottom: 0; }
+
+/* Placement */
+.xp-place-block { display: block; margin: 1.2em 0; }
+.xp-place-center { display: block; margin: 1.2em auto; }
+.xp-place-center.xp-width-auto { width: fit-content; }
+.xp-place-left { float: left; margin: .3em 1.5em .8em 0; }
+.xp-place-right { float: right; margin: .3em 0 .8em 1.5em; }
+.xp-place-left.xp-width-auto, .xp-place-right.xp-width-auto { max-width: 50%; }
+.xp-place-inline { display: inline-block; vertical-align: top; margin: .4em 1em .8em 0; }
+/* Text around floating components stays inside the article. */
+:has(> .xp-place-left, > .xp-place-right) { display: flow-root; }
+
+/* Width (of the text column) */
+.xp-width-25 { width: 25%; }
+.xp-width-33 { width: 33.333%; }
+.xp-width-50 { width: 50%; }
+.xp-width-66 { width: 66.666%; }
+.xp-width-100 { width: 100%; }
+/* Side by side and floating ones leave room for the gap beside them. */
+.xp-place-inline.xp-width-25, .xp-place-left.xp-width-25, .xp-place-right.xp-width-25 { width: calc(25% - 1.5em); }
+.xp-place-inline.xp-width-33, .xp-place-left.xp-width-33, .xp-place-right.xp-width-33 { width: calc(33.333% - 1.5em); }
+.xp-place-inline.xp-width-50, .xp-place-left.xp-width-50, .xp-place-right.xp-width-50 { width: calc(50% - 1.5em); }
+.xp-place-inline.xp-width-66, .xp-place-left.xp-width-66, .xp-place-right.xp-width-66 { width: calc(66.666% - 1.5em); }
+.xp-place-inline.xp-width-100 { width: 100%; margin-right: 0; }
+
+/* Phones: floating components take the whole line; side-by-side ones go two to a line. */
+@media (max-width: 600px) {
+    .xp-place-left, .xp-place-right, .xp-place-left.xp-width-auto, .xp-place-right.xp-width-auto { float: none; margin: 1.2em 0; max-width: none; }
+    .xp-place-left:not(.xp-width-auto), .xp-place-right:not(.xp-width-auto) { width: 100%; }
+    .xp-place-inline.xp-width-25, .xp-place-inline.xp-width-33 { width: calc(50% - 1em); }
+    .xp-place-inline.xp-width-50, .xp-place-inline.xp-width-66 { width: 100%; margin-right: 0; }
+}
+.xp-place-left.xp-width-100, .xp-place-right.xp-width-100 { margin-left: 0; margin-right: 0; }

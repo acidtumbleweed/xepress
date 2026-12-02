@@ -5,7 +5,10 @@ and **settings**, **public addresses** (APIs, webhooks), **scripts and styles** 
 **filters** that change what xepress shows. Plugins are PHP, so they can talk to other services (a shop, a payment
 provider, Scryfall...) and do real work.
 
-`plugins/world-clock` ships with xepress as the worked example; switch it on in Admin → Plugins.
+Two plugins ship with xepress as worked examples; switch them on in Admin → Plugins:
+- `plugins/world-clock`: a component, settings, an admin page, a script that keeps the clocks ticking.
+- `plugins/magic-cards`: Magic: The Gathering from Scryfall: an API with caching, two components (a card, a
+  decklist), public routes, an editor toolbar button, a content filter (`[[Card name]]`), hover pictures on the site.
 
 ## A plugin
 
@@ -67,15 +70,24 @@ $api->Component('clock', 'World clock', [
 
 - Owners put it **in an article or a page** with the editor's 🧩 **Component** button (as many as they like, each with
   its own values; double-click one to change it), and **in any theme region** under Appearance → Layout.
+- **The editor draws it for real**, from your template, as the site will (so load your component's CSS with
+  `EditorAsset` as well as `SiteAsset`). Clicking one gives the owner its toolbar: **where it sits** (its own line,
+  centred, left or right with the text around it, or side by side with the next one), **how wide** (its own width,
+  ¼, ⅓, ½, ⅔, full: of the text column), move up/down, add another next to it, change, remove. xepress does the
+  placing (public/assets/components.css), so your component should simply fill the width it's given: no outer
+  margins, no floats of its own. `:is(.xp-component, figure.xp-embed):not(.xp-width-auto) .my-thing` targets it when
+  the owner chose a width.
 - The fields are the same as theme settings (`text`, `textarea`, `html`, `url`, `links`, `color`, `select`,
   `toggle`, `number`, `image`, `font`: see themes/default/README.md). Whatever an owner enters is checked against
   them before your template sees it.
 - `components/clock.html` draws it, with each field's value (`{zone}`), whatever your callback returns (`{time}`),
   `{id}` (unique on the page) and `{plugin[assets]}`. It's compiled into every theme's build by the admin compiler, so
   it's as fast as the theme itself.
-- In the text, a component is stored as a placeholder (`<figure class="xp-embed" data-embed="my-plugin/clock"
-  data-config="…">`). Switch the plugin off and the components disappear from the site; the articles keep their
-  places for them, so switching it back on brings them back.
+- In the text, a component is stored as an empty placeholder (`<figure class="xp-embed xp-place-left xp-width-33"
+  data-embed="my-plugin/clock" data-config="…"></figure>`). Switch the plugin off and the components disappear from
+  the site; the articles keep their places for them, so switching it back on brings them back.
+- Values are escaped in templates. To print markup you built (mana symbols, say), escape what came from outside
+  yourself and return `$api->Html($markup)` from your data callback.
 
 ### Settings and storage
 
@@ -131,8 +143,10 @@ if ($r['ok']) { $card = $r['json']; }
 $api->Http()->Post('https://shop.example/api/orders', ['id' => 1], ['headers' => ['Authorization' => 'Bearer …']]);
 ```
 
-Every call returns `ok`, `status`, `body`, `json`, `headers`, `error`, `cached`, and never throws. GETs with `cache`
-are kept on disk for that many seconds: be kind to other people's APIs.
+Every call returns `ok`, `status`, `body`, `json`, `headers`, `error`, `cached`, and never throws. With `cache`,
+answers are kept on disk for that many seconds ("not found" ones for at most an hour; errors never): be kind to other
+people's APIs. POSTs that only read (a search, a lookup of many things at once, like Scryfall's `/cards/collection`)
+can be cached the same way, by address and body.
 
 ### Scripts, styles, the editor, filters
 
@@ -193,10 +207,6 @@ querying the users table) won't be listed in a plugin directory.
 
 ## Plans
 
-- **Magic: The Gathering** (the next example): a "card" component (a card's image, price and legality from
-  Scryfall, cached), an editor button that turns a card name into a card link, and a site script that shows the full
-  card when a visitor hovers a link. Everything it needs is above: `Component`, `Http()->Get(…, ['cache' => …])`,
-  `EditorAsset`, `SiteAsset`, `Settings`.
 - A plugin's own database tables (patches applied with the plugin, like xepress's own `database/`).
 - Pages made by plugins (a shop, a gallery) and blocks inside pages.
 - A shared directory to find plugins and themes, with authors' signatures.

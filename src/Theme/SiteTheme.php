@@ -222,7 +222,7 @@ final class SiteTheme
             'slug' => $theme->slug,
             'version' => $theme->version,
             'assets' => $request->Url("/theme/$theme->slug/" . $this->themes->AssetVersion($theme->slug)),
-            'style' => View::Html($this->Style($theme, $values) . $this->PluginHead()),
+            'style' => View::Html($this->Style($theme, $values) . $this->PluginHead($request)),
         ];
 
         $layout = [];
@@ -268,11 +268,13 @@ final class SiteTheme
      * What enabled plugins add to every page's <head> (their site styles and scripts, and the "head" filter). It
      * rides along in {theme[style]}, which every theme prints in its <head>.
      */
-    private function PluginHead(): string
+    private function PluginHead(Request $request): string
     {
         if ($this->plugins === null)
             return '';
-        return "\n" . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');
+        $components = $request->assetBase . \Xepress\Content\Embeds::STYLESHEET . '?v=' . @filemtime(dirname(__DIR__, 2) . '/public' . \Xepress\Content\Embeds::STYLESHEET);
+        return "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($components, ENT_QUOTES) . '">'
+            . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');
     }
 
     /** A block with every key a template might read, so templates never hit a missing value. */

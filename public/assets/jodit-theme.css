@@ -97,14 +97,31 @@
 .jodit-toolbar-button_xp_unpublish .jodit-toolbar-button__button:hover { filter: brightness(1.1); }
 .jodit-toolbar-button_xp_publish, .jodit-toolbar-button_xp_save, .jodit-toolbar-button_xp_unpublish, .jodit-toolbar-button_xp_draft { margin: 0 2px; }
 
-/* Plugin components in the text: a labelled box (the site shows the real component). */
-.jodit-wysiwyg figure.xp-embed { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; margin: .8em 0; padding: .7em 1em; cursor: pointer; user-select: none;
-    border: 2px dashed color-mix(in srgb, var(--bulma-link) 60%, transparent); border-radius: var(--bulma-radius); background: color-mix(in srgb, var(--bulma-link) 8%, var(--bulma-scheme-main));
+/* Plugin components in the text (placement and width: components.css). Drawn as on the site; a labelled box until
+   the drawing arrives or when the plugin is off. Clicking one outlines it and opens its toolbar (.xp-embed-bar). */
+.jodit-wysiwyg figure.xp-embed { position: relative; cursor: pointer; user-select: none; border-radius: var(--bulma-radius);
+    outline: 2px dashed transparent; outline-offset: 3px; transition: outline-color .12s; }
+.jodit-wysiwyg figure.xp-embed:not(.xp-embed-drawn) { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; padding: .7em 1em;
+    border: 2px dashed color-mix(in srgb, var(--bulma-link) 60%, transparent); background: color-mix(in srgb, var(--bulma-link) 8%, var(--bulma-scheme-main));
     color: var(--bulma-text-strong); font-size: .95rem; line-height: 1.3; }
-.jodit-wysiwyg figure.xp-embed:hover { border-style: solid; }
+.jodit-wysiwyg figure.xp-embed.xp-place-inline:not(.xp-embed-drawn) { display: inline-flex; }
+.jodit-wysiwyg figure.xp-embed:hover { outline-color: color-mix(in srgb, var(--bulma-link) 55%, transparent); }
+.jodit-wysiwyg figure.xp-embed.xp-embed-selected { outline: 2px solid var(--bulma-link); }
+.jodit-wysiwyg .xp-embed-preview { pointer-events: none; }
 .jodit-wysiwyg .xp-embed-icon { font-size: 1.3em; }
 .jodit-wysiwyg .xp-embed-summary { color: var(--bulma-text); }
 .jodit-wysiwyg .xp-embed-hint { margin-left: auto; font-size: .75em; color: var(--xp-muted); }
+.xp-embed-bar { position: fixed; z-index: 100015; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 8px;
+    background: var(--bulma-scheme-main); border: 1px solid var(--bulma-border); box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+.xp-embed-bar[hidden] { display: none; }
+.xp-embed-bar button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
+    background: none; color: var(--bulma-text-strong); }
+.xp-embed-bar button svg { width: 18px; height: 18px; fill: currentColor; }
+.xp-embed-bar button:hover { background: var(--bulma-scheme-main-ter); }
+.xp-embed-bar button.is-active, .xp-embed-bar button.is-active:hover { background: var(--bulma-link); color: var(--bulma-link-invert, #fff); }
+.xp-embed-bar button.is-danger { color: var(--xp-danger-text); }
+.xp-embed-bar select { height: 30px; border: 1px solid var(--bulma-border); border-radius: 6px; background: var(--bulma-scheme-main); color: var(--bulma-text-strong); font: inherit; font-size: .85rem; padding: 0 .3rem; }
+.xp-embed-bar-sep { width: 1px; height: 20px; margin: 0 3px; background: var(--bulma-border); }
 .jodit-toolbar-button_xp_component svg { fill: var(--bulma-link) !important; stroke: none !important; }
 .xp-component-modal { z-index: 100020; }
 .xp-component-modal .modal-card { width: min(560px, 96vw); }

@@ -1,0 +1,26 @@
+<figure class="mtg-box mtg-show-{show} mtg-size-{size}" id="{id}">
+    <if cond="{found}">
+        <if not cond="{show}" eq="text">
+            <a class="mtg-box-images" href="{uri}" target="_blank" rel="noopener noreferrer" title="{name} on Scryfall">
+                <foreach collection="{images}" as="image"><img src="{image[src]}" alt="{image[alt]}" loading="lazy" width="488" height="680"></foreach>
+            </a>
+        </if>
+        <if not cond="{show}" eq="image">
+            <div class="mtg-box-text">
+                <foreach collection="{faces}" as="face">
+                    <div class="mtg-face">
+                        <p class="mtg-face-head"><a class="mtg-card" href="{uri}" target="_blank" rel="noopener noreferrer">{face[name]}</a> <span class="mtg-mana">{face[mana]}</span></p>
+                        <p class="mtg-type">{face[type]}</p>
+                        <div class="mtg-oracle">{face[text]}</div>
+                        <if cond="{face[flavor]}"><p class="mtg-flavor">{face[flavor]}</p></if>
+                        <if cond="{face[stats]}"><p class="mtg-stats">{face[stats]}</p></if>
+                    </div>
+                </foreach>
+                <p class="mtg-meta">{set_name} · {rarity}<if cond="{artist}"> · Illustrated by {artist}</if><if cond="{cost}"> · <strong class="mtg-price">{cost}</strong></if></p>
+            </div>
+        </if>
+        <if cond="{caption}"><figcaption>{caption}</figcaption></if>
+    <else />
+        <p class="mtg-missing">🃏 <if cond="{name}">Scryfall doesn't know a card called “{name}”.<else />Choose a card.</if></p>
+    </if>
+</figure>
