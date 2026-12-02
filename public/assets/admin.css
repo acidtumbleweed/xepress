@@ -342,3 +342,23 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .role-tag { font-weight: 600; }
 .role-list dt { font-weight: 700; }
 .role-list dd { margin: 0 0 .6rem; color: var(--xp-muted); }
+
+/* Email designs and Messages */
+.email-item + .email-item { margin-top: .9rem; }
+.email-preview { overflow: hidden; }
+.email-preview-subject { padding: .6rem 1rem; border-bottom: 1px solid var(--bulma-border); color: var(--xp-muted); min-height: 2.2rem; }
+.email-preview iframe { display: block; width: 100%; height: 640px; border: 0; background: #fff; }
+.contact-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-reply { border-left: 3px solid var(--bulma-primary); }
+.tag.message-status { background: var(--bulma-scheme-main-ter); color: var(--bulma-text-strong); }
+.tag.message-status.is-new { background: var(--bulma-primary); color: var(--bulma-primary-invert); }
+.tag.message-status.is-answered { background: var(--bulma-success); color: var(--bulma-success-invert); }
+.columns form > .box { margin-bottom: 1.5rem; }
+/* Ten menu items: tighter on narrower desktops so the bar never runs off the screen. */
+@media (min-width: 1024px) and (max-width: 1340px) {
+    .admin-nav .navbar-start .navbar-item { padding-left: .5rem; padding-right: .5rem; }
+    .admin-nav .navbar-end .navbar-item { padding-left: .4rem; padding-right: .4rem; }
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+    .admin-nav .navbar-start .navbar-item { font-size: .9rem; padding-left: .4rem; padding-right: .4rem; }
+}

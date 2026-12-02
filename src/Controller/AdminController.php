@@ -8,6 +8,7 @@ use Xepress\Http\Response;
 use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\MediaRepository;
+use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Repository\UserRepository;
 use Xepress\Security\Auth;
@@ -36,6 +37,7 @@ final class AdminController
         private readonly View $view,
         private readonly MediaRepository $media,
         private readonly ?CategoryRepository $categories = null,
+        private readonly ?PageRepository $pages = null,
     ) {}
 
     // region Articles
@@ -271,6 +273,12 @@ final class AdminController
             'accountUrl' => $request->Url('/account'),
             'errors' => $errors,
             'action' => $request->Url('/admin/settings'),
+            'contactPages' => array_merge([['value' => '', 'text' => 'None: no contact form', 'selected' => ($form['contact_page'] ?? '') === '']],
+                array_map(fn(array $p) => ['value' => (string)$p['id'], 'text' => $p['title'], 'selected' => (string)$p['id'] === (string)($form['contact_page'] ?? '')], $this->pages?->Published() ?? [])),
+            'messagesUrl' => $request->Url('/admin/messages'),
+            'emailUrl' => $this->auth->Can('mail.templates') ? $request->Url('/admin/email') : null,
+            'tabs' => EmailController::Tabs($request, $this->auth),
+            'tabCurrent' => $request->Url('/admin/settings'),
         ], $errors === [] ? 200 : 422);
     }
 
@@ -284,6 +292,7 @@ final class AdminController
             'tagline' => $request->Input('tagline'),
             'per_page' => $request->Input('per_page'),
             'registration' => $request->Input('registration') === 'open' ? 'open' : 'closed',
+            'contact_page' => ctype_digit($request->Input('contact_page')) ? $request->Input('contact_page') : '',
         ];
         $errors = [];
         if ($form['title'] === '')

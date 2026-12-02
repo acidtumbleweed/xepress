@@ -1,6 +1,12 @@
 <auth-layout title="Your account" width="6" brand="{site[title]}">
     <flash-message />
     <form-errors errors="{errors}" />
+    <if cond="{unverified}">
+        <div class="notification is-warning account-verify">
+            <p class="mb-2"><strong>Please confirm your email.</strong> We sent a link to {me[email]}: click it to show the address is yours.</p>
+            <form method="post" action="{verifyAction}"><csrf-field /><bulma-button type="submit" size="small">Send the link again</bulma-button></form>
+        </div>
+    </if>
 
     <div class="account-head">
         <if cond="{avatar}"><img class="account-avatar" src="{avatar}" alt=""><else /><span class="account-avatar is-initials" aria-hidden="true">{initials}</span></if>
@@ -31,7 +37,7 @@
             <input class="input" type="file" name="avatar" accept="image/jpeg,image/png,image/gif,image/webp">
         </bulma-field>
         <if cond="{avatar}"><label class="checkbox mb-4"><input type="checkbox" name="remove_avatar" value="1"> Remove my picture</label></if>
-        <bulma-field label="Email" help="To sign in; never shown. To change it, enter your current password below.">
+        <bulma-field label="Email" help="{emailHelp}">
             <bulma-input type="email" name="email" value="{form[email]}" autocomplete="email" maxlength="190" required />
         </bulma-field>
         <bulma-field label="Current password" help="Only needed to change your email.">

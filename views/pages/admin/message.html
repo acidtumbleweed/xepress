@@ -1,0 +1,47 @@
+<admin-layout title="Messages">
+    <p class="mb-2"><a href="{backUrl}">← Messages</a></p>
+    <div class="page-head">
+        <div>
+            <bulma-title size="3" class="mb-1">{message[subject]}</bulma-title>
+            <p class="xp-muted-text is-size-7">From <strong>{message[name]}</strong> &lt;{message[email]}&gt;<if cond="{message[member]}"> (a member)</if> · {message[date]} {message[time]} · <span class="tag message-status is-{message[status]}">{message[statusLabel]}</span></p>
+        </div>
+    </div>
+    <form-errors errors="{errors}" />
+
+    <div class="box contact-text">{message[body]}</div>
+
+    <foreach collection="{replies}" as="r">
+        <div class="box message-reply">
+            <p class="is-size-7 xp-muted-text mb-2"><strong>{r[author]}</strong> answered · {r[date]}<if cond="{r[sent]}" not> · not sent</if></p>
+            <div class="contact-text">{r[body]}</div>
+        </div>
+    </foreach>
+
+    <div class="box">
+        <bulma-subtitle size="5">Answer</bulma-subtitle>
+        <if cond="{mail}">
+            <form method="post" action="{replyAction}">
+                <csrf-field />
+                <bulma-field label="Your answer" help="Sent to {message[email]} from {from}, with their message quoted underneath. Replies to it come back to that address."><bulma-textarea name="body" rows="8" required>{draft}</bulma-textarea></bulma-field>
+                <bulma-button type="submit" color="primary">Send the answer</bulma-button>
+            </form>
+        <else />
+            <p class="xp-muted-text">The site can't send email yet (<a href="{emailSettingsUrl}">Settings → Email</a>). Answer from your own mailbox, then mark the message answered.</p>
+        </if>
+    </div>
+
+    <div class="is-flex is-flex-wrap-wrap is-align-items-center" style="gap: .75rem">
+        <form method="post" action="{statusAction}" class="is-flex" style="gap: .5rem">
+            <csrf-field />
+            <div class="select is-small"><select name="status" aria-label="Status">
+                <foreach collection="{statuses}" as="s"><if cond="{s[current]}"><option value="{s[value]}" selected>{s[text]}</option><else /><option value="{s[value]}">{s[text]}</option></if></foreach>
+            </select></div>
+            <button class="button is-small">Mark</button>
+        </form>
+        <form method="post" action="{deleteAction}" data-confirm="Delete this message and its answers for good?">
+            <csrf-field />
+            <button class="button is-small is-danger is-outlined">Delete</button>
+        </form>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

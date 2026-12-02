@@ -39,3 +39,27 @@
     .xp-place-inline.xp-width-50, .xp-place-inline.xp-width-66 { width: 100%; margin-right: 0; }
 }
 .xp-place-left.xp-width-100, .xp-place-right.xp-width-100 { margin-left: 0; margin-right: 0; }
+
+/* The contact form (ContactController::FormHtml), after the contact page's text. It takes the theme's type and
+   colours: borders and fields are drawn from the text colour. */
+.xp-contact { margin: 2em 0; max-width: 40em; }
+.xp-contact-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1em; }
+@media (max-width: 600px) { .xp-contact-row { grid-template-columns: 1fr; } }
+.xp-contact-field { margin: 0 0 1em; }
+.xp-contact-field label { display: block; font-weight: 600; margin-bottom: .3em; }
+.xp-contact input, .xp-contact textarea {
+    width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: transparent;
+    padding: .55em .7em; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 6px;
+}
+.xp-contact input:focus, .xp-contact textarea:focus { outline: 2px solid color-mix(in srgb, currentColor 60%, transparent); outline-offset: 1px; }
+.xp-contact textarea { resize: vertical; min-height: 8em; }
+.xp-contact-send {
+    font: inherit; font-weight: 600; cursor: pointer; padding: .6em 1.6em; border-radius: 6px;
+    border: 1px solid currentColor; background: transparent; color: inherit;
+}
+.xp-contact-send:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.xp-contact-errors { border-left: 3px solid #c2183f; padding: .5em 1em; margin-bottom: 1em; background: color-mix(in srgb, #c2183f 8%, transparent); }
+.xp-contact-errors ul { margin: 0; padding-left: 1.2em; }
+.xp-contact-sent { border-left: 3px solid #1a7f4b; padding: .75em 1em; background: color-mix(in srgb, #1a7f4b 8%, transparent); }
+.xp-contact-sent p { margin: 0; }
+.xp-contact-trap { position: absolute !important; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

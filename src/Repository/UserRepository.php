@@ -14,7 +14,7 @@ use Xepress\Security\Roles;
 final class UserRepository
 {
     private const COLUMNS = 'id, name, email, role, status, slug, bio, website, avatar_path, created_at, last_login_at, updated_at,
-        ban_reason, banned_until, banned_at, banned_by';
+        ban_reason, banned_until, banned_at, banned_by, email_verified_at';
 
     public const ACTIVE = 'active';
     public const BANNED = 'banned';
@@ -77,6 +77,15 @@ final class UserRepository
         $this->db->Run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), Clock::Now(), $id]);
     }
 
+    /** Marks the address as theirs (they clicked the link we sent), optionally changing it to $email first. */
+    public function Verified(int $id, ?string $email = null): void
+    {
+        if ($email !== null)
+            $this->db->Run('UPDATE users SET email = ?, email_verified_at = ?, updated_at = ? WHERE id = ?', [strtolower(trim($email)), Clock::Now(), Clock::Now(), $id]);
+        else
+            $this->db->Run('UPDATE users SET email_verified_at = ? WHERE id = ?', [Clock::Now(), $id]);
+    }
+
     public function SignedIn(int $id): void
     {
         $this->db->Run('UPDATE users SET last_login_at = ? WHERE id = ?', [Clock::Now(), $id]);
@@ -88,10 +97,14 @@ final class UserRepository
      */
     public function Update(int $id, array $fields): void
     {
-        $allowed = ['name', 'email', 'role', 'bio', 'website', 'avatar_path'];
+        $allowed = ['name', 'email', 'role', 'bio', 'website', 'avatar_path', 'email_verified_at'];
         $fields = array_intersect_key($fields, array_flip($allowed));
         if (isset($fields['email']))
+        {
             $fields['email'] = strtolower(trim($fields['email']));
+            if ($this->db->Value('SELECT email FROM users WHERE id = ?', [$id]) !== $fields['email'])
+                $fields['email_verified_at'] = null;   // a new address isn't confirmed yet
+        }
         if ($fields === [])
             return;
         $sets = implode(', ', array_map(fn($k) => "$k = ?", array_keys($fields)));
@@ -177,7 +190,7 @@ final class UserRepository
             array_push($params, $like, $like);
         }
         $rows = $this->db->All('SELECT u.id, u.name, u.email, u.role, u.status, u.slug, u.bio, u.website, u.avatar_path, u.created_at, u.last_login_at, u.updated_at,
-            u.ban_reason, u.banned_until, u.banned_at, u.banned_by,
+            u.ban_reason, u.banned_until, u.banned_at, u.banned_by, u.email_verified_at,
             (SELECT COUNT(*) FROM articles a WHERE a.author_id = u.id) AS articles
             FROM users u' . ($where === [] ? '' : ' WHERE ' . implode(' AND ', $where)) . ' ORDER BY u.name COLLATE NOCASE, u.id', $params);
         usort($rows, fn(array $a, array $b) => Roles::Rank($b['role']) <=> Roles::Rank($a['role']));

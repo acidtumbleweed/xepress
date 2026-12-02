@@ -29,6 +29,14 @@
         });
     });
 
+    // Installer: the mail server's fields show only when sending email is ticked.
+    document.querySelectorAll('[data-mail-toggle]').forEach(function (toggle) {
+        var fields = document.querySelector('[data-mail-fields]');
+        function show() { fields.hidden = !toggle.checked; }
+        toggle.addEventListener('change', show);
+        show();
+    });
+
     // endregion
 
     // region Confirmations

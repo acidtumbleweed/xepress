@@ -93,6 +93,7 @@ Every section is optional; leave out what you don't want to change.
 | `title`, `tagline` | Text. (At install, what's typed in the form wins over the file's title; its tagline wins when one is typed.) |
 | `per_page` | Articles per page on the home page, 1–100. |
 | `front_page` | A page's slug (from the file or already on the site). The page must be published. |
+| `contact_page` | A page's slug: the contact form is drawn after its text (Settings → Contact form). |
 
 ### theme
 

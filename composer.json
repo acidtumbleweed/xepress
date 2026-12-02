@@ -15,7 +15,8 @@
         "ext-pdo_sqlite": "*",
         "acidtumbleweed/phpxe": "dev-main",
         "symfony/html-sanitizer": "^7.1",
-        "ext-fileinfo": "*"
+        "ext-fileinfo": "*",
+        "symfony/mailer": "^7.1"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0"

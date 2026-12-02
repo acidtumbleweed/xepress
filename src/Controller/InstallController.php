@@ -37,7 +37,10 @@ final class InstallController
     {
         return $this->view->Render('install', [
             'errors' => $errors,
-            'old' => $old + ['title' => '', 'tagline' => '', 'name' => '', 'email' => '', 'content' => ''],
+            'old' => $old + ['title' => '', 'tagline' => '', 'name' => '', 'email' => '', 'content' => '', 'url' => $request->Origin(),
+                'mail_on' => '', 'host' => '', 'port' => '465', 'username' => '', 'noreply_address' => '', 'noreply_name' => '', 'contact_address' => '', 'contact_name' => ''],
+            'encryptions' => array_map(fn(string $k, string $l) => ['value' => $k, 'text' => $l, 'selected' => $k === ($old['encryption'] ?? 'ssl')],
+                array_keys(\Xepress\Mail\MailConfig::ENCRYPTIONS), \Xepress\Mail\MailConfig::ENCRYPTIONS),
             'problems' => $this->Problems(),
             'packs' => array_values(array_map(fn(array $p) => ['name' => $p['name'], 'title' => $p['title'], 'summary' => $p['summary'], 'chosen' => ($old['content'] ?? '') === $p['name']],
                 ContentPackage::Bundled($this->config->root))),
@@ -54,6 +57,12 @@ final class InstallController
             'name' => $request->Input('name'),
             'email' => $request->Input('email'),
             'content' => $request->Input('content'),
+            'url' => $request->Input('url'),
+            'mail_on' => $request->Input('mail_on') === '1' ? '1' : '',
+            'host' => $request->Input('host'), 'port' => $request->Input('port'), 'encryption' => $request->Input('encryption'),
+            'username' => $request->Input('username'),
+            'noreply_address' => $request->Input('noreply_address'), 'noreply_name' => $request->Input('noreply_name'),
+            'contact_address' => $request->Input('contact_address'), 'contact_name' => $request->Input('contact_name'),
         ];
         $password = $request->post['password'] ?? '';
         $confirm = $request->post['password_confirm'] ?? '';
@@ -71,6 +80,26 @@ final class InstallController
             $errors[] = 'Choose a password of at least 10 characters.';
         elseif ($password !== $confirm)
             $errors[] = 'The two passwords don\'t match.';
+        // The site's address (links in emails start with it) and, optionally, how it sends email. Both can be
+        // changed later in Admin → Settings → Email.
+        $origin = \Xepress\Mail\MailConfig::CleanOrigin($old['url']);
+        if ($old['url'] !== '' && $origin === '')
+            $errors[] = 'The site address should look like https://example.com.';
+        $mail = \Xepress\Mail\MailConfig::DEFAULTS;
+        if ($old['mail_on'] === '1')
+        {
+            [$mail, $mailErrors] = \Xepress\Mail\MailConfig::Check([
+                'transport' => 'smtp', 'host' => $old['host'], 'port' => $old['port'], 'encryption' => $old['encryption'],
+                'username' => $old['username'], 'password' => (string)($request->post['smtp_password'] ?? ''),
+                'noreply' => ['address' => $old['noreply_address'], 'name' => $old['noreply_name']],
+                // A password for the contact mailbox = it signs in as itself (hosts like Hostinger require that).
+                'contact' => ['address' => $old['contact_address'], 'name' => $old['contact_name'],
+                    'username' => ($request->post['contact_password'] ?? '') !== '' ? $old['contact_address'] : '', 'password' => (string)($request->post['contact_password'] ?? '')],
+            ], []);
+            $errors = array_merge($errors, $mailErrors);
+            if ($origin === '')
+                $errors[] = 'Enter the site\'s address: links in emails start with it.';
+        }
         $errors = array_merge($errors, $this->Problems());
 
         // Content to start with: a pack that comes with xepress, or a file of the owner's (docs/CONTENT.md).
@@ -91,7 +120,9 @@ final class InstallController
         $database = 'xepress-' . bin2hex(random_bytes(8)) . '.sqlite';
         $db = Database::Sqlite($this->config->storage . '/' . $database);
         Schema::Upgrade($db->Pdo(), $db->Driver());
-        $userId = (new UserRepository($db))->Create($old['name'], $old['email'], $password, \Xepress\Security\Roles::OWNER);
+        $users = new UserRepository($db);
+        $userId = $users->Create($old['name'], $old['email'], $password, \Xepress\Security\Roles::OWNER);
+        $users->Verified($userId);   // the owner's address is theirs: they typed it while installing
         (new SettingsRepository($db))->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
 
         $imported = null;
@@ -119,7 +150,7 @@ final class InstallController
             'database' => $database,
             'installed' => gmdate('Y-m-d H:i:s'),
             'version' => Config::VERSION,
-        ]);
+        ] + ($origin !== '' ? ['url' => $origin] : []) + ($old['mail_on'] === '1' ? ['mail' => $mail] : []));
         ($this->installed)($config);
 
         $this->session->Regenerate();

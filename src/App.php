@@ -5,6 +5,13 @@ namespace Xepress;
 use Xepress\Content\MediaStore;
 use Xepress\Content\Menu;
 use Xepress\Controller\AccountController;
+use Xepress\Controller\ContactController;
+use Xepress\Controller\EmailController;
+use Xepress\Mail\MailConfig;
+use Xepress\Mail\Mailer;
+use Xepress\Mail\Templates;
+use Xepress\Mail\Tokens;
+use Xepress\Repository\ContactRepository;
 use Xepress\Controller\AdminController;
 use Xepress\Controller\AppearanceController;
 use Xepress\Controller\ContentController;
@@ -146,9 +153,15 @@ final class App
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
             ['text' => 'People', 'url' => $request->Url('/admin/users'), 'can' => Roles::ForRoute('/admin/users')],
+            ['text' => 'Messages', 'url' => $request->Url('/admin/messages'), 'can' => Roles::ForRoute('/admin/messages')],
             ['text' => 'Tools', 'url' => $request->Url('/admin/tools'), 'can' => Roles::ForRoute('/admin/tools')],
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
         ], fn(array $item) => $auth->Can($item['can'])));
+        if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
+            foreach ($menu as &$item)
+                if ($item['can'] === 'messages')
+                    $item['text'] .= " ($new)";
+        unset($item);
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
             ->Share('accountUrl', $request->Url('/account'));
         // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
@@ -176,7 +189,7 @@ final class App
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
         $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
-            $media, $categories);
+            $media, $categories, $pages);
         $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view);
         $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
             $auth, $csrf, $this->session, $view);
@@ -189,7 +202,13 @@ final class App
         $pluginDirectory = new PluginRepository($db);
         $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
         $mediaStore = new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads);
-        $account = new AccountController($users, $settings, $auth, $csrf, $this->session, $view, new RateLimit($db), $mediaStore, new AdminLog($db), $registry);
+        // Email (storage/config.php 'mail'; links start with config 'url', never the request's Host header).
+        $mailTemplates = new Templates($settings);
+        $mailer = new Mailer(MailConfig::From($this->config), $mailTemplates, $settings, $db, $this->config->storage, MailConfig::Origin($this->config), $request->base);
+        $account = new AccountController($users, $settings, $auth, $csrf, $this->session, $view, new RateLimit($db), $mediaStore, new AdminLog($db), $registry, $mailer, new Tokens($db));
+        $contact = new ContactController(new ContactRepository($db), $settings, $pages, $auth, $csrf, $this->session, $view, new RateLimit($db), $mailer);
+        $site->contactForm = fn(Request $r) => $contact->FormHtml($r);
+        $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry);
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
 
@@ -207,6 +226,28 @@ final class App
             ->Post('/account', fn() => $account->SaveAccount($request))
             ->Post('/account/password', fn() => $account->ChangePassword($request))
             ->Post('/account/delete', fn() => $account->Delete($request))
+            ->Get('/verify/{token}', fn(array $p) => $account->Verify($request, $p['token']))
+            ->Post('/account/verify', fn() => $account->ResendVerify($request))
+            ->Get('/forgot', fn() => $account->ForgotForm($request))
+            ->Post('/forgot', fn() => $account->Forgot($request))
+            ->Get('/reset/{token}', fn(array $p) => $account->ResetForm($request, $p['token']))
+            ->Post('/reset/{token}', fn(array $p) => $account->Reset($request, $p['token']))
+            ->Post('/contact', fn() => $contact->Send($request))
+            ->Get('/admin/messages', fn() => $contact->Index($request))
+            ->Get('/admin/messages/{id}', fn(array $p) => $contact->Show($request, (int)$p['id']))
+            ->Post('/admin/messages/{id}/reply', fn(array $p) => $contact->Reply($request, (int)$p['id']))
+            ->Post('/admin/messages/{id}/status', fn(array $p) => $contact->Status($request, (int)$p['id']))
+            ->Post('/admin/messages/{id}/delete', fn(array $p) => $contact->Delete($request, (int)$p['id']))
+            ->Get('/admin/email', fn() => $email->Designs($request))
+            ->Post('/admin/email/design', fn() => $email->SaveDesign($request))
+            ->Post('/admin/email/preview', fn() => $email->Preview($request))
+            ->Get('/admin/email/{key}', fn(array $p) => $email->Edit($request, $p['key']))
+            ->Post('/admin/email/{key}', fn(array $p) => $email->Save($request, $p['key']))
+            ->Post('/admin/email/{key}/reset', fn(array $p) => $email->Reset($request, $p['key']))
+            ->Post('/admin/email/{key}/test', fn(array $p) => $email->TestTemplate($request, $p['key']))
+            ->Get('/admin/settings/email', fn() => $email->Server($request))
+            ->Post('/admin/settings/email', fn() => $email->SaveServer($request))
+            ->Post('/admin/settings/email/test', fn() => $email->Test($request))
             ->Get('/admin/login', fn() => Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode('/admin')))
             ->Post('/admin/login', fn() => $account->SignIn($request))
             ->Post('/admin/logout', fn() => $account->SignOut($request))

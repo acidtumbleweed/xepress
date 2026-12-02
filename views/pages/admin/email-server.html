@@ -1,0 +1,99 @@
+<admin-layout title="Settings">
+    <bulma-title size="3">Settings</bulma-title>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <form-errors errors="{errors}" />
+
+    <div class="columns">
+        <div class="column is-7">
+            <form method="post" action="{action}" novalidate autocomplete="off">
+                <csrf-field />
+                <bulma-box>
+                    <bulma-subtitle size="5">How the site sends email</bulma-subtitle>
+                    <p class="mb-3 xp-muted-text is-size-7">Confirming new accounts, resetting passwords and answering contact messages need email. These settings are kept in storage/config.php on the server, not in the database.</p>
+                    <div class="field">
+                        <foreach collection="{transports}" as="t">
+                            <label class="radio is-block mb-1"><if cond="{t[checked]}"><input type="radio" name="transport" value="{t[value]}" checked><else /><input type="radio" name="transport" value="{t[value]}"></if> {t[text]}</label>
+                        </foreach>
+                    </div>
+                    <bulma-field label="Site address" help="Links in emails start with this, like https://example.com. Use the address people visit, with https."><bulma-input name="url" value="{form[url]}" placeholder="https://example.com" required /></bulma-field>
+                </bulma-box>
+
+                <bulma-box>
+                    <bulma-subtitle size="5">Mail server</bulma-subtitle>
+                    <p class="mb-3 xp-muted-text is-size-7">Your host's SMTP details. For Hostinger: smtp.hostinger.com, port 465, SSL/TLS, the full address as the user name and that mailbox's password.</p>
+                    <div class="columns is-variable is-2">
+                        <div class="column is-8"><bulma-field label="Server"><bulma-input name="host" value="{form[host]}" placeholder="smtp.hostinger.com" /></bulma-field></div>
+                        <div class="column is-4"><bulma-field label="Port"><bulma-input type="number" name="port" value="{form[port]}" min="1" max="65535" /></bulma-field></div>
+                    </div>
+                    <div class="field"><label class="label" for="mail-enc">Encryption</label>
+                        <div class="control"><div class="select is-fullwidth"><select id="mail-enc" name="encryption">
+                            <foreach collection="{encryptions}" as="e"><if cond="{e[selected]}"><option value="{e[value]}" selected>{e[text]}</option><else /><option value="{e[value]}">{e[text]}</option></if></foreach>
+                        </select></div></div>
+                    </div>
+                    <bulma-field label="User name" help="Usually the full address of the mailbox that sends (the no-reply one)."><bulma-input name="username" value="{form[username]}" autocomplete="off" /></bulma-field>
+                    <if cond="{hasPassword}">
+                        <bulma-field label="Mailbox password" help="Saved. Leave it empty to keep it; type a new one to change it."><bulma-input type="password" name="smtp_password" autocomplete="new-password" placeholder="••••••••" /></bulma-field>
+                    <else />
+                        <bulma-field label="Mailbox password"><bulma-input type="password" name="smtp_password" autocomplete="new-password" /></bulma-field>
+                    </if>
+                </bulma-box>
+
+                <bulma-box>
+                    <bulma-subtitle size="5">Who emails come from</bulma-subtitle>
+                    <p class="mb-3 xp-muted-text is-size-7">Only these two addresses appear in the site's emails. Keep your own personal address out of here.</p>
+                    <div class="columns is-variable is-2 mb-0">
+                        <div class="column is-7"><bulma-field label="No-reply address" help="Confirmation links, password resets, notices."><bulma-input type="email" name="noreply_address" value="{form[noreply_address]}" placeholder="noreply@example.com" /></bulma-field></div>
+                        <div class="column is-5"><bulma-field label="Its name" help="Empty: the site's title."><bulma-input name="noreply_name" value="{form[noreply_name]}" maxlength="100" /></bulma-field></div>
+                    </div>
+                    <div class="columns is-variable is-2">
+                        <div class="column is-7"><bulma-field label="Contact address" help="Answers to contact messages come from it (people can reply), and new messages are announced to it."><bulma-input type="email" name="contact_address" value="{form[contact_address]}" placeholder="contact@example.com" /></bulma-field></div>
+                        <div class="column is-5"><bulma-field label="Its name"><bulma-input name="contact_name" value="{form[contact_name]}" maxlength="100" /></bulma-field></div>
+                    </div>
+                    <p class="label mt-2">The contact mailbox's own login</p>
+                    <p class="xp-muted-text is-size-7 mb-3">Some hosts (Hostinger among them) only let a mailbox send as itself. Give the contact mailbox's login here and answers go out through it; leave it empty to send everything through the login above.</p>
+                    <div class="columns is-variable is-2">
+                        <div class="column is-6"><bulma-field label="User name"><bulma-input name="contact_username" value="{form[contact_username]}" autocomplete="off" placeholder="contact@example.com" /></bulma-field></div>
+                        <div class="column is-6"><if cond="{hasContactPassword}"><bulma-field label="Password" help="Saved. Empty keeps it."><bulma-input type="password" name="contact_password" autocomplete="new-password" placeholder="••••••••" /></bulma-field><else /><bulma-field label="Password"><bulma-input type="password" name="contact_password" autocomplete="new-password" /></bulma-field></if></div>
+                    </div>
+                </bulma-box>
+
+                <if cond="{confirmed}" not>
+                    <bulma-box>
+                        <bulma-field label="Your password" help="To change where the site's emails and their links go."><bulma-input type="password" name="password" autocomplete="current-password" required /></bulma-field>
+                    </bulma-box>
+                </if>
+                <bulma-button type="submit" color="primary">Save email settings</bulma-button>
+            </form>
+        </div>
+
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">Send a test</bulma-subtitle>
+                <if cond="{enabled}">
+                    <form method="post" action="{testAction}">
+                        <csrf-field />
+                        <bulma-field label="Send it to"><bulma-input type="email" name="to" required placeholder="you@example.com" /></bulma-field>
+                        <bulma-button type="submit">Send a test email</bulma-button>
+                    </form>
+                <else />
+                    <p class="xp-muted-text">Email is off. Save the settings, then send yourself a test.</p>
+                </if>
+                <p class="mt-3 is-size-7">What each email says and how it looks: <a href="{templatesUrl}">Email designs</a>.</p>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">Recently sent</bulma-subtitle>
+                <foreach collection="{log}" as="l">
+                    <is_first><table class="table is-fullwidth is-narrow is-size-7"><tbody></is_first>
+                    <tr>
+                        <td>{l[when]}</td>
+                        <td>{l[what]}<br><span class="xp-muted-text">{l[to]}</span><if cond="{l[ok]}" not><br><span class="has-text-danger">{l[error]}</span></if></td>
+                        <td><if cond="{l[ok]}"><span class="tag is-success">Sent</span><else /><span class="tag is-danger">Failed</span></if></td>
+                    </tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted-text is-size-7">Nothing yet.</p>
+                </foreach>
+            </bulma-box>
+        </div>
+    </div>
+</admin-layout>

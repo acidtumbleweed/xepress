@@ -34,6 +34,38 @@
             </bulma-column>
         </bulma-columns>
 
+        <h2 class="subtitle is-6 mt-5 mb-3">Email <span class="has-text-weight-normal is-size-7">(optional: you can set it up later in Settings → Email)</span></h2>
+        <bulma-field label="Site address" help="Where people will visit the site. Links in emails start with it.">
+            <bulma-input name="url" value="{old[url]}" placeholder="https://example.com" />
+        </bulma-field>
+        <div class="field">
+            <label class="checkbox"><if cond="{old[mail_on]}"><input type="checkbox" name="mail_on" value="1" checked data-mail-toggle><else /><input type="checkbox" name="mail_on" value="1" data-mail-toggle></if>
+                Send email through my mail server (confirming accounts, password resets, answering contact messages)</label>
+        </div>
+        <div class="install-mail" data-mail-fields>
+            <p class="help mb-3">Your host's SMTP details. For Hostinger: smtp.hostinger.com, port 465, SSL/TLS, the mailbox's full address and password.</p>
+            <bulma-columns>
+                <bulma-column><bulma-field label="Mail server"><bulma-input name="host" value="{old[host]}" placeholder="smtp.hostinger.com" /></bulma-field></bulma-column>
+                <div class="column is-3"><bulma-field label="Port"><bulma-input type="number" name="port" value="{old[port]}" /></bulma-field></div>
+            </bulma-columns>
+            <div class="field"><label class="label" for="install-enc">Encryption</label>
+                <div class="control"><div class="select is-fullwidth"><select id="install-enc" name="encryption">
+                    <foreach collection="{encryptions}" as="e"><if cond="{e[selected]}"><option value="{e[value]}" selected>{e[text]}</option><else /><option value="{e[value]}">{e[text]}</option></if></foreach>
+                </select></div></div>
+            </div>
+            <bulma-columns>
+                <bulma-column><bulma-field label="User name"><bulma-input name="username" value="{old[username]}" autocomplete="off" placeholder="noreply@example.com" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="Mailbox password"><bulma-input type="password" name="smtp_password" autocomplete="new-password" /></bulma-field></bulma-column>
+            </bulma-columns>
+            <bulma-columns>
+                <bulma-column><bulma-field label="No-reply address" help="Sends links nobody answers."><bulma-input type="email" name="noreply_address" value="{old[noreply_address]}" placeholder="noreply@example.com" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="Contact address" help="Answers people can reply to."><bulma-input type="email" name="contact_address" value="{old[contact_address]}" placeholder="contact@example.com" /></bulma-field></bulma-column>
+            </bulma-columns>
+            <bulma-field label="Contact mailbox password" help="Optional. If your host only lets a mailbox send as itself (Hostinger does), give the contact mailbox's password so answers can go out from it.">
+                <bulma-input type="password" name="contact_password" autocomplete="new-password" />
+            </bulma-field>
+        </div>
+
         <h2 class="subtitle is-6 mt-5 mb-3">Start with</h2>
         <div class="field install-content" data-install-content>
             <label class="radio install-choice">

@@ -1,0 +1,13 @@
+<auth-layout title="Choose a new password" width="4" brand="{site[title]}">
+    <form-errors errors="{errors}" />
+    <form method="post" action="{action}" novalidate data-password-form>
+        <csrf-field />
+        <bulma-field label="New password" help="At least {minimum} characters.">
+            <bulma-input type="password" name="password" autocomplete="new-password" minlength="{minimum}" required autofocus data-password />
+        </bulma-field>
+        <bulma-field label="Repeat the new password">
+            <bulma-input type="password" name="password_confirm" autocomplete="new-password" required data-password-confirm />
+        </bulma-field>
+        <bulma-button type="submit" color="primary" fullwidth>Save my new password</bulma-button>
+    </form>
+</auth-layout>

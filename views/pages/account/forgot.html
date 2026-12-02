@@ -1,0 +1,19 @@
+<auth-layout title="Forgot your password?" width="4" brand="{site[title]}">
+    <if cond="{mail}">
+        <if cond="{message}">
+            <bulma-notification color="info" light>{message}</bulma-notification>
+        <else />
+            <p class="mb-4">Enter your account's email and we'll send you a link to choose a new password.</p>
+        </if>
+        <form method="post" action="{action}" novalidate>
+            <csrf-field />
+            <bulma-field label="Email">
+                <bulma-input type="email" name="email" value="{email}" autocomplete="email" required autofocus />
+            </bulma-field>
+            <bulma-button type="submit" color="primary" fullwidth>Send me a link</bulma-button>
+        </form>
+    <else />
+        <p>This site can't send email yet, so it can't send you a link. Ask the site's owner to set a new password for you.</p>
+    </if>
+    <p class="mt-4 has-text-centered"><a href="{signinUrl}">← Back to signing in</a></p>
+</auth-layout>

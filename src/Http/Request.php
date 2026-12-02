@@ -24,6 +24,7 @@ final class Request
         public readonly bool $secure = false,
         public readonly string $ip = '',
         public readonly array $files = [],
+        public readonly string $host = '',
     ) {}
 
     public static function FromGlobals(): self
@@ -56,6 +57,7 @@ final class Request
             ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off',
             $_SERVER['REMOTE_ADDR'] ?? '',
             self::Files($_FILES),
+            strtolower((string)preg_replace('/[^A-Za-z0-9.:\[\]-]/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))),
         );
     }
 
@@ -109,6 +111,15 @@ final class Request
     {
         $value = $this->query[$name] ?? $default;
         return is_string($value) ? $value : $default;
+    }
+
+    /**
+     * The address this request came to (scheme and host), as the browser said: only a suggestion (the installer's
+     * default for the site's address). Never build emailed links from it: use the configured address (Mailer::Link).
+     */
+    public function Origin(): string
+    {
+        return $this->host === '' ? '' : ($this->secure ? 'https' : 'http') . '://' . $this->host;
     }
 
     /** An absolute-path URL for an app route, e.g. Url('/admin') => "/blog/index.php/admin". */

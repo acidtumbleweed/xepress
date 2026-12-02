@@ -1,0 +1,51 @@
+<admin-layout title="Settings">
+    <bulma-title size="3">Settings</bulma-title>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <if cond="{enabled}" not>
+        <div class="notification is-warning">The site can't send email yet<if cond="{serverUrl}">: set it up in <a href="{serverUrl}">Settings → Email</a></if>. You can still design the emails.</div>
+    </if>
+
+    <div class="columns">
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">The emails</bulma-subtitle>
+                <foreach collection="{emails}" as="e">
+                    <div class="email-item">
+                        <p><a class="has-text-weight-semibold" href="{e[url]}">{e[label]}</a><if cond="{e[customised]}"> <span class="tag">your words</span></if></p>
+                        <p class="is-size-7 xp-muted-text">{e[about]} From the {e[from]}.</p>
+                    </div>
+                </foreach>
+            </bulma-box>
+
+            <form method="post" action="{action}" data-email-design>
+                <csrf-field />
+                <bulma-box>
+                    <bulma-subtitle size="5">Design</bulma-subtitle>
+                    <p class="mb-3 is-size-7 xp-muted-text">Every email uses it. The preview changes as you go.</p>
+                    <div class="columns is-multiline is-variable is-2 is-mobile">
+                        <div class="column is-6"><bulma-field label="Buttons and links"><input class="input" type="color" name="accent" value="{design[accent]}"></bulma-field></div>
+                        <div class="column is-6"><bulma-field label="Text"><input class="input" type="color" name="text" value="{design[text]}"></bulma-field></div>
+                        <div class="column is-6"><bulma-field label="Background"><input class="input" type="color" name="background" value="{design[background]}"></bulma-field></div>
+                        <div class="column is-6"><bulma-field label="Panel"><input class="input" type="color" name="panel" value="{design[panel]}"></bulma-field></div>
+                    </div>
+                    <bulma-field label="Logo" help="The address of a picture (https), shown at the top. Empty: the site's title."><bulma-input name="logo" value="{design[logo]}" placeholder="https://example.com/uploads/logo.png" /></bulma-field>
+                    <div class="field"><label class="label" for="email-font">Type</label>
+                        <div class="control"><div class="select"><select id="email-font" name="font">
+                            <foreach collection="{fonts}" as="f"><if cond="{f[selected]}"><option value="{f[value]}" selected>{f[text]}</option><else /><option value="{f[value]}">{f[text]}</option></if></foreach>
+                        </select></div></div>
+                    </div>
+                    <div class="field"><label class="checkbox"><if cond="{design[rounded]}" eq="1"><input type="checkbox" name="rounded" value="1" checked><else /><input type="checkbox" name="rounded" value="1"></if> Rounded corners</label></div>
+                    <bulma-field label="Footer" help="Under every email. Markdown and the placeholders site and site_url work here."><bulma-textarea name="footer" rows="2">{design[footer]}</bulma-textarea></bulma-field>
+                    <bulma-button type="submit" color="primary">Save the design</bulma-button>
+                </bulma-box>
+            </form>
+        </div>
+        <div class="column is-7">
+            <div class="email-preview box p-0">
+                <p class="email-preview-subject is-size-7" data-email-subject></p>
+                <iframe title="Preview" sandbox="" data-email-preview="{previewUrl}" data-email-key="{previewKey}"></iframe>
+            </div>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/email.js"></script></slot>
+</admin-layout>

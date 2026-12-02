@@ -1,0 +1,49 @@
+<admin-layout title="Settings">
+    <p class="mb-2"><a href="{backUrl}">← Email designs</a></p>
+    <bulma-title size="3" class="mb-1">{info[label]}</bulma-title>
+    <p class="mb-4 xp-muted-text">{info[about]} Sent from {from}.</p>
+    <form-errors errors="{errors}" />
+
+    <div class="columns">
+        <div class="column is-5">
+            <form method="post" action="{action}" data-email-template>
+                <csrf-field />
+                <input type="hidden" name="key" value="{key}">
+                <bulma-box>
+                    <bulma-field label="Subject"><bulma-input name="subject" value="{form[subject]}" maxlength="200" required /></bulma-field>
+                    <bulma-field label="Email" help="Markdown: **bold**, *italic*, [a link](address), > a quote, - a list. A paragraph that is only a link becomes a button."><bulma-textarea name="body" rows="14" class="is-family-monospace" required>{form[body]}</bulma-textarea></bulma-field>
+                    <bulma-button type="submit" color="primary">Save</bulma-button>
+                </bulma-box>
+            </form>
+            <bulma-box>
+                <bulma-subtitle size="6">Placeholders</bulma-subtitle>
+                <p class="is-size-7 xp-muted-text mb-2">Filled in when the email is sent. What people typed is always shown as plain text.</p>
+                <table class="table is-narrow is-size-7 is-fullwidth"><tbody>
+                    <foreach collection="{placeholders}" as="p"><tr><td><code>{p[code]}</code></td><td>{p[about]}</td></tr></foreach>
+                </tbody></table>
+            </bulma-box>
+            <div class="is-flex is-flex-wrap-wrap" style="gap: .75rem">
+                <if cond="{form[customised]}">
+                    <form method="post" action="{resetAction}" data-confirm="Go back to xepress's own words for this email?">
+                        <csrf-field />
+                        <button class="button is-small">Back to the original words</button>
+                    </form>
+                </if>
+                <if cond="{enabled}">
+                    <form method="post" action="{testAction}" class="is-flex" style="gap: .5rem">
+                        <csrf-field />
+                        <input class="input is-small" type="email" name="to" required placeholder="Send a sample to…" aria-label="Send a sample to">
+                        <button class="button is-small">Send</button>
+                    </form>
+                </if>
+            </div>
+        </div>
+        <div class="column is-7">
+            <div class="email-preview box p-0">
+                <p class="email-preview-subject is-size-7" data-email-subject></p>
+                <iframe title="Preview" sandbox="" data-email-preview="{previewUrl}" data-email-key="{key}"></iframe>
+            </div>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/email.js"></script></slot>
+</admin-layout>

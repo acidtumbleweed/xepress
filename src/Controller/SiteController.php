@@ -32,6 +32,9 @@ final class SiteController
         private readonly ?CategoryRepository $categories = null,
     ) {}
 
+    /** Draws the contact form (ContactController::FormHtml), put after the text of the page in setting `contact_page`. */
+    public ?\Closure $contactForm = null;
+
     /**
      * An article's or page's HTML ready to show: plugin components drawn in place of their placeholders, then the
      * plugins' "content" filters.
@@ -150,6 +153,8 @@ final class SiteController
     private function ShowPage(Request $request, array $page, bool $front): Response
     {
         $page['body_html'] = $this->Body($request, $page['body_html'], 'page', (int)$page['id'], $front ? $request->Url('/') : $request->Url('/' . rawurlencode($page['slug'])));
+        if ($this->contactForm !== null && (int)$page['id'] === (int)$this->settings->Get('contact_page'))
+            $page['body_html'] .= ($this->contactForm)($request);
         $content = Present::Page($page, $request, $front);
         $variables = ['content' => $content, 'hasNeighbours' => false];
         if ($content['feed'])

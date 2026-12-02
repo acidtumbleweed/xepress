@@ -1,0 +1,20 @@
+<admin-layout title="Messages">
+    <bulma-title size="3">Messages</bulma-title>
+    <p class="mb-4 xp-muted-text">What people sent with the contact form<if cond="{formPage}"> on <a href="{formPage[url]}" target="_blank" rel="noopener">{formPage[title]} ↗</a></if>.
+        <if cond="{formPage}" not>The form isn't on any page yet: choose one in <a href="{settingsUrl}">Settings</a>.</if>
+        <if cond="{mail}" not>The site can't send email yet, so you'll answer from your own mailbox.</if></p>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <foreach collection="{messages}" as="m">
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>From</th><th>Message</th><th>Status</th><th>Sent</th></tr></thead><tbody></is_first>
+        <tr>
+            <td><if cond="{m[isNew]}"><strong>{m[name]}</strong><else />{m[name]}</if><p class="is-size-7 xp-muted-text">{m[email]}<if cond="{m[member]}"> · member</if></p></td>
+            <td><a href="{m[url]}" class="has-text-weight-semibold">{m[subject]}</a><p class="is-size-7 xp-muted-text">{m[excerpt]}</p></td>
+            <td><span class="tag message-status is-{m[status]}">{m[statusLabel]}</span></td>
+            <td class="is-size-7">{m[date]} {m[time]}</td>
+        </tr>
+        <is_last></tbody></table></div></is_last>
+    <else />
+        <div class="box has-text-centered py-6"><p class="xp-muted-text">No messages here.</p></div>
+    </foreach>
+</admin-layout>

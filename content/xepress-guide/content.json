@@ -315,6 +315,14 @@
             "published_at": "2026-11-02 07:30"
         },
         {
+            "slug": "email-and-the-contact-form",
+            "title": "Email and the contact form",
+            "category": "xepress-running",
+            "file": "articles/30-email-and-the-contact-form.md",
+            "excerpt": "Confirming accounts, lost passwords, designing the emails, the contact form, and setting it all up on Hostinger.",
+            "published_at": "2026-11-02 07:45"
+        },
+        {
             "slug": "tools-and-commands",
             "title": "Tools and the command line",
             "category": "xepress-running",

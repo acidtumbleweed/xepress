@@ -73,6 +73,19 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   = `Plugin\Store`, the plugin's own SQLite file (storage/plugin-data/<slug>.sqlite, removed with the plugin, no
   ATTACH/PRAGMA); `Api::On()` events from `Api::EVENTS` fired with `Registry::Fire` (user.deleted/banned/unbanned/
   joined): a new account event = an `EVENTS` entry + a `Fire` where it happens + docs/PLUGINS.md.
+- **Email** (`src/Mail/`): `MailConfig` = storage/config.php `mail` (transport smtp|log|off, host/port/encryption,
+  login, `noreply` + `contact` addresses, the contact mailbox's own optional login) + `url` (the site's address: every
+  emailed link = `Mailer::Link()`, NEVER the request's Host); written by the installer and Settings → Email
+  (`EmailController`, owner `mail.server`, password confirmation, `AdminLog` mail.settings); passwords never printed.
+  `Templates` (verify, reset, contact_notify, contact_reply; `ALL` = label/from/placeholders/defaults; settings
+  `mail.design` + `mail.template.<key>`; Markdown, `{{placeholders}}` escaped, links http(s)/mailto only, styles
+  inlined) edited in Settings → Email designs (`mail.templates`, preview POST /admin/email/preview). `Mailer::Send()`
+  never throws, logs to `mail_log`; tests set `Mailer::$outbox = []`. `Tokens` (`user_tokens`, SHA-256, one use,
+  verify 48 h / reset 1 h). `AccountController`: /verify/{token}, /forgot (same answer for unknown addresses, rate
+  limited), /reset/{token}, email changes wait for the new address. Contact form = `ContactController` (setting
+  `contact_page`, drawn after that page's text via `SiteController::$contactForm`, honeypot, rate limit;
+  `contact_messages`/`contact_replies`; Admin → Messages = `messages`). A new email = a `Templates::ALL` entry
+  (+ `Samples`) and a `Send()` where it happens. With email off nothing breaks (no verification asked, no reset).
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

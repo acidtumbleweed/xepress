@@ -55,6 +55,9 @@ final class Roles
         'site' => self::ADMIN,                   // site settings
         'users' => self::ADMIN,                  // people with roles below admin
         'users.admins' => self::OWNER,           // make and remove admins, hand the site over
+        'messages' => self::ADMIN,               // contact-form messages, answering them
+        'mail.templates' => self::ADMIN,         // how the site's emails look and what they say
+        'mail.server' => self::OWNER,            // the mail server and sender addresses (storage/config.php)
     ];
 
     /**
@@ -75,6 +78,9 @@ final class Roles
         '/admin/tools' => 'tools',
         '/admin/settings' => 'site',
         '/admin/users' => 'users',
+        '/admin/messages' => 'messages',
+        '/admin/email' => 'mail.templates',
+        '/admin/settings/email' => 'mail.server',
     ];
 
     public static function Rank(?string $role): int

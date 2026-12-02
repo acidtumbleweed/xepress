@@ -45,7 +45,8 @@ final class ContentExport
         $pageSlugs = array_column($pageRows, 'slug', 'id');
         $front = (int)$settings->Get('front_page');
         $data['site'] = ['title' => $settings->Get('title'), 'tagline' => $settings->Get('tagline'), 'per_page' => (int)$settings->Get('per_page')]
-            + (isset($pageSlugs[$front]) ? ['front_page' => $pageSlugs[$front]] : []);
+            + (isset($pageSlugs[$front]) ? ['front_page' => $pageSlugs[$front]] : [])
+            + (isset($pageSlugs[(int)$settings->Get('contact_page')]) ? ['contact_page' => $pageSlugs[(int)$settings->Get('contact_page')]] : []);
 
         // Media: one key per file, from its name.
         $data['folders'] = array_map(fn(array $f) => str_replace(' / ', '/', $f['path']), $folders->Tree());

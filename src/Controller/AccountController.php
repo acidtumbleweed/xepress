@@ -4,6 +4,8 @@ namespace Xepress\Controller;
 
 use Xepress\Content\MediaStore;
 use Xepress\Http\Request;
+use Xepress\Mail\Mailer;
+use Xepress\Mail\Tokens;
 use Xepress\Http\Response;
 use Xepress\Repository\AdminLog;
 use Xepress\Repository\SettingsRepository;
@@ -20,6 +22,9 @@ use Xepress\View\View;
  * Everyone's account: signing in (/signin, also /admin/login), joining (/join, while setting `registration` is
  * open), and /account: their name, a short bio, a website, a picture, their email and password, and leaving.
  * New accounts are members (no role); an admin gives people roles in Admin → People.
+ *
+ * When the site can send email (Mailer), a new account gets a link to confirm its address, a new address only
+ * replaces the old one once its link is clicked, and /forgot sends a link to choose a new password.
  */
 final class AccountController
 {
@@ -43,7 +48,15 @@ final class AccountController
         private readonly MediaStore $store,
         private readonly AdminLog $log,
         private readonly ?\Xepress\Plugin\Registry $registry = null,
+        private readonly ?Mailer $mailer = null,
+        private readonly ?Tokens $tokens = null,
     ) {}
+
+    /** True when the site can send email (confirmation links, password resets). */
+    private function Mail(): bool
+    {
+        return $this->mailer !== null && $this->tokens !== null && $this->mailer->Enabled();
+    }
 
     public static function RegistrationOpen(SettingsRepository $settings): bool
     {
@@ -61,6 +74,7 @@ final class AccountController
             'error' => $error, 'email' => $email, 'next' => $next,
             'action' => $request->Url('/signin'),
             'joinUrl' => self::RegistrationOpen($this->settings) ? $request->Url('/join') . ($next === '' ? '' : '?next=' . rawurlencode($next)) : null,
+            'forgotUrl' => $this->Mail() ? $request->Url('/forgot') : null,
         ], $status);
     }
 
@@ -138,7 +152,9 @@ final class AccountController
         $this->registry?->Fire('user.joined', $id);
         $this->auth->LogIn($this->users->Find($id));
         $this->users->SignedIn($id);
-        $this->session->Flash('success', 'Welcome, ' . $form['name'] . '! Your account is ready.');
+        $sent = $this->Mail() && $this->SendVerify($request, $this->users->Find($id), $form['email']);
+        $this->session->Flash('success', 'Welcome, ' . $form['name'] . '! Your account is ready.'
+            . ($sent ? " We've sent a link to {$form['email']}: click it to confirm your address." : ''));
         $next = self::Next($request);
         return Response::Redirect($next !== '' ? $request->Url($next) : $request->Url('/account'));
     }
@@ -170,6 +186,11 @@ final class AccountController
             'signOutAction' => $request->Url('/signout'),
             'bioMax' => self::BIO_MAX,
             'minimum' => self::PASSWORD_MIN,
+            'mail' => $this->Mail(),
+            'emailHelp' => 'To sign in; never shown. To change it, enter your current password below'
+                . ($this->Mail() ? ': we\'ll send a link to the new address, and it changes when you click it.' : '.'),
+            'unverified' => $this->Mail() && $user['email_verified_at'] === null,
+            'verifyAction' => $request->Url('/account/verify'),
         ], $status);
     }
 
@@ -236,7 +257,15 @@ final class AccountController
         }
 
         $fields = ['name' => $form['name'], 'bio' => $form['bio'] === '' ? null : $form['bio'], 'website' => $website === '' ? null : $website];
-        if ($emailChanged)
+        $message = 'Saved.';
+        if ($emailChanged && $this->Mail())
+        {
+            // The new address replaces the old one only once its owner clicks the link we send there.
+            $message = $this->SendVerify($request, $user, $form['email'])
+                ? "Saved. We've sent a link to {$form['email']}: your email changes when you click it."
+                : 'Saved, but we couldn\'t send the link to confirm your new email. Your email hasn\'t changed; try again later.';
+        }
+        elseif ($emailChanged)
             $fields['email'] = $form['email'];
         $removeAvatar = $request->Input('remove_avatar') === '1';
         if ($avatar !== null || $removeAvatar)
@@ -246,7 +275,7 @@ final class AccountController
             $fields['avatar_path'] = $avatar['path'] ?? null;
         }
         $this->users->Update($user['id'], $fields);
-        $this->session->Flash('success', 'Saved.');
+        $this->session->Flash(str_starts_with($message, 'Saved, but') ? 'warning' : 'success', $message);
         return Response::Redirect($request->Url('/account'));
     }
 
@@ -262,6 +291,7 @@ final class AccountController
         if ($errors !== [])
             return $this->Account($request, $errors, null, 422);
         $this->users->ChangePassword($user['id'], $password);
+        $this->tokens?->Forget($user['id'], Tokens::RESET);
         $this->session->Flash('success', 'Password changed.');
         return Response::Redirect($request->Url('/account'));
     }
@@ -285,6 +315,137 @@ final class AccountController
         $this->auth->LogOut();
         $this->session->Flash('success', 'Your account has been deleted.');
         return Response::Redirect($request->Url('/'));
+    }
+
+    // endregion
+
+    // region Email: confirming an address, lost passwords
+
+    /** Sends a link to confirm $address (their current one, or the one they're changing to). */
+    private function SendVerify(Request $request, array $user, string $address): bool
+    {
+        $token = $this->tokens->Create($user['id'], Tokens::VERIFY, strtolower(trim($address)));
+        return $this->mailer->Send('verify', [$address, $user['name']], [
+            'name' => $user['name'], 'email' => strtolower(trim($address)),
+            'link' => $this->mailer->Link('/verify/' . $token), 'hours' => (string)intdiv(Tokens::LIFETIME[Tokens::VERIFY], 3600),
+        ]);
+    }
+
+    /** "Send the link again" on the account page. */
+    public function ResendVerify(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $user = $this->auth->User();
+        if (!$this->Mail() || $user['email_verified_at'] !== null)
+            return Response::Redirect($request->Url('/account'));
+        $bucket = 'verify:' . $user['id'];
+        if (!$this->limits->Allowed($bucket, 3, 3600))
+        {
+            $this->session->Flash('warning', 'We\'ve sent a few links already. Check your spam folder, or try again in an hour.');
+            return Response::Redirect($request->Url('/account'));
+        }
+        $this->limits->Hit($bucket);
+        $sent = $this->SendVerify($request, $user, $user['email']);
+        $this->session->Flash($sent ? 'success' : 'danger', $sent ? "Sent. Check {$user['email']} for the link." : 'We couldn\'t send the email. Please try again later.');
+        return Response::Redirect($request->Url('/account'));
+    }
+
+    /** The link from a "confirm your email" message: confirms the address (or switches to the new one). */
+    public function Verify(Request $request, string $token): Response
+    {
+        $row = $this->tokens?->Take($token, Tokens::VERIFY);
+        $user = $row === null ? null : $this->users->Find((int)$row['user_id']);
+        if ($user === null)
+            return $this->Notice($request, 'This link doesn\'t work', 'It may have expired or been used already. Sign in and ask for a new one on your account page.', 410);
+        $address = (string)$row['data'];
+        if ($address !== $user['email'])
+        {
+            if ($this->users->EmailTaken($address, $user['id']))
+                return $this->Notice($request, 'That email is taken', 'Another account started using that address in the meantime, so your email hasn\'t changed.', 409);
+            $this->users->Verified($user['id'], $address);
+            $this->tokens->Forget($user['id'], Tokens::RESET);
+            return $this->Notice($request, 'Email changed', "Your email is now $address. Use it to sign in.");
+        }
+        $this->users->Verified($user['id']);
+        return $this->Notice($request, 'Email confirmed', "Thanks! $address is confirmed.");
+    }
+
+    public function ForgotForm(Request $request, string $message = '', string $email = '', int $status = 200): Response
+    {
+        return $this->view->Render('account/forgot', [
+            'mail' => $this->Mail(), 'message' => $message, 'email' => $email,
+            'action' => $request->Url('/forgot'), 'signinUrl' => $request->Url('/signin'),
+        ], $status);
+    }
+
+    /**
+     * Sends a link to choose a new password. The answer is the same whether or not the address has an account, so
+     * the form can't be used to find out who has one.
+     */
+    public function Forgot(Request $request): Response
+    {
+        $email = strtolower(trim($request->Input('email')));
+        if (!$this->csrf->Valid($request))
+            return $this->ForgotForm($request, '', $email, 422);
+        if (!$this->Mail())
+            return $this->ForgotForm($request, '', $email, 503);
+        $ip = 'forgot:' . $request->ip;
+        $address = 'forgot:' . hash('sha256', $email);
+        if (!$this->limits->Allowed($ip, 5, 900) || !$this->limits->Allowed($address, 3, 3600))
+            return $this->ForgotForm($request, 'Too many requests. Wait a while, and check your spam folder for the links already sent.', $email, 429);
+        $this->limits->Hit($ip);
+        $this->limits->Hit($address);
+        $user = filter_var($email, FILTER_VALIDATE_EMAIL) ? $this->users->FindByEmail($email) : null;
+        if ($user !== null && $user['status'] === UserRepository::ACTIVE)
+        {
+            $token = $this->tokens->Create($user['id'], Tokens::RESET);
+            $this->mailer->Send('reset', [$user['email'], $user['name']], [
+                'name' => $user['name'], 'link' => $this->mailer->Link('/reset/' . $token), 'minutes' => (string)intdiv(Tokens::LIFETIME[Tokens::RESET], 60),
+            ]);
+        }
+        return $this->ForgotForm($request, "If $email has an account here, we've sent it a link to choose a new password. It works for an hour.", $email);
+    }
+
+    public function ResetForm(Request $request, string $token, array $errors = [], int $status = 200): Response
+    {
+        if ($this->tokens?->Find($token, Tokens::RESET) === null)
+            return $this->Notice($request, 'This link doesn\'t work', 'It may have expired or been used already. Ask for a new one.', 410, $request->Url('/forgot'), 'Ask for a new link');
+        return $this->view->Render('account/reset', [
+            'errors' => $errors, 'action' => $request->Url('/reset/' . $token), 'minimum' => self::PASSWORD_MIN,
+        ], $status);
+    }
+
+    public function Reset(Request $request, string $token): Response
+    {
+        if (!$this->csrf->Valid($request))
+            return $this->ResetForm($request, $token, ['Your session expired. Please try again.'], 422);
+        $password = (string)($request->post['password'] ?? '');
+        $errors = self::CheckPassword($password, (string)($request->post['password_confirm'] ?? ''));
+        if ($errors !== [])
+            return $this->ResetForm($request, $token, $errors, 422);
+        $row = $this->tokens?->Take($token, Tokens::RESET);
+        $user = $row === null ? null : $this->users->Find((int)$row['user_id']);
+        if ($user === null)
+            return $this->ResetForm($request, $token);
+        $this->users->ChangePassword($user['id'], $password);
+        $this->tokens->Forget($user['id'], Tokens::RESET);
+        if ($user['email_verified_at'] === null)
+            $this->users->Verified($user['id']);   // the link reached them: the address is theirs
+        $this->auth->LogOut();
+        $this->session->Flash('success', 'Your password is changed. Sign in with it now.');
+        return Response::Redirect($request->Url('/signin'));
+    }
+
+    /** A short page with a message (and a way on). */
+    private function Notice(Request $request, string $title, string $text, int $status = 200, ?string $url = null, string $label = ''): Response
+    {
+        $signedIn = $this->auth->User() !== null;
+        return $this->view->Render('account/notice', [
+            'title' => $title, 'text' => $text,
+            'url' => $url ?? $request->Url($signedIn ? '/account' : '/signin'),
+            'label' => $label ?: ($signedIn ? 'Go to your account' : 'Sign in'),
+        ], $status);
     }
 
     // endregion

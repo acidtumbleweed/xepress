@@ -32,6 +32,13 @@ serves them as a clean, responsive blog.
   for a day, a week, 30 days, a year or for good, with a reason they're shown (their email stays taken, so they can't
   just join again). Every admin route is checked against the role (`src/Security/Roles.php`), and sign-in and sign-up
   are rate-limited.
+- **Email** (optional; the installer asks, or later Settings → Email): new accounts get a link to confirm their
+  address, **Forgot your password?** sends a one-hour reset link, changing your email waits until the new address is
+  confirmed, and a **contact form** goes on any page you choose. Messages land in Admin → **Messages** whether or not
+  email is on; with it on, your contact address hears about each one and answers are sent from it. Two sender
+  addresses only: *no-reply* (links and notices) and *contact* (answers people can reply to). Admins design the
+  emails in **Settings → Email designs**: colours, logo, type, footer, and each email's subject and words (Markdown
+  with placeholders like `{{name}}` and `{{link}}`), with a live preview and test sends. See [Email](#email).
 - An admin for the owner and the staff:
   - articles list with published, draft and scheduled counts;
   - a rich text editor ([Jodit](https://xdsoft.net/jodit/), bundled) with a full toolbar: headings, fonts, sizes,
@@ -162,6 +169,28 @@ Database changes apply themselves on the next request, after a backup to `storag
 Copy `storage/` (the SQLite database, `config.php`, and themes you installed or copied) and `public/uploads/` (your
 media). For the content alone, in a form any xepress site can import: Admin → Tools → Import & export → Download, or
 `php bin/xepress content export`.
+
+## Email
+
+xepress sends email through your host's mail server (SMTP; [Symfony Mailer](https://symfony.com/doc/current/mailer.html)).
+Set it up while installing or in **Admin → Settings → Email** (the owner only, with their password). It's kept in
+`storage/config.php`, not the database, and the mailbox passwords never go back to a browser.
+
+- **Site address**: links in emails start with it (`https://example.com`). It's a setting, never taken from the
+  request, so nobody can make the site email out a reset link to their own server.
+- **No-reply address**: confirmation links, password resets, and the notice of each new contact message.
+- **Contact address**: answers to contact messages (people reply to it), and where new messages are announced.
+  Keep any personal address out of both: they're the only ones the site's emails show.
+
+For **Hostinger** (Emails → your domain → the mailbox's settings): server `smtp.hostinger.com`, port `465`,
+SSL/TLS, the no-reply mailbox's full address and password as the login. Hostinger only lets a mailbox send as itself,
+so give the contact mailbox's own login as well (the installer's "Contact mailbox password"; Settings → Email "The
+contact mailbox's own login"). Then **Send a test**, and check the spam folder the first time. For mail to arrive
+reliably, make sure the domain's SPF, DKIM and DMARC records are set (Hostinger's Emails → DNS settings shows them).
+
+Without email, everything still works: accounts aren't asked to confirm, there's no password reset (an admin can set
+a new password in People), and contact messages wait in Admin → Messages. For trying things locally, choose
+"Write emails to storage/mail/": each email is saved as a `.eml` file.
 
 ## Security and theme code
 

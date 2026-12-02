@@ -1,5 +1,6 @@
 <admin-layout title="Settings">
     <bulma-title size="3">Settings</bulma-title>
+    <if cond="{tabs}"><bulma-tabs items="{tabs}" current="{tabCurrent}" /></if>
     <form-errors errors="{errors}" />
 
     <form method="post" action="{action}" novalidate>
@@ -29,7 +30,16 @@
                         <label class="radio is-block"><if cond="{form[registration]}" eq="closed"><input type="radio" name="registration" value="closed" checked><else /><input type="radio" name="registration" value="closed"></if>
                             <strong>Closed</strong>: only people you add in People can sign in.</label>
                     </div>
-                    <p class="help">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
+                    <p class="help mb-4">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
+                </bulma-box>
+                <bulma-box>
+                    <bulma-subtitle size="5">Contact form</bulma-subtitle>
+                    <div class="field"><label class="label" for="contact-page">Show it on</label>
+                        <div class="control"><div class="select is-fullwidth"><select id="contact-page" name="contact_page">
+                            <foreach collection="{contactPages}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[text]}</option><else /><option value="{choice[value]}">{choice[text]}</option></if></foreach>
+                        </select></div></div>
+                        <p class="help">The form goes after the page's text. Messages land in <a href="{messagesUrl}">Messages</a>; when the site can send email, your contact address hears about each one too.<if cond="{emailUrl}"> How the emails look: <a href="{emailUrl}">Email designs</a>.</if></p>
+                    </div>
                 </bulma-box>
             </bulma-column>
         </bulma-columns>

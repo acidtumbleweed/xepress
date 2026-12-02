@@ -16,6 +16,7 @@ final class SettingsRepository
         'registration' => 'open',      // open: anyone can make an account (a member) at /join; closed: only admins add people
         'comments' => 'off',           // on | off: signed-in people comment on articles (each article can close its own)
         'comments_moderation' => 'first', // none: shown at once; first: a person's first comment waits; all: every one waits
+        'contact_page' => '',          // a page id: the contact form is drawn after its text (ContactController)
     ];
 
     private ?array $cache = null;

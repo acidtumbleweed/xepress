@@ -255,8 +255,9 @@ final class ContentImport
                         $clean[$key] = (string)$value;
                     break;
                 case 'front_page':
+                case 'contact_page':
                     if (!is_string($value))
-                        $this->errors[] = 'site.front_page: a page\'s slug.';
+                        $this->errors[] = "site.$key: a page's slug.";
                     else
                         $clean[$key] = Slug::From($value);
                     break;
@@ -767,6 +768,9 @@ final class ContentImport
         $front = $content['site']['front_page'] ?? null;
         if ($front !== null && !isset($content['pages'][$front]) && !$this->db->Value('SELECT 1 FROM pages WHERE slug = ?', [$front]))
             $this->warnings[] = "site.front_page: there's no page “{$front}”.";
+        $contact = $content['site']['contact_page'] ?? null;
+        if ($contact !== null && !isset($content['pages'][$contact]) && !$this->db->Value('SELECT 1 FROM pages WHERE slug = ?', [$contact]))
+            $this->warnings[] = "site.contact_page: there's no page “{$contact}”.";
     }
 
     /** @return array<int, array{0: string, 1: string}> [type, key] of every reference in some HTML */
@@ -920,6 +924,14 @@ final class ContentImport
                 $this->settings->Save(['front_page' => (string)$front]);
             else
                 $this->warnings[] = 'The front page has to be published; it wasn\'t set.';
+        }
+        // The page with the contact form: like the front page, a slug from the file or already on the site.
+        $contactSlug = $content['site']['contact_page'] ?? null;
+        if ($contactSlug !== null && ($options['site'] || $this->settings->Get('contact_page') === ''))
+        {
+            $contactId = $ids['pages'][$contactSlug] ?? $this->db->Value('SELECT id FROM pages WHERE slug = ?', [$contactSlug]);
+            if ($contactId !== null)
+                $this->settings->Save(['contact_page' => (string)$contactId]);
         }
         if ($content['menu'] !== null)
         {
