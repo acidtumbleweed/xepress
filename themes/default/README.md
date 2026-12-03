@@ -104,9 +104,33 @@ built (PHP itself isn't allowed in templates):
 | `{page}` | `home`, `article`, `page` or `not-found` (a page that is the front page counts as `home`) |
 | `{menu}` | the site menu (Admin → Pages → Menu): each item has `label`, `url`, `active` (this page, or one under it), `current` and `children` (the same, one level) |
 | `{base}`, `{home}`, `{path}` | the link prefix, the front page URL, this page's URL |
-| `{user?}` | the signed-in owner, if any (show an "Edit" link) |
+| `{account}` | who's signed in and the account links (below) |
+| `{user?}` | the signed-in person's row, if any (prefer `{account}`: it knows what their role allows) |
 | `{year}`, `{today}`, `{version}` | the year, today's date, xepress's version |
 | `{preview?}` | the theme's name while the owner previews it (`?preview=slug`) |
+
+### Sign in, Join and the user menu
+
+`{account}` has what a header needs to draw them its own way:
+
+| | |
+|---|---|
+| `signedIn` | true when someone is signed in |
+| `name`, `initials`, `avatar`, `roleLabel` | the signed-in person (`avatar` is a picture URL or empty: draw `initials` then) |
+| `signinUrl`, `joinUrl` | where to sign in and join; both come back to this page. `joinUrl` is empty while the site takes no new accounts |
+| `accountUrl` | their account page |
+| `adminUrl`, `writeUrl` | the dashboard and a new article: empty unless their role may use them (members get neither) |
+| `canEdit` | true when they may edit anyone's articles and pages: show `editUrl` links behind it |
+| `items` | the menu's links for this person (`label`, `url`): Dashboard, Write, Your account, as allowed |
+| `signoutAction`, `token`, `next` | signing out is a POST: `<form method="post" action="{account[signoutAction]}"><input type="hidden" name="_token" value="{account[token]}"><input type="hidden" name="next" value="{account[next]}"><button>Sign out</button></form>` (it comes back to this page) |
+
+Or use the ready-made `<account-menu />`: Sign in and Join for visitors, the person's name with a pop-up menu once
+signed in (a `<details>`: no script). Attributes, all optional: `style="links"` (a row of links instead of the menu),
+`join="no"`, `signin="Log in"`, `joinLabel="Sign up"`. Its classes start with `xp-account` (`.xp-account-link`,
+`.xp-account-join`, `.xp-account-who`, `.xp-account-avatar`, `.xp-account-panel`, `.xp-account-item`); its base styles
+are in a CSS layer, so any rule in your theme wins. Set `--xp-account-bg` and `--xp-account-text` on
+`.xp-account-panel` for the pop-up's colours. The owner can also place it anywhere with the **Account** block. The
+built-in themes have a setting (`account`: menu, links or off) for the one in their header.
 
 ### Each page
 
@@ -136,6 +160,7 @@ block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `activ
 | `contents` | `title`, `categories` (slugs; none = every category, and a site with one top-level category reads as if it were ticked), `open` (every branch open) | `nav.block-contents` > `ul.contents-articles` (`block[articles]`: a lone chosen category's own articles) + `ul.contents-tree` > `li` > `details.contents-branch[open]` > `summary` > `a` + `ul.contents-articles` (+ one level of `ul.contents-tree`); items have `label`, `url`, `current`, `active` (holds this page), `open`, `articles`, `children` |
 | `image` | `image` (media id), `caption`, `link`, `wide` | `figure.block-figure` |
 | `button` | `title`, `text`, `label`, `url` | `.block-cta-text`, `a.block-button` |
+| `account` | `title`, `style` (menu, links), `join`, `signin`, `join_label` | `<account-menu>` (above): `div.xp-account` |
 
 ## Building and testing
 

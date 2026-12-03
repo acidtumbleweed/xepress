@@ -98,6 +98,12 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   accounts, handing over, updates and Admin → Sites (`SitesController`, owner, password, logged `site.create/remove`)
   exist on the main site only. A sub-site rebuilds when its build/version differs from the main site's
   (`App::BuildSubSite`); `sub/` is `Deployer::ServerOwned`. CLI `site list|new`, `--site=<name>`. Keep SitesTest green.
+- **Account links on the site** = `{account}` (`Theme\AccountLinks::For`, shared in App: signin/join (join only while
+  `registration` is open; a sub-site asks the main site), account, admin/write only when the role allows, `canEdit` =
+  `articles.all`, `items`, sign-out POST with `token` (only for signed-in people) + `next`), `<account-menu>`
+  (views/site-components/account-menu.html, `<details>` menu, base CSS in public/assets/components.css inside
+  `@layer xp-account` so themes win; components.css is linked on every site page) and the `account` block. Built-in
+  themes: setting `account` (menu|links|off). Themes never show admin links on `{user?}` alone.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

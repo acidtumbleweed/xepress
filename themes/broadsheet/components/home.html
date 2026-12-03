@@ -12,7 +12,7 @@
                     <div class="stop-press">
                         <p class="kicker">Stop the presses</p>
                         <p class="headline">Nothing has been published yet.</p>
-                        <if cond="{user?}"><p><a href="{base}/admin/articles/new">File the first story →</a></p></if>
+                        <if cond="{account[writeUrl]}"><p><a href="{base}/admin/articles/new">File the first story →</a></p></if>
                     </div>
                 </foreach>
             </div>

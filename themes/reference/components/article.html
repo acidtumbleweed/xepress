@@ -8,7 +8,7 @@
             <p class="doc-meta">
                 <if cond="{theme[show_date]}"><span>Published <time datetime="{article[datetime]}">{article[date]}</time></span></if>
                 <if cond="{theme[show_reading_time]}"><span>{article[minutes]} minutes to read</span></if>
-                <if cond="{user?}"><a class="doc-edit" href="{article[editUrl]}">Edit</a></if>
+                <if cond="{account[canEdit]}"><a class="doc-edit" href="{article[editUrl]}">Edit</a></if>
             </p>
         </header>
         <if cond="{article[cover]}">

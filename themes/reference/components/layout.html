@@ -23,7 +23,7 @@
             <if cond="{theme[section]}"><span class="brand-section">{theme[section]}</span></if>
             <nav class="topnav" aria-label="Menu">
                 <region blocks="{layout[menu]}" />
-                <if cond="{user?}"><a class="topnav-admin" href="{base}/admin">Admin</a></if>
+                <if cond="{theme[account]}" eq="off"><else /><account-menu style="{theme[account]}" /></if>
             </nav>
         </div>
     </header>

@@ -37,6 +37,7 @@
         { "group": "Type", "key": "text_size", "label": "Text size", "type": "number", "min": 15, "max": 22, "unit": "px", "default": 18 },
 
         { "group": "Masthead", "key": "motto", "label": "Motto", "type": "text", "placeholder": "The site's tagline", "help": "The line under the name." },
+        { "group": "Masthead", "key": "account", "label": "Sign in and account", "type": "select", "options": { "menu": "Sign in and Join; a menu under the person's name once signed in", "links": "Sign in and Join; a row of links once signed in", "off": "Not in the header (place an Account block where you want it)" }, "help": "Join only shows while the site takes new accounts. Dashboard and Write only show to people who can use them." },
         { "group": "Masthead", "key": "show_date", "label": "Print today's date", "type": "toggle", "default": true },
         { "group": "Masthead", "key": "ornament", "label": "Ornament", "type": "image", "help": "A small emblem beside the name (optional)." },
         { "group": "Masthead", "key": "rule", "label": "Rules", "type": "select", "options": { "double": "Double", "thick": "Thick and thin", "single": "Single" } },

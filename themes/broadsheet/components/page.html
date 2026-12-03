@@ -5,7 +5,7 @@
                 <if cond="{content[parentName]}"><p class="kicker"><a href="{content[parentUrl]}">{content[parentName]}</a></p><elseif cond="{content[isCategory]}" /><p class="kicker">Section</p></if>
                 <h1 class="feature-headline">{content[title]}</h1>
                 <if cond="{content[description]}"><p class="standfirst">{content[description]}</p></if>
-                <if cond="{user?}"><p class="edit"><a href="{content[editUrl]}">Edit this page</a></p></if>
+                <if cond="{account[canEdit]}"><p class="edit"><a href="{content[editUrl]}">Edit this page</a></p></if>
             </header>
             <if cond="{content[hasBody]}"><div class="copy" class:drop-cap="{theme[drop_cap]}">{content[body]}</div></if>
             <if cond="{content[feed]}">

@@ -4,7 +4,7 @@
             <a class="back" href="{base}/">← All articles</a>
             <h1 class="article-title">{article[title]}</h1>
             <theme-article-meta article="{article}" />
-            <if cond="{user?}"><a class="edit-link" href="{article[editUrl]}">Edit this article</a></if>
+            <if cond="{account[canEdit]}"><a class="edit-link" href="{article[editUrl]}">Edit this article</a></if>
         </header>
         <if cond="{article[cover]}">
             <figure class="article-cover"><img src="{article[cover][url]}" alt="{article[cover][alt]}"></figure>

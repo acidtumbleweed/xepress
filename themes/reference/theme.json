@@ -40,6 +40,7 @@
 
         { "group": "Header", "key": "logo", "label": "Logo", "type": "image", "help": "A small mark before the site's name (optional)." },
         { "group": "Header", "key": "section", "label": "Section name", "type": "text", "default": "Docs", "placeholder": "Docs", "help": "Shown after the site's name, like \"Acme | Docs\". Empty = none." },
+        { "group": "Header", "key": "account", "label": "Sign in and account", "type": "select", "options": { "menu": "Sign in and Join; a menu under the person's name once signed in", "links": "Sign in and Join; a row of links once signed in", "off": "Not in the header (place an Account block where you want it)" }, "help": "Join only shows while the site takes new accounts. Dashboard and Write only show to people who can use them." },
 
         { "group": "Columns", "key": "contents_width", "label": "Contents width", "type": "number", "min": 200, "max": 360, "step": 10, "unit": "px", "default": 270 },
         { "group": "Columns", "key": "text_width", "label": "Text width", "type": "number", "min": 600, "max": 1100, "step": 20, "unit": "px", "default": 820 },

@@ -1,0 +1,33 @@
+<div class="xp-account xp-account-as-{style?}">
+    <if cond="{account[signedIn]}">
+        <if cond="{style?}" eq="links">
+            <span class="xp-account-links">
+                <foreach collection="{account[items]}" as="item"><a class="xp-account-link" href="{item[url]}">{item[label]}</a></foreach>
+                <form class="xp-account-signout" method="post" action="{account[signoutAction]}">
+                    <input type="hidden" name="_token" value="{account[token]}"><input type="hidden" name="next" value="{account[next]}">
+                    <button type="submit" class="xp-account-link">Sign out</button>
+                </form>
+            </span>
+        <else />
+            <details class="xp-account-menu">
+                <summary class="xp-account-who" aria-label="Your account: {account[name]}">
+                    <if cond="{account[avatar]}"><img class="xp-account-avatar" src="{account[avatar]}" alt=""><else /><span class="xp-account-avatar xp-account-initials" aria-hidden="true">{account[initials]}</span></if>
+                    <span class="xp-account-name">{account[name]}</span>
+                </summary>
+                <div class="xp-account-panel">
+                    <p class="xp-account-head"><strong>{account[name]}</strong><span>{account[roleLabel]}</span></p>
+                    <foreach collection="{account[items]}" as="item"><a class="xp-account-item" href="{item[url]}">{item[label]}</a></foreach>
+                    <form class="xp-account-signout" method="post" action="{account[signoutAction]}">
+                        <input type="hidden" name="_token" value="{account[token]}"><input type="hidden" name="next" value="{account[next]}">
+                        <button type="submit" class="xp-account-item">Sign out</button>
+                    </form>
+                </div>
+            </details>
+        </if>
+    <else />
+        <span class="xp-account-links">
+            <a class="xp-account-link xp-account-signin" href="{account[signinUrl]}"><if cond="{signin?}">{signin}<else />Sign in</if></a>
+            <if cond="{account[joinUrl]}"><if cond="{join?}" eq="no"><else /><a class="xp-account-link xp-account-join" href="{account[joinUrl]}"><if cond="{joinLabel?}">{joinLabel}<else />Join</if></a></if></if>
+        </span>
+    </if>
+</div>

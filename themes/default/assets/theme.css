@@ -206,3 +206,16 @@ body.footer-sticky > .site-footer { position: sticky; bottom: 0; z-index: 5; mar
 .block-categories .block-submenu { list-style: none; margin: 4px 0 0 14px; padding: 0; }
 .block-categories a.active { font-weight: 700; }
 .block-count { color: var(--muted); font-size: .85em; }
+
+/* Sign in / Join and the user menu (<account-menu>) */
+.nav .xp-account { margin-left: 4px; }
+.nav .xp-account-link { color: var(--muted); padding: 5px 12px; border-radius: 999px; font-size: 15px; font-weight: 500; }
+.nav .xp-account-link:hover { color: var(--accent); background: var(--accent-soft); text-decoration: none; }
+.nav .xp-account-join { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.xp-account-who { color: var(--text); padding: 3px 8px 3px 3px; border-radius: 999px; font-size: 15px; font-weight: 500; }
+.xp-account-who:hover, .xp-account-menu[open] .xp-account-who { background: var(--accent-soft); }
+.xp-account-initials { background: var(--accent-soft); color: var(--accent); }
+.xp-account-panel { --xp-account-bg: var(--surface); --xp-account-text: var(--text); border-color: color-mix(in srgb, var(--text) 16%, var(--surface)); border-radius: var(--radius); box-shadow: var(--shadow), 0 12px 32px -12px rgb(0 0 0 / .25); }
+.xp-account-head span { color: var(--muted); opacity: 1; }
+.xp-account-item { color: var(--text); }
+.xp-account-item:hover { background: var(--accent-soft); color: var(--accent); text-decoration: none; }

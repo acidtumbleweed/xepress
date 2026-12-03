@@ -67,6 +67,20 @@ final class SharedAccounts
         return $this->local->Mirror($account, $role, true, $this->AvatarBase());
     }
 
+    /** The main site takes new accounts (its setting `registration`): where people join. */
+    public function JoinOpen(): bool
+    {
+        try
+        {
+            $this->Main();
+        }
+        catch (\Throwable)
+        {
+            return false;
+        }
+        return $this->db?->Value("SELECT value FROM settings WHERE name = 'registration'") !== 'closed';
+    }
+
     /** Checks a password against the main site's account (for confirming it's really them). */
     public function Authenticate(string $email, string $password): ?array
     {

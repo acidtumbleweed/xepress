@@ -6,7 +6,7 @@
                 <h1 class="feature-headline">{article[title]}</h1>
                 <p class="standfirst">{article[excerpt]}</p>
                 <theme-byline article="{article}" />
-                <if cond="{user?}"><p class="edit"><a href="{article[editUrl]}">Edit this story</a></p></if>
+                <if cond="{account[canEdit]}"><p class="edit"><a href="{article[editUrl]}">Edit this story</a></p></if>
             </header>
             <if cond="{article[cover]}"><figure class="feature-photo"><img src="{article[cover][url]}" alt="{article[cover][alt]}"><if cond="{article[cover][alt]}"><figcaption>{article[cover][alt]}</figcaption></if></figure></if>
             <div class="copy">{article[body]}</div>

@@ -4,7 +4,7 @@
             <if cond="{content[parentName]}"><p class="page-parent"><a href="{content[parentUrl]}">{content[parentName]}</a></p></if>
             <h1 class="article-title">{content[title]}</h1>
             <if cond="{content[description]}"><p class="page-lead muted">{content[description]}</p></if>
-            <if cond="{user?}"><a class="edit-link" href="{content[editUrl]}">Edit this page</a></if>
+            <if cond="{account[canEdit]}"><a class="edit-link" href="{content[editUrl]}">Edit this page</a></if>
         </header>
         <if cond="{content[hasBody]}"><div class="prose">{content[body]}</div></if>
     </article>

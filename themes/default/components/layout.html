@@ -16,10 +16,8 @@
             <a class="brand" href="{base}/"><span class="brand-mark">{site[title]}</span></a>
             <nav class="nav" aria-label="Menu">
                 <region blocks="{layout[menu]}" />
-                <if cond="{user?}">
-                    <a class="nav-link" href="{base}/admin">Dashboard</a>
-                    <a class="nav-link nav-cta" href="{base}/admin/articles/new">Write</a>
-                </if>
+                <if cond="{account[writeUrl]}"><a class="nav-link nav-cta" href="{account[writeUrl]}">Write</a></if>
+                <if cond="{theme[account]}" eq="off"><else /><account-menu style="{theme[account]}" /></if>
             </nav>
         </div>
     </header>

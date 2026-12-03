@@ -21,7 +21,7 @@
         <else />
             <div class="empty">
                 <p class="empty-title">Nothing published yet.</p>
-                <if cond="{user?}">
+                <if cond="{account[writeUrl]}">
                     <p><a class="button" href="{base}/admin/articles/new">Write your first article</a></p>
                 <else />
                     <p class="muted">Check back soon.</p>

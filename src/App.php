@@ -194,7 +194,9 @@ final class App
         unset($item);
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
             ->Share('accountUrl', $request->Url('/account'))->Share('subSite', $shared !== null)
-            ->Share('mainUrl', $shared?->MainUrl() ?? '');
+            ->Share('mainUrl', $shared?->MainUrl() ?? '')
+            ->Share('account', \Xepress\Theme\AccountLinks::For($auth, $request,
+                $shared?->JoinOpen() ?? AccountController::RegistrationOpen($settings), $auth->User() === null ? '' : $csrf->Token()));
         // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
         // line (content import) can write links that work here. Visitors' requests don't count: their address is theirs.
         if ($auth->Can('admin') && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))

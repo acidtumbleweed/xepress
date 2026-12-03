@@ -76,6 +76,13 @@ final class Blocks
                 ['key' => 'link', 'label' => 'Link', 'type' => 'url', 'help' => 'Optional: where a click on the image goes.'],
                 ['key' => 'wide', 'label' => 'Full width', 'type' => 'toggle', 'help' => 'Stretch across the region.'],
             ]],
+            'account' => ['Account', '👤', 'Sign in and Join for visitors; for people signed in, their name with a menu (dashboard, write, their account, sign out).', [
+                ['key' => 'title', 'label' => 'Title', 'type' => 'text', 'help' => 'Optional heading above it (handy in a sidebar).'],
+                ['key' => 'style', 'label' => 'Show as', 'type' => 'select', 'options' => ['menu' => 'A menu under their name', 'links' => 'A row of links']],
+                ['key' => 'join', 'label' => 'Show Join', 'type' => 'toggle', 'default' => true, 'help' => 'Only while the site takes new accounts (Settings → People).'],
+                ['key' => 'signin', 'label' => 'Sign in label', 'type' => 'text', 'default' => 'Sign in'],
+                ['key' => 'join_label', 'label' => 'Join label', 'type' => 'text', 'default' => 'Join'],
+            ]],
             'button' => ['Call to action', '➜', 'A short pitch with a button: subscribe, contact, buy the book.', [
                 $title,
                 ['key' => 'text', 'label' => 'Text', 'type' => 'textarea'],

@@ -104,7 +104,9 @@ final class AccountController
     {
         if ($this->csrf->Valid($request))
             $this->auth->LogOut();
-        return Response::Redirect($request->Url('/'));
+        // Back to the page they signed out on (themes' sign-out forms send it), unless it was in the admin.
+        $next = $this->Next($request);
+        return Response::Redirect($next !== '' && str_starts_with($next, '/') && !preg_match('#^/(admin|account)(/|$)#', $next) ? $request->Url($next) : $request->Url('/'));
     }
 
     // endregion

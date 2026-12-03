@@ -274,11 +274,12 @@ final class SiteTheme
      */
     private function PluginHead(Request $request): string
     {
-        if ($this->plugins === null)
-            return '';
+        // Placed components and the account menu: on every site page, with or without plugins.
         $components = $request->assetBase . \Xepress\Content\Embeds::STYLESHEET . '?v=' . @filemtime(dirname(__DIR__, 2) . '/public' . \Xepress\Content\Embeds::STYLESHEET);
-        return "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($components, ENT_QUOTES) . '">'
-            . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');
+        $link = "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($components, ENT_QUOTES) . '">';
+        if ($this->plugins === null)
+            return $link;
+        return $link . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');
     }
 
     /** A block with every key a template might read, so templates never hit a missing value. */
@@ -287,7 +288,7 @@ final class SiteTheme
         $prepared = [
             'id' => $block['id'], 'type' => $block['type'], 'title' => $block['title'] ?? '', 'html' => '', 'text' => '',
             'items' => [], 'image' => null, 'caption' => '', 'link' => '', 'label' => '', 'url' => '', 'wide' => false,
-            'style' => '', 'dates' => false, 'counts' => false, 'plugin' => false, 'articles' => [],
+            'style' => '', 'dates' => false, 'counts' => false, 'plugin' => false, 'articles' => [], 'join' => '',
         ];
         $type = Blocks::Types()[$block['type']] ?? null;
         if (isset($type['component']))
@@ -331,6 +332,12 @@ final class SiteTheme
                 $prepared['caption'] = $block['caption'];
                 $prepared['link'] = $block['link'] === '' ? '' : Fields::Href($block['link'], $request->base);
                 $prepared['wide'] = (bool)$block['wide'];
+                break;
+            case 'account':
+                $prepared['style'] = $block['style'];
+                $prepared['join'] = $block['join'] ? '' : 'no';
+                $prepared['label'] = $block['signin'] !== '' ? $block['signin'] : 'Sign in';
+                $prepared['text'] = $block['join_label'] !== '' ? $block['join_label'] : 'Join';
                 break;
             case 'button':
                 $prepared['text'] = $block['text'];

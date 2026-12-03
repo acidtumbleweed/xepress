@@ -20,6 +20,6 @@
                 <theme-pagination info="{pagination}" />
             </section>
         </if>
-        <if cond="{user?}"><if cond="{articles}"><else /><p><a class="button" href="{base}/admin/articles/new">Write the first article</a></p></if></if>
+        <if cond="{account[writeUrl]}"><if cond="{articles}"><else /><p><a class="button" href="{base}/admin/articles/new">Write the first article</a></p></if></if>
     </div>
 </theme-layout>

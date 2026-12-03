@@ -37,6 +37,7 @@
         { "group": "Layout", "key": "sidebar_side", "label": "Sidebar on the", "type": "select", "options": { "right": "Right", "left": "Left" } },
         { "group": "Layout", "key": "cards", "label": "Article list", "type": "select", "options": { "cards": "Cards", "list": "A simple list", "grid": "A grid of cards" } },
         { "group": "Layout", "key": "footer", "label": "Footer", "type": "select", "options": { "bottom": "At the bottom of the window on short pages", "sticky": "Always in view at the bottom of the screen", "flow": "Right after the content" }, "help": "Where the footer sits when a page is shorter than the screen, or always." },
+        { "group": "Layout", "key": "account", "label": "Sign in and account", "type": "select", "options": { "menu": "Sign in and Join; a menu under the person's name once signed in", "links": "Sign in and Join; a row of links once signed in", "off": "Not in the header (place an Account block where you want it)" }, "help": "Join only shows while the site takes new accounts. Dashboard and Write only show to people who can use them." },
 
         { "group": "Front page", "key": "show_hero", "label": "Big heading on the front page", "type": "toggle", "default": true },
         { "group": "Front page", "key": "hero_title", "label": "Heading", "type": "text", "placeholder": "The site's title" },
