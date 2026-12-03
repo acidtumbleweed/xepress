@@ -86,9 +86,9 @@
         <if cond="{block[image]}">
             <figure class="block-figure">
                 <if cond="{block[link]}">
-                    <a href="{block[link]}"><img src="{block[image][url]}" alt="{block[image][alt]}" loading="lazy"></a>
+                    <a href="{block[link]}"><img src="{block[image][url]}" srcset="{block[image][srcset]?}" sizes="{block[image][sizes]?}" alt="{block[image][alt]}" loading="lazy"></a>
                 <else />
-                    <img src="{block[image][url]}" alt="{block[image][alt]}" loading="lazy">
+                    <img src="{block[image][url]}" srcset="{block[image][srcset]?}" sizes="{block[image][sizes]?}" alt="{block[image][alt]}" loading="lazy">
                 </if>
                 <if cond="{block[caption]}"><figcaption>{block[caption]}</figcaption></if>
             </figure>

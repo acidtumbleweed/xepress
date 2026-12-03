@@ -144,7 +144,7 @@
                         button.className = 'picker-item';
                         button.title = item.name;
                         button.innerHTML = (item.isImage
-                            ? '<img src="' + escape(item.url) + '" alt="" loading="lazy">'
+                            ? '<img src="' + escape(item.thumb || item.url) + '" alt="" loading="lazy">'
                             : '<span class="file-thumb"><span>' + escape(item.type) + '</span></span>')
                             + '<span class="picker-name">' + escape(item.name) + '</span>';
                         button.addEventListener('click', function () { close(); choose(item); });

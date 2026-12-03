@@ -21,7 +21,7 @@ final class ArticleRepository
 
     private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_html, a.words, a.status, a.published_at,
         a.created_at, a.updated_at, a.author_id, u.name AS author_name,
-        a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height,
+        a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height, m.variants AS cover_variants,
         a.category_id, c.slug AS category_slug, c.name AS category_name,
         a.visibility, c.visibility AS category_visibility, pc.visibility AS parent_visibility';
 

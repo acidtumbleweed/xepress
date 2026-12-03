@@ -372,3 +372,10 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .media-storage { color: var(--xp-muted); }
 .media-storage-warn { font-weight: 600; }
 .media-storage-full { color: var(--xp-danger-text); font-weight: 600; }
+
+/* Media: Optimise, in the details pane */
+.x-optimise { border-top: 1px solid var(--bulma-border); padding-top: .6rem; }
+.x-optimise > summary { cursor: pointer; font-weight: 600; font-size: .85rem; }
+.x-optimise .x-range { width: 100%; accent-color: var(--bulma-primary); }
+.x-optimise .select, .x-optimise select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+.x-optimise select { text-overflow: ellipsis; }

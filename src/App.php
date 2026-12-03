@@ -233,13 +233,13 @@ final class App
             $menu->For($viewer);
         }
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories, $viewer);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories, $viewer, $media);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, $categories, $pages);
         $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view, $settings);
         $quota = new \Xepress\Storage\Quota($this->config);
         $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads, $quota),
-            $auth, $csrf, $this->session, $view);
+            $auth, $csrf, $this->session, $view, is_array($optimise = json_decode((string)$settings->Get('media.optimise'), true)) ? \Xepress\Content\Images::Options($optimise) : null);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
@@ -343,6 +343,7 @@ final class App
             ->Post('/admin/media/delete', fn() => $mediaAdmin->DeleteMany($request))
             ->Post('/admin/media/restore', fn() => $mediaAdmin->Restore($request))
             ->Post('/admin/media/purge', fn() => $mediaAdmin->Purge($request))
+            ->Post('/admin/media/optimise', fn() => $mediaAdmin->Optimise($request))
             ->Post('/admin/media/{id}', fn(array $p) => $mediaAdmin->Update($request, (int)$p['id']))
             ->Post('/admin/media/{id}/delete', fn(array $p) => $mediaAdmin->Delete($request, (int)$p['id']))
             ->Get('/admin/appearance', fn() => $appearance->Index($request))

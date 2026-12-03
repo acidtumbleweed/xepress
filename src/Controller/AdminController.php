@@ -274,6 +274,7 @@ final class AdminController
         return $this->Guard($request) ?? $this->view->Render('admin/settings', [
             'form' => $form,
             'visibilityChoices' => \Xepress\Security\Visibility::Choices(\Xepress\Security\Visibility::Clean($form['visibility'] ?? null) ?? 'public'),
+            ...self::OptimiseChoices((string)$this->settings->Get('media.optimise')),
             'accountUrl' => $request->Url('/account'),
             'errors' => $errors,
             'action' => $request->Url('/admin/settings'),
@@ -284,6 +285,28 @@ final class AdminController
             'tabs' => EmailController::Tabs($request, $this->auth),
             'tabCurrent' => $request->Url('/admin/settings'),
         ], $errors === [] ? 200 : 422);
+    }
+
+    /** The "Images" box: optimise new uploads (setting media.optimise = Images::Options as JSON, '' = off). */
+    private static function OptimiseChoices(string $saved): array
+    {
+        $values = json_decode($saved, true);
+        $on = is_array($values);
+        $values = \Xepress\Content\Images::Options(is_array($values) ? $values : ['format' => 'keep', 'quality' => 82, 'max' => 2560]);
+        $formats = [['value' => 'keep', 'text' => 'Keep their format']];
+        foreach (['jpeg' => 'JPEG', 'webp' => 'WebP (smallest)', 'png' => 'PNG'] as $format => $label)
+            if (\Xepress\Content\Images::CanWrite($format))
+                $formats[] = ['value' => $format, 'text' => "Turn them into $label"];
+        $widths = [];
+        foreach ([0 => 'Any width', 3840 => '3840 px (4K screens)', 2560 => '2560 px', 1920 => '1920 px (full HD)', 1600 => '1600 px', 1280 => '1280 px'] as $width => $label)
+            $widths[] = ['value' => (string)$width, 'text' => $label, 'selected' => $values['max'] === $width];
+        return [
+            'optimiseOn' => $on,
+            'optimiseFormats' => array_map(fn(array $f) => $f + ['selected' => $f['value'] === $values['format']], $formats),
+            'optimiseQuality' => $values['quality'],
+            'optimiseWidths' => $widths,
+            'canOptimise' => \Xepress\Content\Images::CanRead('image/jpeg'),
+        ];
     }
 
     public function SaveSettings(Request $request): Response
@@ -308,6 +331,8 @@ final class AdminController
         if ($errors !== [])
             return $this->Settings($request, $errors, $form);
 
+        $optimise = \Xepress\Content\Images::Options(['format' => $request->Input('optimise_format'), 'quality' => $request->Input('optimise_quality'), 'max' => $request->Input('optimise_max')]);
+        $form['media.optimise'] = $request->Input('optimise_on') === '1' ? json_encode($optimise) : '';
         $this->settings->Save($form);
         $this->session->Flash('success', 'Settings saved.');
         return Response::Redirect($request->Url('/admin/settings'));

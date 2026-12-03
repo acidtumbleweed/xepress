@@ -139,7 +139,7 @@ final class ContentImport
         catch (\Throwable $e)
         {
             foreach ($stored as $file)
-                $store->Remove($file['path']);
+                $store->RemoveMedia($file);
             throw $e instanceof ContentException ? $e : new ContentException('The import stopped and nothing was kept: ' . $e->getMessage(), 0, $e);
         }
 
@@ -904,7 +904,7 @@ final class ContentImport
             else
             {
                 $s = $stored[$key];
-                $id = $this->media->Add($s['path'], $file['name'], $s['mime'], $s['size'], $s['width'], $s['height'], $this->FolderId($file['folder'], true));
+                $id = $this->media->Add($s['path'], $file['name'], $s['mime'], $s['size'], $s['width'], $s['height'], $this->FolderId($file['folder'], true), null, $s['variants'] ?? null);
                 $media[$key] = ['id' => $id, 'path' => $s['path']];
             }
             if ($file['alt'] !== null && ($file['existing'] === null || $options['update']))

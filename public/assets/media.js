@@ -257,7 +257,7 @@
 
     var thumb = function (item, big) {
         if (item.folder) return '<span class="x-icon x-folder">📁</span>';
-        if (item.file.isImage) return '<img src="' + esc(item.file.url) + '" alt="" loading="lazy" draggable="false">';
+        if (item.file.isImage) return '<img src="' + esc(big ? (item.file.medium || item.file.url) : (item.file.thumb || item.file.url)) + '" alt="" loading="lazy" draggable="false">';
         return '<span class="x-icon x-file"><span>' + esc(item.file.type || 'FILE') + '</span></span>';
     };
     var cut = function (key) { return state.clipboard && state.clipboard.keys.indexOf(key) >= 0; };
@@ -298,6 +298,38 @@
         }
     };
 
+    // Optimise: re-save images smaller (as JPEG, WebP or PNG, at a quality, no wider than…). cfg.optimise = { formats }
+    var optimisable = function (f) { return f.isImage && /^image\/(jpeg|png|webp|gif)$/.test(f.mime); };
+    var optimiseForm = function (f) {
+        var o = cfg.optimise || { formats: [] }, saved = store.get('optimise') || {};
+        var option = function (value, label, chosen) { return '<option value="' + value + '"' + (String(chosen) === String(value) ? ' selected' : '') + '>' + label + '</option>'; };
+        var formats = [['keep', f ? 'Same format (' + esc(f.type) + ')' : 'Same format'], ['jpeg', 'JPEG: photos'], ['webp', 'WebP: smallest, every modern browser'], ['png', 'PNG: sharp graphics, transparency']]
+            .filter(function (pair) { return pair[0] === 'keep' || o.formats.indexOf(pair[0]) >= 0; });
+        var quality = saved.quality || 82;
+        return '<details class="x-optimise mt-3"' + (saved.open ? ' open' : '') + '><summary>Optimise ' + (f ? 'this image' : 'the selected images') + '…</summary>'
+            + '<div class="field mt-2"><label class="label is-small" for="opt-format">Save as</label><div class="select is-small is-fullwidth"><select id="opt-format" data-opt="format">'
+            + formats.map(function (pair) { return option(pair[0], pair[1], saved.format || 'keep'); }).join('') + '</select></div></div>'
+            + '<div class="field"><label class="label is-small" for="opt-quality">Quality <span class="x-dim" data-opt-q>' + quality + '</span></label>'
+            + '<input id="opt-quality" class="x-range" type="range" min="40" max="95" step="1" value="' + quality + '" data-opt="quality"><p class="help mt-0">For JPEG and WebP: 75–85 looks the same as the original for photos.</p></div>'
+            + '<div class="field"><label class="label is-small" for="opt-max">No wider than</label><div class="select is-small is-fullwidth"><select id="opt-max" data-opt="max">'
+            + [[0, 'As it is' + (f && f.width ? ' (' + f.width + ' px)' : '')], [3840, '3840 px (4K screens)'], [2560, '2560 px'], [1920, '1920 px (full HD)'], [1600, '1600 px'], [1280, '1280 px'], [800, '800 px']]
+                .map(function (pair) { return option(pair[0], pair[1], saved.max || 0); }).join('') + '</select></div></div>'
+            + '<p class="help">It replaces the file (a different format gets a new address; links in articles and pages follow). It also drops the photo\'s hidden details (camera, place).</p>'
+            + '<button type="button" class="button is-small is-primary mt-2" data-do="optimise">Optimise</button></details>';
+    };
+    var optimise = function (keys) {
+        var form = el.details.querySelector('.x-optimise');
+        if (!form) return;
+        var values = {};
+        form.querySelectorAll('[data-opt]').forEach(function (input) { values[input.dataset.opt] = input.value; });
+        store.set('optimise', { format: values.format, quality: Number(values.quality), max: Number(values.max), open: true });
+        var ids = keys.map(itemByKey).filter(function (it) { return it && it.file && optimisable(it.file); }).map(function (it) { return it.file.id; });
+        var button = form.querySelector('[data-do="optimise"]');
+        button.classList.add('is-loading');
+        post(cfg.urls.optimise, { ids: ids.join(','), format: values.format, quality: values.quality, max: values.max })
+            .then(function () { button.classList.remove('is-loading'); refresh(keys); });
+    };
+
     var renderDetails = function () {
         if (!state.details) { el.details.innerHTML = ''; return; }
         if (state.bin) { el.details.innerHTML = binDetails(); return; }
@@ -316,10 +348,11 @@
                     + '<p class="x-dim">' + item.folder.count + ' files · ' + item.folder.folders + ' folders</p>'
                     + '<div class="buttons mt-3"><button type="button" class="button is-small is-primary" data-do="open">Open</button>'
                     + (may([keys[0]]) ? '<button type="button" class="button is-small" data-do="rename">Rename</button>'
-                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>';
+                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>'
+                    + (optimisable(f) && may([keys[0]]) ? optimiseForm(f) : '');
             } else {
                 var f = item.file;
-                html = '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
+                html = '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.medium || f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
                     + '<p class="x-detail-name">' + esc(f.name) + '</p>'
                     + '<p class="x-dim">' + esc(f.type) + (f.isImage ? ' image' : ' file') + ' · ' + esc(f.size) + (f.dimensions ? ' · ' + esc(f.dimensions) : '') + '</p>'
                     + '<p class="x-dim">Added ' + esc(f.date) + (state.search ? ' · in ' + esc(pathOf(f.folder)) : '') + '</p>'
@@ -330,14 +363,16 @@
                     + '<div class="buttons mt-3"><a class="button is-small" href="' + esc(f.url) + '" target="_blank" rel="noopener">Open ↗</a>'
                     + '<a class="button is-small" href="' + esc(f.url) + '" download="' + esc(f.name) + '">Download</a>'
                     + (may([keys[0]]) ? '<button type="button" class="button is-small" data-do="rename">Rename</button>'
-                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>';
+                    + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button>' : '') + '</div>'
+                    + (optimisable(f) && may([keys[0]]) ? optimiseForm(f) : '');
             }
         } else {
             var size = keys.reduce(function (n, key) { var it = itemByKey(key); return n + (it && it.file ? it.file.bytes : 0); }, 0);
             html = '<div class="x-detail-icon">🗃</div><p class="x-detail-name">' + keys.length + ' items selected</p><p class="x-dim">' + bytes(size) + ' in files</p>'
                 + (may(keys) ? '<div class="buttons mt-3"><button type="button" class="button is-small" data-do="cut">Cut (to move)</button>'
                 + '<button type="button" class="button is-small is-danger is-outlined" data-do="delete">Delete</button></div>'
-                + '<p class="help">Or drag them onto a folder.</p>' : '');
+                + '<p class="help">Or drag them onto a folder.</p>' : '')
+                + (may(keys) && keys.some(function (key) { var it = itemByKey(key); return it && it.file && optimisable(it.file); }) ? optimiseForm(null) : '');
         }
         el.details.innerHTML = html;
     };
@@ -363,7 +398,7 @@
                     + '<p class="x-dim">Deleted ' + esc(when(item.folder.deleted)) + '</p>'
                     + '<div class="buttons mt-3"><button type="button" class="button is-small" data-do="open">Open</button></div>' + binButtons;
             var f = item.file;
-            return '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
+            return '<div class="x-detail-preview">' + (f.isImage ? '<img src="' + esc(f.medium || f.url) + '" alt="">' : '<span class="x-icon x-file"><span>' + esc(f.type) + '</span></span>') + '</div>'
                 + '<p class="x-detail-name">' + esc(f.name) + '</p>'
                 + '<p class="x-dim">' + esc(f.type) + (f.isImage ? ' image' : ' file') + ' · ' + esc(f.size) + (f.dimensions ? ' · ' + esc(f.dimensions) : '') + '</p>'
                 + '<p class="x-dim">Deleted ' + esc(when(f.deleted)) + (f.folder != null && state.folder == null ? ' from “' + esc(pathOf(f.folder)) + '”' : '') + '</p>'
@@ -633,6 +668,7 @@
             case 'empty': emptyBin(); break;
             case 'cut': cutKeys(keys); break;
             case 'copy': if (keys.length === 1) copyLink(keys[0]); break;
+            case 'optimise': optimise(keys); break;
             case 'alt':
                 var item = itemByKey(keys[0]);
                 post(cfg.urls.file + item.file.id, { alt: el.details.querySelector('[data-alt]').value }).then(function () { refresh(); });
@@ -640,6 +676,9 @@
         }
     });
     el.upload.addEventListener('change', function () { upload(el.upload.files); el.upload.value = ''; });
+    el.details.addEventListener('input', function (event) {
+        if (event.target.dataset.opt === 'quality') el.details.querySelector('[data-opt-q]').textContent = event.target.value;
+    });
 
     var searchTimer = null;
     el.search.addEventListener('input', function () {

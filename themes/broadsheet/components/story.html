@@ -1,5 +1,5 @@
 <article class="story">
-    <if cond="{article[cover]}"><a class="story-photo" href="{article[url]}"><img src="{article[cover][url]}" alt="{article[cover][alt]}" loading="lazy"></a></if>
+    <if cond="{article[cover]}"><a class="story-photo" href="{article[url]}"><img src="{article[cover][thumb]}" srcset="{article[cover][srcset]}" sizes="(max-width: 700px) 100vw, 360px" alt="{article[cover][alt]}" loading="lazy"></a></if>
     <if cond="{article[category]}"><p class="kicker"><a href="{article[category][url]}">{article[category][name]}</a></p><elseif cond="{theme[kicker]}" /><p class="kicker">{theme[kicker]}</p></if>
     <h3 class="story-headline"><a href="{article[url]}">{article[title]}</a></h3>
     <p class="story-text">{article[excerpt]}</p>

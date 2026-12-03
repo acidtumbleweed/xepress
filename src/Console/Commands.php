@@ -59,6 +59,8 @@ final class Commands
                 'summary' => 'Every sub-site in sub/: its address, folder and whether it\'s built. Other commands act on one with --site=<name>.'],
             'site new' => ['title' => 'Make a sub-site', 'web' => false, 'confirm' => null, 'note' => 'Use Sites in the menu.',
                 'summary' => 'Make sub/<name>/: a site at <name>.example.com with its own content, settings, themes and plugins, sharing this site\'s accounts.'],
+            'media thumbnails' => ['title' => 'Make thumbnails', 'web' => true, 'confirm' => null,
+                'summary' => 'Make the smaller copies (a thumbnail, a size for pages) of large images uploaded before xepress made them. New uploads get them by themselves.'],
             'storage' => ['title' => 'Storage use', 'web' => true, 'confirm' => null,
                 'summary' => 'How much room uploaded files take on this site (and every sub-site), the limits, and the disk\'s free space.'],
             'storage limit' => ['title' => 'Set the storage limit', 'web' => false, 'confirm' => null, 'note' => 'Use Storage on this page.',
@@ -142,6 +144,7 @@ final class Commands
                 'update apply' => $this->UpdateApply($out),
                 'site list' => $this->SiteList($out),
                 'site new' => $this->SiteNew($args, $out),
+                'media thumbnails' => $this->MediaThumbnails($out),
                 'storage' => $this->StorageUse($out),
                 'storage limit' => $this->StorageLimit($args, $out),
                 default => throw new \InvalidArgumentException("Unknown command \"$name\"."),
@@ -182,6 +185,31 @@ final class Commands
         $out("Made {$site['url']} in {$site['folder']}.");
         $out('Next: point the subdomain at that folder (Hostinger: hPanel → Domains → Subdomains, custom folder).');
         return $site['built'] ? 0 : 1;
+    }
+
+    private function MediaThumbnails(callable $out): int
+    {
+        $db = $this->Db();
+        $media = new \Xepress\Repository\MediaRepository($db);
+        $store = new \Xepress\Content\MediaStore($this->config->Uploads(), 25 * 1024 * 1024, false, new Quota($this->config));
+        $made = 0;
+        $small = 0;
+        foreach ($media->WithoutVariants() as $row)
+        {
+            $variants = $store->MakeVariants($row['path'], $row['mime']);
+            if ($variants === null)
+            {
+                $small++;
+                continue;
+            }
+            $media->SetVariants((int)$row['id'], $variants);
+            $made++;
+            $out("  {$row['original_name']}");
+        }
+        $out($made === 0 ? 'No image needed smaller copies.' : "Made smaller copies of $made image" . ($made === 1 ? '' : 's') . '.');
+        if ($small > 0)
+            $out("$small image" . ($small === 1 ? ' is' : 's are') . ' small enough already (or animated, or too big for PHP\'s memory limit).');
+        return 0;
     }
 
     private function StorageUse(callable $out): int

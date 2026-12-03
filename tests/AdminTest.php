@@ -178,7 +178,7 @@ final class AdminTest extends TestCase
 
         $home = $this->Get('/');
         $this->assertStringContainsString('class="card has-cover"', $home->body);
-        $this->assertMatchesRegularExpression('#<img src="/site/uploads/\d{4}/\d{2}/cover-[0-9a-f]{6}\.png" alt="cover"#', $home->body);
+        $this->assertMatchesRegularExpression('#<img src="/site/uploads/\d{4}/\d{2}/cover-[0-9a-f]{6}-thumb\.webp" srcset="[^"]*cover-[0-9a-f]{6}\.png 800w"[^>]* alt="cover"#', $home->body);
         $this->assertStringContainsString('class="article-cover"', $this->Get('/article/with-a-cover')->body);
 
         $bad = $this->Post('/admin/articles', ['title' => 'Bad cover', 'body' => 'x', 'action' => 'publish', 'cover_id' => '999']);

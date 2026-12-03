@@ -2,6 +2,7 @@
 
 namespace Xepress\Controller;
 
+use Xepress\Content\Images;
 use Xepress\Content\MediaStore;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
@@ -35,6 +36,8 @@ final class MediaController
         private readonly Csrf $csrf,
         private readonly Session $session,
         private readonly View $view,
+        /** Images::Options applied to every new image (setting media.optimise), null = upload as they are. */
+        private readonly ?array $optimiseUploads = null,
     ) {}
 
     /** The file manager (HTML), or one folder's listing (JSON). */
@@ -63,11 +66,12 @@ final class MediaController
             'listing' => $listing,
             'urls' => [
                 'base' => $base, 'upload' => $base . '?format=json', 'folders' => "$base/folders", 'move' => "$base/move",
-                'delete' => "$base/delete", 'file' => "$base/", 'restore' => "$base/restore", 'purge' => "$base/purge",
+                'delete' => "$base/delete", 'file' => "$base/", 'restore' => "$base/restore", 'purge' => "$base/purge", 'optimise' => "$base/optimise",
             ],
             'token' => $this->csrf->Token(),
             'can' => ['upload' => $this->auth->Can('media.upload'), 'all' => $this->auth->Can('media.all'), 'me' => $this->Me()],
             'maxBytes' => $this->store->MaxBytes(),
+            'optimise' => ['formats' => array_values(array_filter(array_keys(Images::FORMATS), [Images::class, 'CanWrite']))],
             'maxSize' => MediaStore::Bytes($this->store->MaxBytes()),
         ];
         return $this->view->Render('admin/media', [
@@ -162,8 +166,8 @@ final class MediaController
         {
             try
             {
-                $saved = $this->store->Store($file);
-                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height'], $folderId, $this->Me());
+                $saved = $this->store->Store($file, ['optimise' => $this->optimiseUploads]);
+                $id = $this->media->Add($saved['path'], $saved['name'], $saved['mime'], $saved['size'], $saved['width'], $saved['height'], $folderId, $this->Me(), $saved['variants']);
                 $stored[] = Present::Media($this->media->Find($id), $request);
             }
             catch (\RuntimeException $e)
@@ -320,6 +324,61 @@ final class MediaController
         return $this->Answer($request, true, $what === '' ? 'The bin is already empty.' : "Deleted $what for good.", null, ['bin' => true]);
     }
 
+    /**
+     * Optimises images (ids, or one id): re-saved as format (keep | jpeg | webp | png) at a quality, no wider than
+     * max. A new format gives the file a new address; links to it in articles, pages and settings follow. Its
+     * smaller copies are made again. Authors only their own files.
+     */
+    public function Optimise(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $this->JsonGuard($request, $guard);
+        if (!$this->auth->Can('media.upload'))
+            return $this->Answer($request, false, self::NOT_ALLOWED, null);
+        [$ids, $refused] = $this->Changeable(self::IdList($request->post['ids'] ?? []));
+        if ($ids === [] && $refused > 0)
+            return $this->Answer($request, false, self::NOT_YOURS, null);
+        $options = Images::Options($request->post);
+        $done = 0;
+        $same = 0;
+        $skipped = 0;
+        $before = 0;
+        $after = 0;
+        $files = [];
+        foreach ($ids as $id)
+        {
+            $row = $this->media->Find($id);
+            if ($row === null || $row['deleted_at'] !== null || !Images::CanRead($row['mime']))
+            {
+                $skipped++;
+                continue;
+            }
+            $result = $this->store->Optimised(['path' => $row['path'], 'mime' => $row['mime'], 'size' => (int)$row['size']], $options);
+            if ($result === null)
+            {
+                $same++;
+                continue;
+            }
+            $this->store->RemoveVariants($row['variants']);
+            $variants = $this->store->MakeVariants($result['path'], $result['mime']);
+            $this->media->Replace($id, $result['path'], $result['mime'], $result['size'], $result['width'], $result['height'], $variants);
+            if ($result['replaced'] !== null)
+                $this->media->RewriteReferences($result['replaced'], $result['path']);
+            $before += (int)$row['size'];
+            $after += $result['size'];
+            $done++;
+            $files[] = Present::Media($this->media->Find($id), $request);
+        }
+        $message = $done === 0 ? 'Nothing got smaller' . ($same > 0 ? ': ' . ($same === 1 ? 'it\'s' : 'they\'re') . ' already as small as those settings make ' . ($same === 1 ? 'it' : 'them') : '') . '.'
+            : 'Optimised ' . ($done === 1 ? '1 image' : "$done images") . ': ' . MediaStore::Bytes($before) . ' → ' . MediaStore::Bytes($after) . '.'
+                . ($same > 0 ? " $same already as small as it gets." : '');
+        if ($skipped > 0)
+            $message .= ' ' . ($skipped === 1 ? '1 file isn\'t' : "$skipped files aren't") . ' an image xepress can optimise.';
+        if ($refused > 0)
+            $message .= ' ' . self::NOT_YOURS;
+        return $this->Answer($request, true, $message, null, ['files' => $files, 'optimised' => $done]);
+    }
+
     /** "2 files and 1 folder" ('' for nothing) */
     private static function Things(int $files, int $folders): string
     {
@@ -454,7 +513,7 @@ final class MediaController
     private function DeleteFile(array $row): void
     {
         $this->media->Delete((int)$row['id']);
-        $this->store->Remove($row['path']);
+        $this->store->RemoveMedia($row);
     }
 
     /** JSON for the file manager, else a flash message and a redirect to $folder. */

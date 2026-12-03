@@ -41,6 +41,13 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Deleting = the **recycle bin** (`deleted_at` on media/media_folders; a folder takes everything inside with the same
   time, so Restore brings back exactly that); only Purge/Empty removes files (`MediaStore::Remove`). Every query for
   the library, pickers, totals, search, export and import reuse must skip binned rows (`deleted_at IS NULL`).
+- **Thumbnails** (`Content\Images`, GD): uploads over 480 px get copies `thumb` (fits 480) and `medium` (fits 1600),
+  `<stem>-thumb.webp` etc., in `media.variants` (JSON; kept only when lighter than the original and within the quota;
+  never for avatars). `Present::Sizes` gives `thumb`/`medium`/`srcset`/`sizes` to covers, theme images and blocks;
+  `Content\Responsive` adds srcset/lazy to body `<img>`s at render (stored HTML untouched). Optimise = POST
+  /admin/media/optimise (`MediaStore::Optimised`, new name on a format change + `MediaRepository::RewriteReferences`)
+  and setting `media.optimise` (Settings → Images) for new uploads; CLI `media thumbnails`. Removing a file =
+  `MediaStore::RemoveMedia` (takes its copies). Keep ImagesTest green.
 - **Storage limit** = `Storage\Quota`: 'storage_limit' (bytes) in a site's storage/config.php; the MAIN site's (or env
   XEPRESS_STORAGE_LIMIT) is global = main + every sub-site's uploads, a sub-site's own is extra; always keep `RESERVE`
   free on the disk. Usage = each site's uploads folder (library, bin, profile pictures), cached in

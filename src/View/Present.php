@@ -39,6 +39,7 @@ final class Present
             'cover' => ($row['cover_path'] ?? null) === null ? null : [
                 'id' => (int)$row['cover_id'],
                 'url' => self::UploadUrl($row['cover_path'], $request),
+                ...self::Sizes($row['cover_path'], $row['cover_variants'] ?? null, isset($row['cover_width']) ? (int)$row['cover_width'] : null, $request),
                 'alt' => $row['cover_alt'] ?? '',
                 'width' => $row['cover_width'],
                 'height' => $row['cover_height'],
@@ -67,6 +68,7 @@ final class Present
             'created' => $row['created_at'],
             'folder' => isset($row['folder_id']) ? (int)$row['folder_id'] : null,
             'owner' => isset($row['uploaded_by']) ? (int)$row['uploaded_by'] : null,
+            ...self::Sizes($row['path'], $row['variants'] ?? null, $row['width'] === null ? null : (int)$row['width'], $request),
             'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
             'updateUrl' => $request->Url('/admin/media/' . $row['id']),
         ];
@@ -103,6 +105,30 @@ final class Present
         $content['parentName'] = $parent['name'] ?? '';
         $content['parentUrl'] = $parent === null ? '' : self::CategoryUrl($parent['slug'], $request);
         return $content;
+    }
+
+    /**
+     * An image's smaller copies for templates: `thumb` (small: lists, cards) and `medium` (pages) URLs (the original's
+     * when it has none), `srcset` ("… 480w, … 1600w, … <width>w"; '' without copies) and `sizes`.
+     */
+    public static function Sizes(string $path, ?string $variants, ?int $width, Request $request): array
+    {
+        $url = self::UploadUrl($path, $request);
+        $list = json_decode((string)$variants, true);
+        $list = is_array($list) ? $list : [];
+        $set = [];
+        foreach ($list as $variant)
+            if (is_array($variant) && is_string($variant['path'] ?? null) && (int)($variant['width'] ?? 0) > 0)
+                $set[(int)$variant['width']] = self::UploadUrl($variant['path'], $request) . ' ' . (int)$variant['width'] . 'w';
+        if ($set !== [] && $width)
+            $set[$width] = "$url {$width}w";
+        ksort($set);
+        return [
+            'thumb' => isset($list['thumb']['path']) ? self::UploadUrl($list['thumb']['path'], $request) : $url,
+            'medium' => isset($list['medium']['path']) ? self::UploadUrl($list['medium']['path'], $request) : $url,
+            'srcset' => implode(', ', $set),
+            'sizes' => $set === [] ? '' : '(max-width: 900px) 100vw, 900px',
+        ];
     }
 
     public static function UploadUrl(string $path, Request $request): string
