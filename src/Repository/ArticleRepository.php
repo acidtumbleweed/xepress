@@ -2,6 +2,7 @@
 
 namespace Xepress\Repository;
 
+use Xepress\Security\Visibility;
 use Xepress\Content\Html;
 use Xepress\Content\Slug;
 use Xepress\Database\Clock;
@@ -21,10 +22,13 @@ final class ArticleRepository
     private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_html, a.words, a.status, a.published_at,
         a.created_at, a.updated_at, a.author_id, u.name AS author_name,
         a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height,
-        a.category_id, c.slug AS category_slug, c.name AS category_name';
+        a.category_id, c.slug AS category_slug, c.name AS category_name,
+        a.visibility, c.visibility AS category_visibility, pc.visibility AS parent_visibility';
 
     private const FROM = 'articles a LEFT JOIN users u ON u.id = a.author_id LEFT JOIN media m ON m.id = a.cover_id
-        LEFT JOIN categories c ON c.id = a.category_id';
+        LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN categories pc ON pc.id = c.parent_id';
+    /** Who's looking (Security\Visibility): the site's lists leave out what they may not see. Null = no filter. */
+    private ?Visibility $viewer = null;
 
     /** How a category's page orders its articles (CategoryRepository::SORTS). */
     private const ORDER = [
@@ -39,6 +43,30 @@ final class ArticleRepository
     ) {}
 
     // region Reading
+
+    /** From now on, published lists and neighbours only hold what $viewer may see. */
+    public function For(Visibility $viewer): self
+    {
+        $this->viewer = $viewer;
+        return $this;
+    }
+
+    /** The level an article row (with COLUMNS) needs: its own, its category's, the parent category's, the site's. */
+    public function Level(array $row): string
+    {
+        return Visibility::Clean($row['visibility'] ?? null) ?? Visibility::Clean($row['category_visibility'] ?? null)
+            ?? Visibility::Clean($row['parent_visibility'] ?? null) ?? ($this->viewer ?? Visibility::Everything())->Site();
+    }
+
+    /** The WHERE part (and its parameters) that keeps only what the viewer may see; '' when there's nothing to hide. */
+    private function Visible(): array
+    {
+        if ($this->viewer === null || $this->viewer->SeesAll())
+            return ['', []];
+        $levels = $this->viewer->Levels();
+        return [' AND COALESCE(a.visibility, c.visibility, pc.visibility, ?) IN (' . implode(', ', array_fill(0, count($levels), '?')) . ')',
+            [$this->viewer->Site(), ...$levels]];
+    }
 
     /**
      * Published articles, newest first (or in $sort's order). Articles scheduled for the future are not live yet.
@@ -56,7 +84,7 @@ final class ArticleRepository
     public function CountPublished(?array $categories = null): int
     {
         [$where, $params] = $this->Live($categories);
-        return (int)$this->db->Value("SELECT COUNT(*) FROM articles a WHERE $where", $params);
+        return (int)$this->db->Value('SELECT COUNT(*) FROM ' . self::FROM . " WHERE $where", $params);
     }
 
     /** @return array{0: string, 1: array} the WHERE for live articles, optionally in some categories */
@@ -70,7 +98,8 @@ final class ArticleRepository
             $where .= $ids === [] ? ' AND 1 = 0' : ' AND a.category_id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')';
             $params = [...$params, ...$ids];
         }
-        return [$where, $params];
+        [$visible, $more] = $this->Visible();
+        return [$where . $visible, [...$params, ...$more]];
     }
 
     public function FindPublished(string $slug): ?array
@@ -83,9 +112,11 @@ final class ArticleRepository
     public function Neighbours(array $article): array
     {
         $category = $article['category_id'] ?? null;
-        $sql = 'SELECT slug, title FROM articles WHERE status = ? AND published_at <= ?' . ($category === null ? '' : ' AND category_id = ?')
-            . ' AND (published_at %s ? OR (published_at = ? AND id %s ?)) ORDER BY published_at %s, id %s LIMIT 1';
-        $params = [self::PUBLISHED, Clock::Now(), ...($category === null ? [] : [(int)$category]), $article['published_at'], $article['published_at'], $article['id']];
+        [$visible, $more] = $this->Visible();
+        $sql = 'SELECT a.slug, a.title FROM ' . self::FROM . ' WHERE a.status = ? AND a.published_at <= ?' . ($category === null ? '' : ' AND a.category_id = ?')
+            . str_replace('%', '%%', $visible)
+            . ' AND (a.published_at %s ? OR (a.published_at = ? AND a.id %s ?)) ORDER BY a.published_at %s, a.id %s LIMIT 1';
+        $params = [self::PUBLISHED, Clock::Now(), ...($category === null ? [] : [(int)$category]), ...$more, $article['published_at'], $article['published_at'], $article['id']];
         return [
             'newer' => $this->db->One(sprintf($sql, '>', '>', 'ASC', 'ASC'), $params),
             'older' => $this->db->One(sprintf($sql, '<', '<', 'DESC', 'DESC'), $params),
@@ -154,18 +185,19 @@ final class ArticleRepository
             'published_at' => $publishedAt,
             'cover_id' => $input['cover_id'] ?? null,
             'category_id' => array_key_exists('category_id', $input) ? $input['category_id'] : ($existing['category_id'] ?? null),
+            'visibility' => array_key_exists('visibility', $input) ? Visibility::Clean($input['visibility']) : ($existing['visibility'] ?? null),
             'updated_at' => $now,
         ];
 
         if ($existing === null)
         {
-            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, category_id, updated_at, created_at, author_id)
-                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :category_id, :updated_at, :created_at, :author_id)',
+            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, category_id, visibility, updated_at, created_at, author_id)
+                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :category_id, :visibility, :updated_at, :created_at, :author_id)',
                 $values + ['created_at' => $now, 'author_id' => $authorId]);
         }
 
         $this->db->Run('UPDATE articles SET slug = :slug, title = :title, excerpt = :excerpt, body_markdown = :body_markdown,
-            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, category_id = :category_id, updated_at = :updated_at WHERE id = :id',
+            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, category_id = :category_id, visibility = :visibility, updated_at = :updated_at WHERE id = :id',
             $values + ['id' => $id]);
         return $id;
     }

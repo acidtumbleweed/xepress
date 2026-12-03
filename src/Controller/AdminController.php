@@ -96,7 +96,7 @@ final class AdminController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '', 'cover_id' => '',
-            'category_id' => $request->Query('category'),
+            'category_id' => $request->Query('category'), 'visibility' => '',
         ]);
     }
 
@@ -119,6 +119,7 @@ final class AdminController
             'status' => $row['status'],
             'published_at' => Clock::ToInput($row['published_at']),
             'category_id' => $row['category_id'] === null ? '' : (string)$row['category_id'],
+            'visibility' => (string)($row['visibility'] ?? ''),
         ]);
     }
 
@@ -141,6 +142,7 @@ final class AdminController
             'published_at' => $request->Input('published_at'),
             'cover_id' => $request->Input('cover_id'),
             'category_id' => $request->Input('category_id'),
+            'visibility' => (string)(\Xepress\Security\Visibility::Clean($request->Input('visibility')) ?? ''),
         ];
 
         $errors = [];
@@ -256,6 +258,7 @@ final class AdminController
             'canCategories' => $this->auth->Can('categories'),
             'categories' => PagesController::CategoryChoices($this->categories, (int)($form['category_id'] ?? 0), 'None'),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
+            'visibilityChoices' => \Xepress\Security\Visibility::Choices($form['visibility'] ?? '', 'its category (or the site\'s setting)'),
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
         ], $errors === [] ? 200 : 422);
     }
@@ -270,6 +273,7 @@ final class AdminController
         $form['registration'] = ($form['registration'] ?? 'open') === 'closed' ? 'closed' : 'open';
         return $this->Guard($request) ?? $this->view->Render('admin/settings', [
             'form' => $form,
+            'visibilityChoices' => \Xepress\Security\Visibility::Choices(\Xepress\Security\Visibility::Clean($form['visibility'] ?? null) ?? 'public'),
             'accountUrl' => $request->Url('/account'),
             'errors' => $errors,
             'action' => $request->Url('/admin/settings'),
@@ -293,6 +297,7 @@ final class AdminController
             'per_page' => $request->Input('per_page'),
             'registration' => $request->Input('registration') === 'open' ? 'open' : 'closed',
             'contact_page' => ctype_digit($request->Input('contact_page')) ? $request->Input('contact_page') : '',
+            'visibility' => \Xepress\Security\Visibility::Clean($request->Input('visibility')) ?? 'public',
         ];
         $errors = [];
         if ($form['title'] === '')

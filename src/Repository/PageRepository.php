@@ -6,6 +6,7 @@ use Xepress\Content\Html;
 use Xepress\Content\Slug;
 use Xepress\Database\Clock;
 use Xepress\Database\Database;
+use Xepress\Security\Visibility;
 
 /**
  * Pages: content at /<slug>, written like articles, or an article feed (an introduction, then the latest articles).
@@ -33,10 +34,20 @@ final class PageRepository
         return $this->db->All('SELECT * FROM pages ORDER BY title COLLATE NOCASE');
     }
 
-    /** @return array<int, array<string, mixed>> published pages, by title */
+    private ?Visibility $viewer = null;
+
+    /** From now on, Published() only lists the pages $viewer may see (the public site). */
+    public function For(Visibility $viewer): self
+    {
+        $this->viewer = $viewer;
+        return $this;
+    }
+
+    /** @return array<int, array<string, mixed>> published pages (that the viewer may see), by title */
     public function Published(): array
     {
-        return $this->db->All("SELECT * FROM pages WHERE status = 'published' ORDER BY title COLLATE NOCASE");
+        $pages = $this->db->All("SELECT * FROM pages WHERE status = 'published' ORDER BY title COLLATE NOCASE");
+        return $this->viewer === null ? $pages : array_values(array_filter($pages, fn(array $p) => $this->viewer->Sees($this->viewer->PageLevel($p))));
     }
 
     public function Find(int $id): ?array
@@ -81,13 +92,14 @@ final class PageRepository
             'description' => mb_substr(trim($input['description'] ?? ''), 0, 300),
             'options' => json_encode(self::CleanOptions($kind, $input['options'] ?? []), JSON_UNESCAPED_SLASHES),
             'status' => $input['status'] === self::PUBLISHED ? self::PUBLISHED : self::DRAFT,
+            'visibility' => array_key_exists('visibility', $input) ? Visibility::Clean($input['visibility']) : ($id === null ? null : ($this->Find($id)['visibility'] ?? null)),
             'updated_at' => $now,
         ];
         if ($id === null || $this->Find($id) === null)
-            return $this->db->Insert('INSERT INTO pages (slug, title, kind, body_html, description, options, status, updated_at, created_at)
-                VALUES (:slug, :title, :kind, :body_html, :description, :options, :status, :updated_at, :created_at)', $values + ['created_at' => $now]);
+            return $this->db->Insert('INSERT INTO pages (slug, title, kind, body_html, description, options, status, visibility, updated_at, created_at)
+                VALUES (:slug, :title, :kind, :body_html, :description, :options, :status, :visibility, :updated_at, :created_at)', $values + ['created_at' => $now]);
         $this->db->Run('UPDATE pages SET slug = :slug, title = :title, kind = :kind, body_html = :body_html, description = :description,
-            options = :options, status = :status, updated_at = :updated_at WHERE id = :id', $values + ['id' => $id]);
+            options = :options, status = :status, visibility = :visibility, updated_at = :updated_at WHERE id = :id', $values + ['id' => $id]);
         return $id;
     }
 

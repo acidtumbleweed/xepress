@@ -1,0 +1,7 @@
+<div class="field">
+    <label class="label" for="{id}">{label}</label>
+    <div class="control"><div class="select is-fullwidth"><select id="{id}" name="{name}">
+        <foreach collection="{choices}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[text]}</option><else /><option value="{choice[value]}">{choice[text]}</option></if></foreach>
+    </select></div></div>
+    <if cond="{help?}"><p class="help">{help}</p></if>
+</div>

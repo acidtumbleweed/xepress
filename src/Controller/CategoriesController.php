@@ -5,9 +5,11 @@ namespace Xepress\Controller;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\CategoryRepository;
+use Xepress\Repository\SettingsRepository;
 use Xepress\Security\Auth;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
+use Xepress\Security\Visibility;
 use Xepress\View\Present;
 use Xepress\View\View;
 
@@ -22,6 +24,7 @@ final class CategoriesController
         private readonly Csrf $csrf,
         private readonly Session $session,
         private readonly View $view,
+        private readonly SettingsRepository $settings,
     ) {}
 
     public function Index(Request $request, array $errors = [], ?array $form = null): Response
@@ -35,12 +38,13 @@ final class CategoriesController
             foreach ($top['children'] as $child)
                 $rows[] = $this->Row($child, $top, $request);
         }
-        $form ??= ['name' => '', 'slug' => '', 'description' => '', 'parent_id' => 0, 'sort' => 'newest', 'position' => 0];
+        $form ??= ['name' => '', 'slug' => '', 'description' => '', 'parent_id' => 0, 'sort' => 'newest', 'position' => 0, 'visibility' => ''];
         return $this->view->Render('admin/categories', [
             'categories' => $rows,
             'form' => $form,
             'parents' => $this->Parents(null, (int)$form['parent_id']),
             'sorts' => self::Sorts($form['sort']),
+            'visibilities' => Visibility::Choices($form['visibility'] ?? '', 'its parent, or the site (' . Visibility::Label($this->settings->Get(Visibility::SETTING)) . ')'),
             'errors' => $errors,
             'action' => $request->Url('/admin/articles/categories'),
             'tabs' => AdminController::Tabs($request),
@@ -59,6 +63,7 @@ final class CategoriesController
             'parent_id' => (int)$request->Input('parent_id', '0'),
             'sort' => $request->Input('sort', 'newest'),
             'position' => (int)$request->Input('position', '0'),
+            'visibility' => (string)(Visibility::Clean($request->Input('visibility')) ?? ''),
         ];
         try
         {
@@ -108,6 +113,8 @@ final class CategoriesController
             // Only a category without sub-categories can go inside another one.
             'parents' => $hasChildren ? [] : $this->Parents($category['id'], $category['parent_id'] ?? 0),
             'sorts' => self::Sorts($category['sort']),
+            'visibilities' => Visibility::Choices($category['visibility'] ?? '', $parent !== null ? "“{$parent['name']}”" : 'the site (' . Visibility::Label($this->settings->Get(Visibility::SETTING)) . ')'),
+            'visibilityLabel' => ($category['visibility'] ?? null) === null ? '' : Visibility::Label($category['visibility']),
         ];
     }
 

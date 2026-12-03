@@ -5,6 +5,7 @@ namespace Xepress\Repository;
 use Xepress\Content\Slug;
 use Xepress\Database\Clock;
 use Xepress\Database\Database;
+use Xepress\Security\Visibility;
 
 /**
  * Article categories: each article may be filed under one. Categories have one level of sub-categories; a category's
@@ -17,6 +18,9 @@ final class CategoryRepository
 
     private ?array $all = null;
 
+    private ?array $visible = null;
+    private ?Visibility $viewer = null;
+
     public function __construct(private readonly Database $db) {}
 
     /**
@@ -25,6 +29,38 @@ final class CategoryRepository
      * @return array<int, array{id: int, parent_id: ?int, slug: string, name: string, description: string, sort: string, position: int, published: int, total: int}> by id
      */
     public function All(): array
+    {
+        if ($this->visible !== null)
+            return $this->visible;
+        $all = $this->Everything();
+        if ($this->viewer === null || $this->viewer->SeesAll())
+            return $this->visible = $all;
+        // Only the categories the viewer may see, with counts of only the articles they may see.
+        $levels = $this->viewer->Levels();
+        $counts = [];
+        foreach ($this->db->All('SELECT a.category_id, COUNT(*) AS published FROM articles a
+            LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN categories pc ON pc.id = c.parent_id
+            WHERE a.category_id IS NOT NULL AND a.status = ? AND a.published_at <= ?
+            AND COALESCE(a.visibility, c.visibility, pc.visibility, ?) IN (' . implode(', ', array_fill(0, count($levels), '?')) . ')
+            GROUP BY a.category_id', [ArticleRepository::PUBLISHED, Clock::Now(), $this->viewer->Site(), ...$levels]) as $row)
+            $counts[(int)$row['category_id']] = (int)$row['published'];
+        $this->visible = [];
+        foreach ($all as $id => $category)
+            if ($this->viewer->Sees($this->viewer->CategoryLevel($category, $category['parent_id'] === null ? null : ($all[$category['parent_id']] ?? null))))
+                $this->visible[$id] = ['published' => $counts[$id] ?? 0] + $category;
+        return $this->visible;
+    }
+
+    /** From now on, lists and lookups only hold the categories $viewer may see (the public site). */
+    public function For(Visibility $viewer): self
+    {
+        $this->viewer = $viewer;
+        $this->visible = null;
+        return $this;
+    }
+
+    /** Every category, whoever is looking (in order, with counts). @return array<int, array> by id */
+    public function Everything(): array
     {
         if ($this->all === null)
         {
@@ -40,6 +76,7 @@ final class CategoryRepository
                     'id' => $id, 'parent_id' => $row['parent_id'] === null ? null : (int)$row['parent_id'], 'slug' => $row['slug'],
                     'name' => $row['name'], 'description' => $row['description'], 'sort' => isset(self::SORTS[$row['sort']]) ? $row['sort'] : 'newest',
                     'position' => (int)$row['position'], 'published' => $counts[$id]['published'] ?? 0, 'total' => $counts[$id]['total'] ?? 0,
+                    'visibility' => Visibility::Clean($row['visibility'] ?? null),
                 ];
             }
         }
@@ -48,7 +85,7 @@ final class CategoryRepository
 
     public function Forget(): void
     {
-        $this->all = null;
+        $this->all = $this->visible = null;
     }
 
     public function Find(int $id): ?array
@@ -151,20 +188,34 @@ final class CategoryRepository
             'description' => mb_substr(trim((string)($input['description'] ?? '')), 0, 1000),
             'sort' => isset(self::SORTS[$input['sort'] ?? '']) ? $input['sort'] : 'newest',
             'position' => max(-9999, min(9999, (int)($input['position'] ?? 0))),
+            'visibility' => array_key_exists('visibility', $input) ? Visibility::Clean($input['visibility']) : ($existing['visibility'] ?? null),
             'updated_at' => Clock::Now(),
         ];
-        $this->all = null;
+        $this->all = $this->visible = null;
         if ($existing === null)
-            return $this->db->Insert('INSERT INTO categories (parent_id, slug, name, description, sort, position, updated_at, created_at)
-                VALUES (:parent_id, :slug, :name, :description, :sort, :position, :updated_at, :created_at)', $values + ['created_at' => Clock::Now()]);
+            return $this->db->Insert('INSERT INTO categories (parent_id, slug, name, description, sort, position, visibility, updated_at, created_at)
+                VALUES (:parent_id, :slug, :name, :description, :sort, :position, :visibility, :updated_at, :created_at)', $values + ['created_at' => Clock::Now()]);
         $this->db->Run('UPDATE categories SET parent_id = :parent_id, slug = :slug, name = :name, description = :description, sort = :sort,
-            position = :position, updated_at = :updated_at WHERE id = :id', $values + ['id' => $id]);
+            position = :position, visibility = :visibility, updated_at = :updated_at WHERE id = :id', $values + ['id' => $id]);
         return $id;
     }
 
     /**
      * Deletes a category. Its articles move to the category it was in (or none); its sub-categories move up a level.
      */
+    /** The level a category needs (its own, its parent's, else the site's, from $viewer). */
+    public function Level(array $category, Visibility $viewer): string
+    {
+        $parent = $category['parent_id'] === null ? null : ($this->Everything()[(int)$category['parent_id']] ?? null);
+        return $viewer->CategoryLevel($category, $parent);
+    }
+
+    /** True when $viewer may see the category (and so its page and its place in lists and menus). */
+    public function Sees(array $category, Visibility $viewer): bool
+    {
+        return $viewer->Sees($this->Level($category, $viewer));
+    }
+
     public function Delete(int $id): bool
     {
         $category = $this->Find($id);
@@ -175,7 +226,7 @@ final class CategoryRepository
             $this->db->Run('UPDATE categories SET parent_id = NULL WHERE parent_id = ?', [$id]);
             $this->db->Run('DELETE FROM categories WHERE id = ?', [$id]);
         });
-        $this->all = null;
+        $this->all = $this->visible = null;
         return true;
     }
 }

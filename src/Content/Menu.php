@@ -2,6 +2,7 @@
 
 namespace Xepress\Content;
 
+use Xepress\Security\Visibility;
 use Xepress\Http\Request;
 use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\PageRepository;
@@ -23,6 +24,27 @@ final class Menu
 {
     public const KINDS = ['home', 'page', 'category', 'link'];
     public const MAX_ITEMS = 40;
+    /** Who an item shows to, besides who may see what it links to: '' everyone who may, 'visitors' only people not signed in, or a level (Visibility). */
+    public const SHOW = ['' => 'Everyone', 'visitors' => 'Only visitors (not signed in)'];
+
+    private ?Visibility $viewer = null;
+
+    /** From now on, Links() leaves out what $viewer may not see, and items not meant for them. */
+    public function For(Visibility $viewer): self
+    {
+        $this->viewer = $viewer;
+        return $this;
+    }
+
+    /** The choices for an item's "Show to". @return array<string, string> */
+    public static function ShowOptions(): array
+    {
+        $options = self::SHOW;
+        foreach (Visibility::LEVELS as $level => $label)
+            if ($level !== Visibility::PUBLIC)
+                $options[$level] = 'Only ' . lcfirst($label);
+        return $options;
+    }
 
     public function __construct(
         private readonly SettingsRepository $settings,
@@ -34,7 +56,7 @@ final class Menu
     public function Items(): array
     {
         $saved = json_decode($this->settings->Get('menu') ?: 'null', true);
-        return is_array($saved) ? self::Clean($saved) : [['id' => 'home0000', 'kind' => 'home', 'label' => 'Home', 'page' => 0, 'category' => 0, 'url' => '', 'children' => []]];
+        return is_array($saved) ? self::Clean($saved) : [['id' => 'home0000', 'kind' => 'home', 'label' => 'Home', 'page' => 0, 'category' => 0, 'url' => '', 'show' => '', 'children' => []]];
     }
 
     public function Save(mixed $items): void
@@ -57,7 +79,7 @@ final class Menu
     {
         $items = $this->Items();
         if ($inMenu && !$this->Has($pageId))
-            $items[] = ['id' => bin2hex(random_bytes(4)), 'kind' => 'page', 'label' => $label, 'page' => $pageId, 'category' => 0, 'url' => '', 'children' => []];
+            $items[] = ['id' => bin2hex(random_bytes(4)), 'kind' => 'page', 'label' => $label, 'page' => $pageId, 'category' => 0, 'url' => '', 'show' => '', 'children' => []];
         if (!$inMenu)
         {
             $keep = fn(array $item) => !($item['kind'] === 'page' && $item['page'] === $pageId);
@@ -83,6 +105,11 @@ final class Menu
         $here = $request->Url($request->route);
 
         $link = function (array $item) use ($published, $request, $here, $frontPage): ?array {
+            if ($this->viewer !== null && $item['show'] !== '')
+            {
+                if ($item['show'] === 'visitors' ? !$this->viewer->IsVisitor() : !$this->viewer->Sees($item['show']))
+                    return null;
+            }
             switch ($item['kind'])
             {
                 case 'home':
@@ -142,6 +169,7 @@ final class Menu
                 'page' => $raw['kind'] === 'page' ? max(0, (int)($raw['page'] ?? 0)) : 0,
                 'category' => $raw['kind'] === 'category' ? max(0, (int)($raw['category'] ?? 0)) : 0,
                 'url' => '',
+                'show' => is_string($raw['show'] ?? null) && isset(self::ShowOptions()[$raw['show']]) ? $raw['show'] : '',
                 'children' => [],
             ];
             if ($raw['kind'] === 'link')

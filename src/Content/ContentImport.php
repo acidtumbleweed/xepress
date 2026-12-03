@@ -11,6 +11,7 @@ use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
+use Xepress\Security\Visibility;
 use Xepress\Theme\Blocks;
 use Xepress\Theme\Fields;
 use Xepress\Theme\SiteTheme;
@@ -254,6 +255,12 @@ final class ContentImport
                     else
                         $clean[$key] = (string)$value;
                     break;
+                case 'visibility':
+                    if (Visibility::Clean($value) === null)
+                        $this->errors[] = 'site.visibility: one of ' . implode(', ', array_keys(Visibility::LEVELS)) . '.';
+                    else
+                        $clean[$key] = $value;
+                    break;
                 case 'front_page':
                 case 'contact_page':
                     if (!is_string($value))
@@ -446,7 +453,8 @@ final class ContentImport
             $this->errors[] = "$where: \"status\" is \"published\" or \"draft\".";
             $status = 'draft';
         }
-        $entry = ['slug' => $slug, 'title' => mb_substr($title, 0, 255), 'html' => $html, 'status' => $status, 'where' => $where];
+        $entry = ['slug' => $slug, 'title' => mb_substr($title, 0, 255), 'html' => $html, 'status' => $status, 'where' => $where,
+            'visibility' => $this->ReadVisibility($raw, $where)];
 
         if ($kind === 'article')
         {
@@ -490,7 +498,7 @@ final class ContentImport
             };
             $entry['front'] = ($raw['front'] ?? false) === true;
         }
-        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories']) as $key)
+        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories', 'visibility']) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return $entry;
     }
@@ -540,6 +548,14 @@ final class ContentImport
                 $this->errors[] = "$at: needs \"page\" (a page's slug), \"category\" (a category's slug), a safe \"url\" (https://…, /path, mailto:) or \"home\": true.";
                 continue;
             }
+            $item['show'] = '';
+            if (isset($raw['show']))
+            {
+                if (is_string($raw['show']) && $raw['show'] !== '' && isset(Menu::ShowOptions()[$raw['show']]))
+                    $item['show'] = $raw['show'];
+                else
+                    $this->warnings[] = "$at: \"show\" is \"visitors\" or one of " . implode(', ', array_slice(array_keys(Visibility::LEVELS), 1)) . '; it shows to everyone who may see where it goes.';
+            }
             $item['children'] = [];
             if (isset($raw['children']))
             {
@@ -578,7 +594,7 @@ final class ContentImport
             $this->errors[] = "$where: \"parent\" is a category's slug.";
         if (isset($raw['position']) && !is_int($raw['position']))
             $this->errors[] = "$where: \"position\" is a whole number.";
-        foreach (array_diff(array_keys($raw), ['slug', 'name', 'description', 'parent', 'sort', 'position']) as $key)
+        foreach (array_diff(array_keys($raw), ['slug', 'name', 'description', 'parent', 'sort', 'position', 'visibility']) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return [
             'slug' => Slug::From(is_string($raw['slug'] ?? null) && $raw['slug'] !== '' ? $raw['slug'] : $name),
@@ -587,8 +603,20 @@ final class ContentImport
             'parent' => is_string($raw['parent'] ?? null) && trim($raw['parent']) !== '' ? Slug::From($raw['parent']) : null,
             'sort' => $sort,
             'position' => is_int($raw['position'] ?? null) ? max(-9999, min(9999, $raw['position'])) : 0,
+            'visibility' => $this->ReadVisibility($raw, $where),
             'where' => $where,
         ];
+    }
+
+    /** "visibility": who may see it (a level from Visibility::LEVELS), or null = like its category / the site. */
+    private function ReadVisibility(array $raw, string $where): ?string
+    {
+        if (!isset($raw['visibility']))
+            return null;
+        $level = Visibility::Clean($raw['visibility']);
+        if ($level === null)
+            $this->errors[] = "$where: \"visibility\" is one of " . implode(', ', array_keys(Visibility::LEVELS)) . '.';
+        return $level;
     }
 
     /** Categories go one level deep; a parent is in the file or on the site. */
@@ -914,7 +942,7 @@ final class ContentImport
         // Site settings, the front page, the menu, the theme's settings
         if ($options['site'])
         {
-            $site = array_intersect_key($content['site'], array_flip(['title', 'tagline', 'per_page']));
+            $site = array_intersect_key($content['site'], array_flip(['title', 'tagline', 'per_page', 'visibility']));
             if ($site !== [])
                 $this->settings->Save($site);
         }
@@ -951,12 +979,14 @@ final class ContentImport
     private function Save(string $section, ?int $id, array $entry, string $html, array $media, ?int $authorId, array $categoryIds): int
     {
         $category = $entry['category'] === null ? null : $this->CategoryId($entry['category'], $categoryIds);
+        // Who may see it: only when the file says (else it keeps what it has on the site, or follows its category).
+        $visibility = $entry['visibility'] === null ? [] : ['visibility' => $entry['visibility']];
         if ($section === 'pages')
-            return $this->pages->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'kind' => $entry['kind'], 'body' => $html,
+            return $this->pages->Save($id, $visibility + ['title' => $entry['title'], 'slug' => $entry['slug'], 'kind' => $entry['kind'], 'body' => $html,
                 'description' => $entry['description'], 'status' => $entry['status'],
                 'options' => $entry['options'] + ['categories' => array_values(array_filter(array_map(fn(string $slug) => $this->CategoryId($slug, $categoryIds), $entry['categories'])))]]);
         // An article without a category in the file keeps the one it has on the site.
-        return $this->articles->Save($id, ['title' => $entry['title'], 'slug' => $entry['slug'], 'body' => $html, 'excerpt' => $entry['excerpt'],
+        return $this->articles->Save($id, $visibility + ['title' => $entry['title'], 'slug' => $entry['slug'], 'body' => $html, 'excerpt' => $entry['excerpt'],
             'status' => $entry['status'], 'published_at' => $entry['published_at'], 'cover_id' => $entry['cover'] === null ? null : $media[$entry['cover']]['id']]
             + ($category === null ? [] : ['category_id' => $category]), $authorId);
     }
@@ -985,7 +1015,8 @@ final class ContentImport
             try
             {
                 $ids[$slug] = $this->categories->Save($existing['id'] ?? null, ['name' => $category['name'], 'slug' => $slug, 'description' => $category['description'],
-                    'parent_id' => $parent, 'sort' => $category['sort'], 'position' => $category['position']]);
+                    'parent_id' => $parent, 'sort' => $category['sort'], 'position' => $category['position']]
+                    + ($category['visibility'] === null ? [] : ['visibility' => $category['visibility']]));
             }
             catch (\InvalidArgumentException $e)
             {
@@ -1035,7 +1066,7 @@ final class ContentImport
         $out = [];
         foreach ($items as $item)
         {
-            $entry = ['kind' => $item['kind'], 'label' => $item['label'], 'page' => 0, 'category' => 0, 'url' => $item['url'] ?? '', 'children' => []];
+            $entry = ['kind' => $item['kind'], 'label' => $item['label'], 'page' => 0, 'category' => 0, 'url' => $item['url'] ?? '', 'show' => $item['show'] ?? '', 'children' => []];
             if ($item['kind'] === 'category')
             {
                 $id = $this->CategoryId($item['slug'], $categoryIds);

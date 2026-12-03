@@ -45,6 +45,7 @@ final class ContentExport
         $pageSlugs = array_column($pageRows, 'slug', 'id');
         $front = (int)$settings->Get('front_page');
         $data['site'] = ['title' => $settings->Get('title'), 'tagline' => $settings->Get('tagline'), 'per_page' => (int)$settings->Get('per_page')]
+            + (($v = \Xepress\Security\Visibility::Clean($settings->Get('visibility'))) !== null && $v !== 'public' ? ['visibility' => $v] : [])
             + (isset($pageSlugs[$front]) ? ['front_page' => $pageSlugs[$front]] : [])
             + (isset($pageSlugs[(int)$settings->Get('contact_page')]) ? ['contact_page' => $pageSlugs[(int)$settings->Get('contact_page')]] : []);
 
@@ -89,6 +90,7 @@ final class ContentExport
                     'slug' => $category['slug'], 'name' => $category['name'], 'description' => $category['description'],
                     'parent' => $category['parent_id'] === null ? null : $categorySlugs[$category['parent_id']],
                     'sort' => $category['sort'] === 'newest' ? null : $category['sort'], 'position' => $category['position'] ?: null,
+                    'visibility' => $category['visibility'] ?? null,
                 ], fn($v) => $v !== null && $v !== '');
         if ($data['categories'] === [])
             unset($data['categories']);
@@ -105,6 +107,7 @@ final class ContentExport
                 'slug' => $row['slug'], 'title' => $row['title'], 'kind' => $row['kind'], 'status' => $row['status'],
                 'description' => $row['description'], 'per_page' => $row['kind'] === PageRepository::FEED ? (int)($options['per_page'] ?? 0) : null,
                 ...self::FeedCategories($row['kind'] === PageRepository::FEED ? $options : null, $categorySlugs),
+                'visibility' => $row['visibility'] ?? null,
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }
@@ -116,6 +119,7 @@ final class ContentExport
                 'excerpt' => $row['excerpt'] === Html::Excerpt((string)$row['body_html']) ? null : $row['excerpt'],
                 'cover' => $row['cover_path'] !== null && isset($keys[$row['cover_path']]) ? $keys[$row['cover_path']] : null,
                 'category' => $row['category_id'] === null ? null : ($categorySlugs[(int)$row['category_id']] ?? null),
+                'visibility' => $row['visibility'] ?? null,
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }
@@ -181,7 +185,7 @@ final class ContentExport
         };
         if ($entry === null)
             return null;
-        return ($item['label'] !== '' ? ['label' => $item['label']] : []) + $entry;
+        return ($item['label'] !== '' ? ['label' => $item['label']] : []) + $entry + (($item['show'] ?? '') !== '' ? ['show' => $item['show']] : []);
     }
 
     /** Links to the site's own uploads, articles, pages and categories → media:, article:, page:, category: (wherever the site was installed). */

@@ -32,6 +32,13 @@ serves them as a clean, responsive blog.
   for a day, a week, 30 days, a year or for good, with a reason they're shown (their email stays taken, so they can't
   just join again). Every admin route is checked against the role (`src/Security/Roles.php`), and sign-in and sign-up
   are rate-limited.
+- **Who can see what**: the whole site, a category (and its sub-categories), an article, a page or a menu item can be
+  for *everyone*, *people signed in*, or a role and up (contributors, authors, editors, admins). Things follow what
+  they're in (an article its category, a category its parent, everything the site's setting in Admin → Settings)
+  unless they say otherwise, so a members-only section is one setting on a category. Visitors who may not see
+  something are asked to sign in; signed-in people without the role get "not found"; and it's left out of every list,
+  menu, block and next/previous link. A menu item can also show only to visitors (a "Join" link). Uploaded files keep
+  public addresses: someone with the link to an image can still open it.
 - **Email** (optional; the installer asks, or later Settings → Email): new accounts get a link to confirm their
   address, **Forgot your password?** sends a one-hour reset link, changing your email waits until the new address is
   confirmed, and a **contact form** goes on any page you choose. Messages land in Admin → **Messages** whether or not
