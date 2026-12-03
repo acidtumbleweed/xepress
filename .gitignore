@@ -10,3 +10,4 @@
 # Local development against a phpxe checkout: COMPOSER=composer.local.json composer install
 /composer.local.json
 /composer.local.lock
+/deploy.json

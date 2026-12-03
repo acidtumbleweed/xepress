@@ -1,0 +1,193 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * Deploy xepress to a web host over FTP (FTPS by default), from your own computer. Developers' tool: never on the web.
+ *
+ *   php bin/deploy init                  Write deploy.json (your targets; kept out of git) to fill in
+ *   php bin/deploy list                  The targets in deploy.json
+ *   php bin/deploy <target> --dry-run    What a deploy would upload and delete (changes nothing)
+ *   php bin/deploy <target>              Deploy: build a clean copy of a commit, upload what changed
+ *   php bin/deploy zip [file.zip]        The same clean copy as one .zip (for a host's File Manager)
+ *
+ * Options: --ref=<branch|tag|hash> (default HEAD: uncommitted changes are never deployed), --fresh (upload every file
+ * again), --force (deploy into a folder that already holds other files), --rebuild (make the package again).
+ * The FTP password comes from the environment variable XEPRESS_FTP_PASSWORD (or the target's "password_env"), else
+ * you're asked for it. It's never written to a file.
+ *
+ * Needs on your computer: PHP 8.2+ with the ftp extension, git and Composer. Nothing runs on the server but xepress:
+ * its database updates itself on the next visit, and a fresh server shows the installer.
+ */
+
+use Xepress\Deploy\Deployer;
+use Xepress\Deploy\FolderRemote;
+use Xepress\Deploy\FtpRemote;
+use Xepress\Deploy\Package;
+
+if (PHP_SAPI !== 'cli')
+    exit("Command line only.\n");
+
+$root = dirname(__DIR__);
+require "$root/vendor/autoload.php";
+
+$options = [];
+$args = [];
+foreach (array_slice($argv, 1) as $arg)
+{
+    if (preg_match('/^--([a-z-]+)(?:=(.*))?$/', $arg, $m))
+        $options[$m[1]] = $m[2] ?? true;
+    else
+        $args[] = $arg;
+}
+$command = $args[0] ?? 'help';
+$configFile = "$root/deploy.json";
+$say = function (string $line): void { fwrite(STDOUT, $line . "\n"); };
+$fail = function (string $line): never { fwrite(STDERR, $line . "\n"); exit(1); };
+
+$readConfig = function () use ($configFile, $fail): array
+{
+    if (!is_file($configFile))
+        $fail("No deploy.json yet: run  php bin/deploy init  and fill it in.");
+    $config = json_decode((string)file_get_contents($configFile), true);
+    if (!is_array($config) || !is_array($config['targets'] ?? null))
+        $fail("deploy.json isn't valid JSON with a \"targets\" object.");
+    foreach ($config['targets'] as $name => $target)
+        if (isset($target['password']))
+            $fail("deploy.json: remove \"password\" from $name. Passwords never go in files: set XEPRESS_FTP_PASSWORD, or you'll be asked.");
+    return $config;
+};
+
+$package = function (string $ref, bool $rebuild) use ($root, $say, $options): array
+{
+    $builder = new Package($root, $say);
+    $commit = $builder->Commit($ref);
+    if ($ref === 'HEAD' && ($changed = $builder->Uncommitted()))
+        $say('Note: ' . count($changed) . ' uncommitted change' . (count($changed) === 1 ? '' : 's') . ' will NOT go up (deploying the last commit, ' . substr($commit, 0, 10) . ').');
+    $composer = getenv('XEPRESS_COMPOSER') ?: (is_string($options['composer'] ?? null) ? $options['composer'] : 'composer');
+    $dir = sys_get_temp_dir() . '/xepress-deploy-' . substr($commit, 0, 12);
+    return [$builder->Build($commit, $dir, $composer, $rebuild), $commit];
+};
+
+$password = function (array $target) use ($fail): string
+{
+    $env = $target['password_env'] ?? 'XEPRESS_FTP_PASSWORD';
+    $value = getenv($env);
+    if (is_string($value) && $value !== '')
+        return $value;
+    if (!stream_isatty(STDIN))
+        $fail("Set $env to the FTP password.");
+    fwrite(STDOUT, "FTP password for {$target['user']}@{$target['host']}: ");
+    $hidden = PHP_OS_FAMILY !== 'Windows' && @shell_exec('stty -echo 2>/dev/null') !== false;
+    $value = rtrim((string)fgets(STDIN), "\r\n");
+    if ($hidden)
+    {
+        @shell_exec('stty echo 2>/dev/null');
+        fwrite(STDOUT, "\n");
+    }
+    return $value;
+};
+
+$remoteFor = function (string $name, array $target) use ($password, $fail)
+{
+    $type = $target['type'] ?? 'ftp';
+    if ($type === 'folder')
+        return new FolderRemote((string)($target['path'] ?? $fail("$name: a folder target needs \"path\".")));
+    if ($type !== 'ftp')
+        $fail("$name: type must be \"ftp\" or \"folder\".");
+    foreach (['host', 'user'] as $key)
+        if (empty($target[$key]))
+            $fail("$name: \"$key\" is missing in deploy.json.");
+    return new FtpRemote((string)$target['host'], (string)$target['user'], $password($target), (string)($target['path'] ?? '/'),
+        (int)($target['port'] ?? 21), (bool)($target['tls'] ?? true), (bool)($target['passive'] ?? true));
+};
+
+try
+{
+    switch ($command)
+    {
+        case 'init':
+            if (is_file($configFile))
+                $fail('deploy.json already exists.');
+            file_put_contents($configFile, json_encode(['targets' => ['hostinger' => [
+                'type' => 'ftp',
+                'host' => 'ftp.example.com',
+                'port' => 21,
+                'user' => 'u123456789.example.com',
+                'path' => '/public_html',
+                'tls' => true,
+                'passive' => true,
+                'url' => 'https://example.com',
+            ]]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+            $say('Wrote deploy.json (git ignores it). Fill in your FTP account: on Hostinger, hPanel → Files → FTP Accounts.');
+            break;
+
+        case 'list':
+            foreach ($readConfig()['targets'] as $name => $target)
+                $say(sprintf('%-14s %s://%s@%s%s', $name, $target['type'] ?? 'ftp', $target['user'] ?? '', $target['host'] ?? '', $target['path'] ?? ''));
+            break;
+
+        case 'zip':
+            [$dir, $commit] = $package(is_string($options['ref'] ?? null) ? $options['ref'] : 'HEAD', isset($options['rebuild']));
+            $file = $args[1] ?? getcwd() . '/xepress-' . substr($commit, 0, 10) . '.zip';
+            $count = Package::Zip($dir, $file);
+            $say("Wrote $file ($count files). Upload it to your web folder and extract it there (README: Without SSH).");
+            break;
+
+        case 'help':
+            $source = (string)file_get_contents(__FILE__);
+            $start = strpos($source, '/*') + 2;
+            $say(trim(preg_replace('/^ \\* ?/m', '', substr($source, $start, strpos($source, '*/') - $start))));
+            break;
+
+        default:
+            $config = $readConfig();
+            $target = $config['targets'][$command] ?? $fail("No target \"$command\" in deploy.json (php bin/deploy list).");
+            [$dir, $commit] = $package(is_string($options['ref'] ?? null) ? $options['ref'] : 'HEAD', isset($options['rebuild']));
+            $files = Deployer::Hashes($dir);
+
+            $remote = $remoteFor($command, $target);
+            $say('Connected to ' . $remote->Describe());
+            $deployer = new Deployer($remote, $say);
+            $plan = $deployer->Plan($files, isset($options['fresh']), isset($options['force']));
+            if ($plan['previous'])
+                $say('Last deploy: ' . substr((string)($plan['previous']['commit'] ?? '?'), 0, 10) . ' at ' . ($plan['previous']['deployed_at'] ?? '?') . ' UTC');
+            else
+                $say('No earlier deploy here: this is a new instance.');
+            $say(sprintf('%d to upload, %d unchanged, %d to delete%s.', count($plan['upload']), $plan['unchanged'], count($plan['delete']),
+                $plan['placeholders'] ? ', and the host\'s ' . implode(', ', $plan['placeholders']) . ' to remove' : ''));
+            foreach ($plan['blockers'] as $blocker)
+                $say("Stopped: $blocker");
+            if ($plan['blockers'])
+                exit(1);
+
+            if (isset($options['dry-run']))
+            {
+                foreach (array_slice($plan['upload'], 0, 40) as $path)
+                    $say("  upload $path");
+                if (count($plan['upload']) > 40)
+                    $say('  … and ' . (count($plan['upload']) - 40) . ' more');
+                foreach ($plan['delete'] as $path)
+                    $say("  delete $path");
+                $say('Dry run: nothing changed.');
+                break;
+            }
+            if (!$plan['upload'] && !$plan['delete'] && !$plan['placeholders'])
+            {
+                $say('Already up to date.');
+                break;
+            }
+            $started = microtime(true);
+            $deployer->Apply($plan, $dir, $files, ['commit' => $commit]);
+            $remote->Close();
+            Package::RemoveTree($dir);
+            $say(sprintf('Done in %.0fs.', microtime(true) - $started));
+            $url = $target['url'] ?? 'your site';
+            $say($plan['first']
+                ? "Open $url to run the installer."
+                : "Open $url: the database updates itself on the first visit. If you use themes added on the site, run Build in Admin → Tools.");
+    }
+}
+catch (\Throwable $e)
+{
+    $fail('Error: ' . $e->getMessage());
+}

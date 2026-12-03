@@ -186,27 +186,71 @@ there, and the web server (LiteSpeed) reads `.htaccess` files. PHP runs as your 
 
 To update later: `cd ~/domains/example.com/xepress && git pull && composer install --no-dev --optimize-autoloader`.
 
-#### Without SSH: upload a ready-made copy
+#### Without SSH: deploy over FTP
 
-Hostinger's entry plans have no SSH. Prepare a complete copy (with `vendor/` and `build/`, which Composer makes) on a
-computer that has PHP 8.2+, Composer and git, and upload it with hPanel's File Manager:
+Hostinger's entry plans have no SSH, but every plan has FTP. `bin/deploy` puts xepress there from your own computer
+(which needs PHP 8.2+ with the `ftp` extension, git and Composer: the server needs none of them). It builds a clean
+copy of a commit (Composer's production install, with `vendor/` and `build/`), then uploads only the files that changed
+since the last deploy. Uncommitted changes never go up.
 
-```bash
-git clone --depth 1 https://github.com/acidtumbleweed/xepress.git /tmp/xepress-upload
-cd /tmp/xepress-upload && composer install --no-dev --optimize-autoloader
-rm -rf .git && zip -qr ~/xepress-upload.zip .
-```
+1. In hPanel → *Files → FTP Accounts*, note the FTP host (`ftp.example.com`, or the IP shown), port 21, and the
+   username (`u123456789.example.com`); set the password there if you don't know it.
+2. In your xepress folder, `php bin/deploy init` writes `deploy.json` (git ignores it). Fill in the target:
 
-In hPanel → *Files → File Manager*, open `public_html`, delete Hostinger's placeholder (`default.php`), upload
-`xepress-upload.zip`, and extract it **into `public_html` itself** (you should see `composer.json`, `public/`,
-`storage/` directly in `public_html`, not in a sub-folder). Then delete the .zip and open your site. The `.htaccess`
-at the top sends visitors to `public/` and refuses everything else; check that
-`https://example.com/storage/config.php` shows *Forbidden* or *Not found*, never a download.
+   ```json
+   {
+       "targets": {
+           "hostinger": {
+               "type": "ftp", "host": "ftp.example.com", "port": 21, "user": "u123456789.example.com",
+               "path": "/public_html", "tls": true, "passive": true, "url": "https://example.com"
+           }
+       }
+   }
+   ```
 
-To update the same way, make a new zip and extract it over the old files. Your database, settings and media stay:
-the zip's `storage/` and `public/uploads/` hold nothing but their `.htaccess`. The database updates itself on the
-next visit; then run **Build** in Admin → Tools.
-Back up `storage/` and `public/uploads/` (hPanel's own backups include them, since they're in your home folder).
+   `path` is your web folder as the FTP account sees it. hPanel's FTP Accounts page shows each account's folder: if
+   it already *is* the site's `public_html`, use `/`; if it's your home folder, use `/public_html` (or
+   `/domains/example.com/public_html`). Not sure? `--dry-run` lists what's in the folder when it isn't empty, and the
+   right one holds only Hostinger's `default.php`. `tls` keeps the password and the files encrypted (explicit FTPS);
+   set it to `false` only if the server can't do FTPS. The password is **never** in the file: put it in `XEPRESS_FTP_PASSWORD`, or you're asked.
+   Add more targets (a staging site) under other names.
+3. See what would happen, then deploy:
+
+   ```bash
+   php bin/deploy hostinger --dry-run
+   ```
+
+   ```bash
+   php bin/deploy hostinger
+   ```
+
+   The first deploy uploads about 2,000 files (a few minutes on a slow line), removes Hostinger's placeholder
+   (`default.php`), and refuses a folder that holds anything else (a WordPress, an older copy) unless you pass
+   `--force`, which uploads over it and deletes nothing. Then open the site: the installer starts.
+4. **Updates** are the same command after a `git pull` (or your own commits). Only changed files go up, each one
+   uploaded under a temporary name and then swapped in, so visitors never get half a file; files that left xepress are
+   deleted. The database updates itself on the next visit (after a backup to `storage/backups/`).
+
+What was uploaded is listed on the server in `storage/deploy-manifest.json` (refused to visitors, like all of
+`storage/`). A deploy only ever deletes files from that list, and never touches `storage/` (database, `config.php`,
+themes you installed, backups) or `public/uploads/` (media); builds of themes added on the site aren't in the list
+either. A deploy cut short (a dropped connection) carries on where it stopped the next time. Options: `--ref=<tag or
+hash>` deploys another commit (rolling back = deploying the older tag), `--fresh` uploads every file again (if someone
+edited files on the server), `--rebuild` makes the package again. If the FTP account and PHP run as different users
+(not on Hostinger), make `storage/`, `public/uploads/` and `build/` writable for PHP afterwards.
+
+#### Or upload a .zip with the File Manager
+
+`php bin/deploy zip` writes the same clean copy as `xepress-<commit>.zip`. In hPanel → *Files → File Manager*, open
+`public_html`, delete Hostinger's placeholder (`default.php`), upload the .zip, and extract it **into `public_html`
+itself** (you should see `composer.json`, `public/`, `storage/` directly in `public_html`, not in a sub-folder). Then
+delete the .zip and open your site. To update, extract a newer zip over the old files (files that left xepress stay
+behind; the FTP deploy removes them). Your database, settings and media stay: the zip's `storage/` and
+`public/uploads/` hold nothing but their `.htaccess`.
+
+Either way, the `.htaccess` at the top sends visitors to `public/` and refuses everything else; check that
+`https://example.com/storage/config.php` shows *Forbidden* or *Not found*, never a download. Back up `storage/` and
+`public/uploads/` (hPanel's own backups include them, since they're in your home folder).
 
 ### Upload size
 
@@ -298,6 +342,7 @@ themes/reference/         a documentation theme (contents tree, outline, notes)
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
+src/Deploy/               bin/deploy: the package of a commit, the FTP/folder targets, the incremental upload
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
 public/uploads/           media library files, by year/month (PHP is disabled here)
