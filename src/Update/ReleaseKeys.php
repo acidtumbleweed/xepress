@@ -11,5 +11,6 @@ namespace Xepress\Update;
 final class ReleaseKeys
 {
     public const KEYS = [
+        'qp6LWRsueSp2FJRAFQHyrwOEMKPeEY5e39a2ShyWXnQ=',
     ];
 }
