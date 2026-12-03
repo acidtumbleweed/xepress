@@ -185,6 +185,27 @@ there, and the web server (LiteSpeed) reads `.htaccess` files. PHP runs as your 
    is writable and the upload limit.
 
 To update later: `cd ~/domains/example.com/xepress && git pull && composer install --no-dev --optimize-autoloader`.
+
+#### Without SSH: upload a ready-made copy
+
+Hostinger's entry plans have no SSH. Prepare a complete copy (with `vendor/` and `build/`, which Composer makes) on a
+computer that has PHP 8.2+, Composer and git, and upload it with hPanel's File Manager:
+
+```bash
+git clone --depth 1 https://github.com/acidtumbleweed/xepress.git /tmp/xepress-upload
+cd /tmp/xepress-upload && composer install --no-dev --optimize-autoloader
+rm -rf .git && zip -qr ~/xepress-upload.zip .
+```
+
+In hPanel → *Files → File Manager*, open `public_html`, delete Hostinger's placeholder (`default.php`), upload
+`xepress-upload.zip`, and extract it **into `public_html` itself** (you should see `composer.json`, `public/`,
+`storage/` directly in `public_html`, not in a sub-folder). Then delete the .zip and open your site. The `.htaccess`
+at the top sends visitors to `public/` and refuses everything else; check that
+`https://example.com/storage/config.php` shows *Forbidden* or *Not found*, never a download.
+
+To update the same way, make a new zip and extract it over the old files. Your database, settings and media stay:
+the zip's `storage/` and `public/uploads/` hold nothing but their `.htaccess`. The database updates itself on the
+next visit; then run **Build** in Admin → Tools.
 Back up `storage/` and `public/uploads/` (hPanel's own backups include them, since they're in your home folder).
 
 ### Upload size
