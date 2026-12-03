@@ -3,6 +3,7 @@
 namespace Xepress\Security;
 
 use Xepress\Repository\UserRepository;
+use Xepress\Sites\SharedAccounts;
 
 final class Auth
 {
@@ -12,9 +13,11 @@ final class Auth
     private ?array $user = null;
     private bool $loaded = false;
 
+    /** @param ?SharedAccounts $shared On a sub-site: the accounts are the main site's, roles this site's. */
     public function __construct(
         private readonly Session $session,
-        private readonly UserRepository $users
+        private readonly UserRepository $users,
+        private readonly ?SharedAccounts $shared = null,
     ) {}
 
     /** The signed-in person (a users row, with role and status), or null. A banned account is signed out. */
@@ -23,7 +26,7 @@ final class Auth
         if (!$this->loaded)
         {
             $id = $this->session->Get('_user');
-            $this->user = is_int($id) ? $this->users->Find($id) : null;
+            $this->user = !is_int($id) ? null : ($this->shared !== null ? $this->shared->Sync($id) : $this->users->Find($id));
             $this->loaded = true;
             if ($this->user !== null && $this->user['status'] !== 'active')
                 $this->LogOut();
@@ -40,13 +43,13 @@ final class Auth
     /** Signs in with these credentials: null when it worked, else why not (for the person). */
     public function Attempt(string $email, string $password): ?string
     {
-        $user = $this->users->Authenticate($email, $password);
+        $user = $this->Check($email, $password);
         if ($user === null)
             return 'That email and password don\'t match.';
         if ($user['status'] !== 'active')
             return self::BanMessage($user);
-        $this->LogIn($user);
-        $this->users->SignedIn((int)$user['id']);
+        $this->LogIn($this->shared !== null ? $this->shared->Sync((int)$user['id']) : $user);
+        ($this->shared !== null ? $this->shared->Main() : $this->users)->SignedIn((int)$user['id']);
         return null;
     }
 
@@ -78,10 +81,16 @@ final class Auth
     public function Confirm(string $password): bool
     {
         $user = $this->User();
-        if ($user === null || $password === '' || $this->users->Authenticate($user['email'], $password) === null)
+        if ($user === null || $password === '' || $this->Check($user['email'], $password) === null)
             return false;
         $this->session->Set('_confirmed_until', time() + self::CONFIRM_SECONDS);
         return true;
+    }
+
+    /** The account with these credentials, checked where the accounts live (the main site, from a sub-site). */
+    private function Check(string $email, string $password): ?array
+    {
+        return $this->shared !== null ? $this->shared->Authenticate($email, $password) : $this->users->Authenticate($email, $password);
     }
 
     public function LogOut(): void

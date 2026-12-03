@@ -26,13 +26,14 @@ final class Deployer
         $this->log ??= fn(string $line) => null;
     }
 
-    /** Files that belong to the server, not the package (relative paths). */
+    /** Files that belong to the server, not the package (relative paths): never uploaded over, never deleted. */
     public static function ServerOwned(string $path): bool
     {
         $path = ltrim(str_replace('\\', '/', $path), '/');
         if ($path === 'storage/.htaccess' || $path === 'storage/README.md' || $path === 'public/uploads/.htaccess')
             return false;
-        return str_starts_with($path, 'storage/') || str_starts_with($path, 'public/uploads/');
+        // sub/: the sub-sites (Admin → Sites), each with its own storage and uploads.
+        return str_starts_with($path, 'storage/') || str_starts_with($path, 'public/uploads/') || str_starts_with($path, 'sub/');
     }
 
     /** path => sha1 for every file of the package in $dir. */

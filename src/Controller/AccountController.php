@@ -50,6 +50,8 @@ final class AccountController
         private readonly ?\Xepress\Plugin\Registry $registry = null,
         private readonly ?Mailer $mailer = null,
         private readonly ?Tokens $tokens = null,
+        /** The sub-sites' addresses: where ?next= may also send people after signing in or joining. */
+        private readonly array $siteUrls = [],
     ) {}
 
     /** True when the site can send email (confirmation links, password resets). */
@@ -67,7 +69,7 @@ final class AccountController
 
     public function SignInForm(Request $request, string $error = '', string $email = '', int $status = 200): Response
     {
-        $next = self::Next($request);
+        $next = $this->Next($request);
         if ($this->auth->User() !== null)
             return Response::Redirect($this->Landing($request, $next));
         return $this->view->Render('account/signin', [
@@ -95,7 +97,7 @@ final class AccountController
             return $this->SignInForm($request, $error, $email, 422);
         }
         $this->limits->Clear($bucket);
-        return Response::Redirect($this->Landing($request, self::Next($request)));
+        return Response::Redirect($this->Landing($request, $this->Next($request)));
     }
 
     public function SignOut(Request $request): Response
@@ -116,7 +118,7 @@ final class AccountController
         if (!self::RegistrationOpen($this->settings))
             return $this->view->Render('account/closed', [], 403);
         return $this->view->Render('account/join', [
-            'errors' => $errors, 'form' => $form, 'next' => self::Next($request),
+            'errors' => $errors, 'form' => $form, 'next' => $this->Next($request),
             'action' => $request->Url('/join'), 'signinUrl' => $request->Url('/signin'), 'minimum' => self::PASSWORD_MIN,
         ], $status);
     }
@@ -155,8 +157,8 @@ final class AccountController
         $sent = $this->Mail() && $this->SendVerify($request, $this->users->Find($id), $form['email']);
         $this->session->Flash('success', 'Welcome, ' . $form['name'] . '! Your account is ready.'
             . ($sent ? " We've sent a link to {$form['email']}: click it to confirm your address." : ''));
-        $next = self::Next($request);
-        return Response::Redirect($next !== '' ? $request->Url($next) : $request->Url('/account'));
+        $next = $this->Next($request);
+        return Response::Redirect($next !== '' ? $this->To($request, $next) : $request->Url('/account'));
     }
 
     // endregion
@@ -454,7 +456,11 @@ final class AccountController
 
     public static function AvatarUrl(array $user, Request $request): ?string
     {
-        return ($user['avatar_path'] ?? null) ? $request->assetBase . '/uploads/' . $user['avatar_path'] : null;
+        $path = $user['avatar_path'] ?? null;
+        if (!$path)
+            return null;
+        // On a sub-site, pictures are the main site's (a full address).
+        return str_contains($path, '://') ? $path : $request->assetBase . '/uploads/' . $path;
     }
 
     public static function Initials(string $name): string
@@ -489,19 +495,37 @@ final class AccountController
         return [];
     }
 
-    /** Where to go after signing in: ?next (a path on this site), else the admin for staff, the site for members. */
+    /**
+     * Where to go after signing in: ?next (a path on this site, or a page of a sub-site, which checks for itself who
+     * may see it), else the admin for staff, the site for members.
+     */
     private function Landing(Request $request, string $next): string
     {
-        if ($next !== '' && (!str_starts_with($next, '/admin') || $this->auth->Can('admin')))
-            return $request->Url($next);
+        if ($next !== '' && (!str_starts_with($next, '/') || !str_starts_with($next, '/admin') || $this->auth->Can('admin')))
+            return $this->To($request, $next);
         return $this->auth->Can('admin') ? $request->Url('/admin') : $request->Url('/');
     }
 
-    /** ?next= or a posted "next": a path on this site only ("/article/x"), never another site. */
-    private static function Next(Request $request): string
+    /** A ?next= value as an address: a path here, or a sub-site's page as it is. */
+    private function To(Request $request, string $next): string
+    {
+        return str_starts_with($next, '/') ? $request->Url($next) : $next;
+    }
+
+    /**
+     * ?next= or a posted "next": a path on this site ("/article/x"), or an address on one of this site's sub-sites
+     * (https://blog.example.com/admin); never anywhere else.
+     */
+    private function Next(Request $request): string
     {
         $next = (string)($request->post['next'] ?? $request->Query('next'));
-        return preg_match('#^/(?![/\\\\])[^\s]*$#', $next) && !str_starts_with($next, '/signin') && !str_starts_with($next, '/join') ? $next : '';
+        if (preg_match('#^/(?![/\\\\])[^\s]*$#', $next))
+            return !str_starts_with($next, '/signin') && !str_starts_with($next, '/join') ? $next : '';
+        if (preg_match('#^https?://[^\s\\\\]+$#', $next))
+            foreach ($this->siteUrls as $url)
+                if ($url !== '' && ($next === $url || str_starts_with($next, rtrim($url, '/') . '/')))
+                    return $next;
+        return '';
     }
 
     private function Guard(Request $request): ?Response

@@ -1,0 +1,92 @@
+<admin-layout title="Sites">
+    <div class="page-head">
+        <bulma-title size="3">Sites</bulma-title>
+    </div>
+    <p class="mb-5 xp-muted-text">Sub-sites live at their own subdomains, like <code>blog.{domain}</code>. Each has its own articles, pages, media, menu, settings, themes, plugins and roles,
+        and they all share this site's accounts: people sign in and join here, once for every site. They run this site's copy of xepress, so updating it updates them all.</p>
+    <form-errors errors="{errors}" />
+
+    <div class="columns">
+        <div class="column is-7">
+            <foreach collection="{sites}" as="s">
+                <div class="box">
+                    <div class="page-head mb-2">
+                        <div>
+                            <p class="has-text-weight-bold"><a href="{s[url]}" target="_blank" rel="noopener">{s[url]}</a></p>
+                            <p class="is-size-7 xp-muted-text">Folder <code>{s[path]}</code><if cond="{s[created]}"> · made {s[created]}</if><if cond="{s[built]}" not> · <span class="has-text-danger">not built</span></if></p>
+                        </div>
+                        <div class="buttons">
+                            <a class="button is-small is-primary" href="{s[adminUrl]}" target="_blank" rel="noopener">Its admin ↗</a>
+                            <form method="post" action="{s[buildAction]}">
+                                <csrf-field />
+                                <button type="submit" class="button is-small" data-busy="Building…">Rebuild</button>
+                            </form>
+                        </div>
+                    </div>
+                    <details>
+                        <summary class="is-size-7 has-text-danger">Remove this sub-site</summary>
+                        <form method="post" action="{s[removeAction]}" class="mt-3" novalidate data-confirm="Take {s[url]} off the server?">
+                            <csrf-field />
+                            <p class="help mb-3">Its folder (content, uploads and all) moves to <code>storage/removed-sites/</code> on this site, so nothing is lost: move it back to <code>sub/</code> to bring it back. Remove the subdomain in your hosting panel too.</p>
+                            <bulma-field label="Type its name to confirm"><bulma-input name="confirm_name" autocomplete="off" required /></bulma-field>
+                            <if cond="{confirmed}"><else />
+                                <bulma-field label="Your password"><bulma-input type="password" name="password" autocomplete="current-password" required /></bulma-field>
+                            </if>
+                            <button type="submit" class="button is-small is-danger">Remove {s[name]}</button>
+                        </form>
+                    </details>
+                </div>
+            <else />
+                <div class="box has-text-centered py-6"><p class="xp-muted-text">No sub-sites yet.</p></div>
+            </foreach>
+
+            <bulma-box>
+                <bulma-subtitle size="5">Pointing a subdomain at its folder</bulma-subtitle>
+                <p class="mb-2">The sub-site works once its address reaches its folder. Do this once per sub-site, in your hosting panel:</p>
+                <ul class="mb-2" style="list-style: disc; margin-left: 1.25rem">
+                    <li><strong>Hostinger:</strong> hPanel → Websites → your site → Domains → Subdomains. Type the name, tick <em>Custom folder for subdomain</em> and choose its folder (<code>public_html/sub/&lt;name&gt;</code>). Then switch on SSL for it (Security → SSL).</li>
+                    <li><strong>Other cPanel hosts:</strong> Domains → Subdomains (or Create a New Domain), with that folder as its document root.</li>
+                    <li><strong>Your own server:</strong> a virtual host for the subdomain with <code>DocumentRoot</code> the folder and <code>AllowOverride All</code>.</li>
+                </ul>
+                <p class="is-size-7 xp-muted-text">The sub-site's admin is at its address followed by <code>/admin</code>. You own every sub-site; give other people roles there in its People.</p>
+            </bulma-box>
+        </div>
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">Make a sub-site</bulma-subtitle>
+                <if cond="{canCreate}">
+                    <form method="post" action="{action}" novalidate>
+                        <csrf-field />
+                        <bulma-field label="Name" help="Lowercase letters, digits and dashes. It becomes the subdomain and the folder in sub/.">
+                            <div class="field has-addons mb-0">
+                                <p class="control"><span class="button is-static">{scheme}://</span></p>
+                                <p class="control is-expanded"><input class="input" name="name" value="{form[name]}" maxlength="40" pattern="[a-z0-9-]+" placeholder="blog" required></p>
+                                <p class="control"><span class="button is-static">.{domain}</span></p>
+                            </div>
+                        </bulma-field>
+                        <bulma-field label="Title" help="Its name in the theme and the browser's tab; change it any time in its Settings."><bulma-input name="title" value="{form[title]}" maxlength="200" placeholder="My blog" /></bulma-field>
+                        <if cond="{confirmed}"><else />
+                            <bulma-field label="Your password" help="Making a sub-site adds code to the server."><bulma-input type="password" name="password" autocomplete="current-password" required /></bulma-field>
+                        </if>
+                        <if cond="{shared}"><else />
+                            <p class="help mb-3">With the first sub-site, signing in becomes shared across {domain} and its subdomains (people stay signed in).</p>
+                        </if>
+                        <button type="submit" class="button is-primary" data-busy="Making it… (it builds its themes)">Make the sub-site</button>
+                    </form>
+                <else />
+                    <p class="mb-2">Sub-sites can't be made yet:</p>
+                    <p class="xp-muted-text">{blocker}</p>
+                </if>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="6">History</bulma-subtitle>
+                <foreach collection="{log}" as="entry">
+                    <p class="is-size-7 mb-2"><strong>{entry[when]}</strong> · {entry[who]}<br><span class="xp-muted-text">{entry[detail]}</span></p>
+                <else />
+                    <p class="is-size-7 xp-muted-text">Nothing yet.</p>
+                </foreach>
+            </bulma-box>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

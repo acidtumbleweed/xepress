@@ -59,6 +59,7 @@ final class Roles
         'mail.templates' => self::ADMIN,         // how the site's emails look and what they say
         'mail.server' => self::OWNER,            // the mail server and sender addresses (storage/config.php)
         'updates' => self::OWNER,                // update xepress itself (signed releases)
+        'sites' => self::OWNER,                  // make and remove sub-sites (on the main site)
     ];
 
     /**
@@ -83,6 +84,7 @@ final class Roles
         '/admin/messages' => 'messages',
         '/admin/email' => 'mail.templates',
         '/admin/settings/email' => 'mail.server',
+        '/admin/sites' => 'sites',
     ];
 
     public static function Rank(?string $role): int

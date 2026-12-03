@@ -16,6 +16,10 @@
  *   php bin/xepress content export [file]  Write the site's content to a .zip (or .json)
  *   php bin/xepress update check           Is a newer xepress release out
  *   php bin/xepress update apply           Install it (signed releases only; not on a git checkout)
+ *   php bin/xepress site list              The sub-sites (sub/<name>: their own content, the main site's accounts)
+ *   php bin/xepress site new blog "Blog"   Make the sub-site blog.<your domain> in sub/blog
+ *
+ * --site=<name> runs a command for a sub-site instead of the main site, e.g. php bin/xepress --site=blog build
  *
  * On a server, run them as the web server's user so the files they write stay writable by it:
  *   sudo -u www-data php bin/xepress schema upgrade
@@ -35,11 +39,20 @@ require "$root/vendor/autoload.php";
 umask(0002);
 
 $args = array_slice($argv, 1);
+// --site=<name>: the command is for that sub-site.
+$site = null;
+foreach ($args as $i => $arg)
+    if (str_starts_with($arg, '--site='))
+    {
+        $site = substr($arg, 7);
+        unset($args[$i]);
+    }
+$args = array_values($args);
 $name = $args[0] ?? 'help';
 $rest = array_slice($args, 1);
-if ($name === 'schema' || $name === 'content' || $name === 'update')
+if ($name === 'schema' || $name === 'content' || $name === 'update' || $name === 'site')
 {
-    $name = $name . ' ' . ($args[1] ?? match ($name) { 'schema' => 'status', 'update' => 'check', default => 'help' });
+    $name = $name . ' ' . ($args[1] ?? match ($name) { 'schema' => 'status', 'update' => 'check', 'site' => 'list', default => 'help' });
     $rest = array_slice($args, 2);
 }
 
@@ -51,4 +64,12 @@ if (!isset(Commands::All()[$name]))
     exit($name === 'help' ? 0 : 2);
 }
 
-exit((new Commands(Config::Load($root)))->Run($name, $rest, fn(string $line) => print("$line\n")));
+$config = Config::Load($root);
+if ($site !== null)
+{
+    $folder = $config->SitesFolder() . '/' . $site;
+    if (!preg_match(\Xepress\Sites\Sites::NAME_PATTERN, $site) || !is_file("$folder/storage/config.php"))
+        exit("There's no sub-site called \"$site\" (php bin/xepress site list).\n");
+    $config = $config->ForSite($folder);
+}
+exit((new Commands($config))->Run($name, $rest, fn(string $line) => print("$line\n")));

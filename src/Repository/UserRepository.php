@@ -218,6 +218,52 @@ final class UserRepository
             $except === null ? [strtolower(trim($email))] : [strtolower(trim($email)), $except]) !== null;
     }
 
+    /**
+     * Sub-sites: this site's copy of an account that lives on the main site ($account: the main site's row, without
+     * the password, which never leaves the main site). Everything about the person follows the main site; only the
+     * role is this site's own: $role when the copy is new, or always when $force. $avatarBase: where the main site's
+     * uploads are (https://example.com/uploads), so their picture still shows here. Returns this site's row.
+     */
+    public function Mirror(array $account, string $role, bool $force, string $avatarBase): array
+    {
+        $id = (int)$account['id'];
+        $now = Clock::Now();
+        $fields = [
+            'name' => $account['name'], 'email' => $account['email'], 'status' => $account['status'], 'slug' => $account['slug'],
+            'bio' => $account['bio'], 'website' => $account['website'],
+            'avatar_path' => ($account['avatar_path'] ?? '') === '' || $account['avatar_path'] === null ? null
+                : (str_contains($account['avatar_path'], '://') ? $account['avatar_path'] : $avatarBase . '/' . $account['avatar_path']),
+            'ban_reason' => $account['ban_reason'], 'banned_until' => $account['banned_until'], 'banned_at' => $account['banned_at'],
+            'email_verified_at' => $account['email_verified_at'],
+        ];
+        $local = $this->db->One('SELECT ' . self::COLUMNS . ' FROM users WHERE id = ?', [$id]);
+        // An old copy of someone else may still hold this email or address (they changed theirs on the main site).
+        foreach (['email', 'slug'] as $unique)
+            $this->db->Run("UPDATE users SET $unique = ? WHERE $unique = ? AND id <> ?", ["~$id-" . bin2hex(random_bytes(3)) . ($unique === 'email' ? '@moved.invalid' : ''), $fields[$unique], $id]);
+        if ($local === null)
+        {
+            $this->db->Run('INSERT INTO users (id, name, email, password_hash, role, status, slug, bio, website, avatar_path, ban_reason, banned_until, banned_at,
+                email_verified_at, created_at, updated_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [$id, $fields['name'], $fields['email'], '!', Roles::Valid($role) ? $role : Roles::MEMBER, $fields['status'], $fields['slug'], $fields['bio'],
+                    $fields['website'], $fields['avatar_path'], $fields['ban_reason'], $fields['banned_until'], $fields['banned_at'],
+                    $fields['email_verified_at'], $account['created_at'], $now, $now]);
+        }
+        else
+        {
+            if ($force && Roles::Valid($role))
+                $fields['role'] = $role;
+            $changed = array_filter($fields, fn($v, $k) => (string)$v !== (string)($local[$k] ?? ''), ARRAY_FILTER_USE_BOTH);
+            // "Last seen" here: written at most every few minutes.
+            if ($changed !== [] || $local['last_login_at'] === null || $local['last_login_at'] < gmdate('Y-m-d H:i:s', time() - 300))
+            {
+                $sets = implode(', ', array_map(fn($k) => "$k = ?", array_keys($changed)));
+                $this->db->Run('UPDATE users SET ' . ($sets === '' ? '' : "$sets, ") . 'last_login_at = ?' . ($changed === [] ? '' : ', updated_at = ?') . ' WHERE id = ?',
+                    [...array_values($changed), $now, ...($changed === [] ? [] : [$now]), $id]);
+            }
+        }
+        return $this->Find($id);
+    }
+
     /** Fills in a slug for accounts made before slugs existed, and lifts a ban whose time is up. */
     private function Prepare(array $row): array
     {

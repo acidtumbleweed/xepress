@@ -26,6 +26,9 @@ use Xepress\Controller\ToolsController;
 use Xepress\Controller\UpdatesController;
 use Xepress\Update\Updater;
 use Xepress\Controller\UsersController;
+use Xepress\Controller\SitesController;
+use Xepress\Sites\SharedAccounts;
+use Xepress\Sites\Sites;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
 use Xepress\Http\Request;
@@ -75,6 +78,14 @@ final class App
     {
         try
         {
+            if ($this->config->IsSub())
+            {
+                // The admin's styles and scripts are the main site's (sub/<name>/assets and plugins are links to them;
+                // where the server can't follow links, they're served from here).
+                if ($request->method === 'GET' && ($file = $this->SharedAsset($request->route)) !== null)
+                    return $file;
+                $this->BuildSubSite();
+            }
             if (!is_file($this->config->Build() . '/admin/dashboard.php') || !(new Themes($this->config))->IsBuilt(Themes::DEFAULT))
                 return Response::Text("xepress hasn't been built yet. Run `composer install` (or `php bin/xepress build`) in " . $this->config->root . '.', 503);
 
@@ -96,7 +107,7 @@ final class App
 
     private function Route(Request $request): Response
     {
-        $csrf = new Csrf($this->session);
+        $csrf = new Csrf($this->session, $this->config->SiteName());
         $view = new View($this->config->Build(), [
             'base' => $request->base,
             'home' => $request->Url('/'),
@@ -145,10 +156,13 @@ final class App
         $users = new UserRepository($db);
         $articles = new ArticleRepository($db);
         $settings = new SettingsRepository($db);
-        $auth = new Auth($this->session, $users);
+        // A sub-site's accounts are the main site's (signing in and joining happen there); its roles are its own.
+        $shared = $this->config->IsSub() ? new SharedAccounts($this->config, $users) : null;
+        $auth = new Auth($this->session, $users, $shared);
+        $sites = $this->config->IsSub() ? null : new Sites($this->config);
 
         // The admin menu: only what the signed-in person's role can open.
-        $menu = array_values(array_filter([
+        $menu = array_values(array_filter(array_filter([
             ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
             ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
@@ -158,20 +172,22 @@ final class App
             ['text' => 'Messages', 'url' => $request->Url('/admin/messages'), 'can' => Roles::ForRoute('/admin/messages')],
             ['text' => 'Tools', 'url' => $request->Url('/admin/tools'), 'can' => Roles::ForRoute('/admin/tools')],
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
-        ], fn(array $item) => $auth->Can($item['can'])));
+            $sites === null ? null : ['text' => 'Sites', 'url' => $request->Url('/admin/sites'), 'can' => Roles::ForRoute('/admin/sites')],
+        ]), fn(array $item) => $auth->Can($item['can'])));
         if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
             foreach ($menu as &$item)
                 if ($item['can'] === 'messages')
                     $item['text'] .= " ($new)";
         unset($item);
         // The owner sees when a newer release is out (from the last check: this never calls out).
-        if ($auth->Can('updates') && Updater::For($this->config)->Available())
+        if ($sites !== null && $auth->Can('updates') && Updater::For($this->config)->Available())
             foreach ($menu as &$item)
                 if ($item['can'] === 'tools')
                     $item['text'] .= ' (update)';
         unset($item);
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
-            ->Share('accountUrl', $request->Url('/account'));
+            ->Share('accountUrl', $request->Url('/account'))->Share('subSite', $shared !== null)
+            ->Share('mainUrl', $shared?->MainUrl() ?? '');
         // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
         // line (content import) can write links that work here. Visitors' requests don't count: their address is theirs.
         if ($auth->Can('admin') && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
@@ -215,18 +231,22 @@ final class App
         // Email (storage/config.php 'mail'; links start with config 'url', never the request's Host header).
         $mailTemplates = new Templates($settings);
         $mailer = new Mailer(MailConfig::From($this->config), $mailTemplates, $settings, $db, $this->config->storage, MailConfig::Origin($this->config), $request->base);
-        $account = new AccountController($users, $settings, $auth, $csrf, $this->session, $view, new RateLimit($db), $mediaStore, new AdminLog($db), $registry, $mailer, new Tokens($db));
+        $account = new AccountController($users, $settings, $auth, $csrf, $this->session, $view, new RateLimit($db), $mediaStore, new AdminLog($db), $registry, $mailer, new Tokens($db),
+            $sites === null ? [] : $sites->Urls());
         $contact = new ContactController(new ContactRepository($db), $settings, $pages, $auth, $csrf, $this->session, $view, new RateLimit($db), $mailer);
         $site->contactForm = fn(Request $r) => $contact->FormHtml($r);
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
-        $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry);
+        $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
+        $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
             ->Get('/article/{slug}', fn(array $p) => $site->Article($request, $p['slug']))
             ->Get('/category/{slug}', fn(array $p) => $site->Category($request, $p['slug']))
-            ->Get('/install', fn() => Response::Redirect($request->Url('/')))
+            ->Get('/install', fn() => Response::Redirect($request->Url('/')));
+        if ($shared === null)
+            $router
             ->Get('/signin', fn() => $account->SignInForm($request))
             ->Post('/signin', fn() => $account->SignIn($request))
             ->Post('/signout', fn() => $account->SignOut($request))
@@ -241,7 +261,12 @@ final class App
             ->Get('/forgot', fn() => $account->ForgotForm($request))
             ->Post('/forgot', fn() => $account->Forgot($request))
             ->Get('/reset/{token}', fn(array $p) => $account->ResetForm($request, $p['token']))
-            ->Post('/reset/{token}', fn(array $p) => $account->Reset($request, $p['token']))
+            ->Post('/reset/{token}', fn(array $p) => $account->Reset($request, $p['token']));
+        else
+            // A sub-site: signing in, joining and everything about an account happen on the main site, which sends
+            // people back here afterwards. Signing out is the shared session's, so it works here too.
+            $this->AccountsOnMain($router, $request, $shared->MainUrl(), $account);
+        $router
             ->Post('/contact', fn() => $contact->Send($request))
             ->Get('/admin/messages', fn() => $contact->Index($request))
             ->Get('/admin/messages/{id}', fn(array $p) => $contact->Show($request, (int)$p['id']))
@@ -266,10 +291,6 @@ final class App
             ->Post('/admin/users', fn() => $people->Create($request))
             ->Get('/admin/users/{id}', fn(array $p) => $people->Edit($request, (int)$p['id']))
             ->Post('/admin/users/{id}', fn(array $p) => $people->Save($request, (int)$p['id']))
-            ->Post('/admin/users/{id}/delete', fn(array $p) => $people->Delete($request, (int)$p['id']))
-            ->Post('/admin/users/{id}/owner', fn(array $p) => $people->Transfer($request, (int)$p['id']))
-            ->Post('/admin/users/{id}/ban', fn(array $p) => $people->Ban($request, (int)$p['id']))
-            ->Post('/admin/users/{id}/unban', fn(array $p) => $people->Unban($request, (int)$p['id']))
             ->Get('/admin', fn() => $admin->Dashboard($request))
             ->Get('/admin/articles/new', fn() => $admin->NewArticle($request))
             ->Post('/admin/articles', fn() => $admin->Save($request, null))
@@ -333,16 +354,29 @@ final class App
             ->Post('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
-            ->Get('/admin/tools/updates', fn() => $updates->Index($request))
-            ->Post('/admin/tools/updates/check', fn() => $updates->Check($request))
-            ->Post('/admin/tools/updates/apply', fn() => $updates->Apply($request))
             ->Get('/admin/tools/content', fn() => $content->Index($request))
             ->Post('/admin/tools/content/check', fn() => $content->Check($request))
             ->Post('/admin/tools/content/import', fn() => $content->Import($request))
             ->Post('/admin/tools/content/cancel', fn() => $content->Cancel($request))
             ->Get('/admin/tools/content/export', fn() => $content->Export($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
-            ->Post('/admin/settings', fn() => $admin->SaveSettings($request))
+            ->Post('/admin/settings', fn() => $admin->SaveSettings($request));
+        if ($sites !== null)
+            // Only on the main site: accounts themselves (sub-sites only give roles), updating the code every site
+            // runs, and the sub-sites.
+            $router
+                ->Post('/admin/users/{id}/delete', fn(array $p) => $people->Delete($request, (int)$p['id']))
+                ->Post('/admin/users/{id}/owner', fn(array $p) => $people->Transfer($request, (int)$p['id']))
+                ->Post('/admin/users/{id}/ban', fn(array $p) => $people->Ban($request, (int)$p['id']))
+                ->Post('/admin/users/{id}/unban', fn(array $p) => $people->Unban($request, (int)$p['id']))
+                ->Get('/admin/tools/updates', fn() => $updates->Index($request))
+                ->Post('/admin/tools/updates/check', fn() => $updates->Check($request))
+                ->Post('/admin/tools/updates/apply', fn() => $updates->Apply($request))
+                ->Get('/admin/sites', fn() => $sitesAdmin->Index($request))
+                ->Post('/admin/sites', fn() => $sitesAdmin->Create($request))
+                ->Post('/admin/sites/{name}/build', fn(array $p) => $sitesAdmin->Build($request, $p['name']))
+                ->Post('/admin/sites/{name}/remove', fn(array $p) => $sitesAdmin->Remove($request, $p['name']));
+        $router
             ->Add('GET', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
             ->Add('POST', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
             ->Add('GET', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']))
@@ -379,6 +413,74 @@ final class App
         if ($request->WantsJson())
             return Response::Json(['ok' => false, 'error' => 'Your role can\'t do that.'], 403);
         return $view->Render('admin/forbidden', ['role' => Roles::LABELS[$user['role']] ?? $user['role']], 403);
+    }
+
+    /** A sub-site's account pages: each sends people to the same page on the main site, and back here afterwards. */
+    private function AccountsOnMain(Router $router, Request $request, string $main, AccountController $account): void
+    {
+        $here = rtrim($this->config->Url(), '/');
+        $away = function (string $path, bool $back = true) use ($request, $main, $here): Response {
+            if ($main === '')
+                return Response::Text('This sub-site\'s main site has no address set (its Settings → Email → Site address), so there\'s nowhere to sign in.', 503);
+            $next = (string)$request->Query('next');
+            $next = preg_match('#^/(?![/\\\\])[^\s]*$#', $next) ? $next : '/';
+            return Response::Redirect($main . $path . ($back && $here !== '' ? '?next=' . rawurlencode($here . $next) : ''));
+        };
+        foreach (['/signin', '/join', '/forgot', '/account'] as $path)
+        {
+            $router->Get($path, fn() => $away($path, $path !== '/account' && $path !== '/forgot'));
+            $router->Post($path, fn() => $away($path, false));
+        }
+        $router->Post('/signout', fn() => $account->SignOut($request))
+            ->Get('/verify/{token}', fn(array $p) => $away('/verify/' . rawurlencode($p['token']), false))
+            ->Get('/reset/{token}', fn(array $p) => $away('/reset/' . rawurlencode($p['token']), false));
+    }
+
+    /** A sub-site's copy of the main site's public/assets or public/plugins file at $route, or null. */
+    private function SharedAsset(string $route): ?Response
+    {
+        if (!preg_match('#^/(assets|plugins)/([A-Za-z0-9._/@-]+)$#', $route, $m) || str_contains($m[2], '..'))
+            return null;
+        $base = realpath($this->config->root . '/public/' . $m[1]);
+        $file = $base === false ? false : realpath("$base/$m[2]");
+        if ($file === false || !is_file($file) || !str_starts_with($file, $base . '/'))
+            return null;
+        $types = ['css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json', 'svg' => 'image/svg+xml',
+            'png' => 'image/png', 'jpg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp', 'woff' => 'font/woff', 'woff2' => 'font/woff2',
+            'ttf' => 'font/ttf', 'map' => 'application/json', 'ico' => 'image/x-icon'];
+        $type = $types[strtolower(pathinfo($file, PATHINFO_EXTENSION))] ?? null;
+        if ($type === null)
+            return null;
+        return new Response((string)file_get_contents($file), 200, ['Content-Type' => $type, 'Cache-Control' => 'public, max-age=86400']);
+    }
+
+    /**
+     * A sub-site rebuilds itself when the main site's build is a different one (after an update or a deploy: they
+     * run the same code), or when it has none. One request builds; the others wait for it.
+     */
+    private function BuildSubSite(): void
+    {
+        $stamp = \Xepress\Console\Commands::BuildStamp($this->config->Main());
+        $mine = \Xepress\Console\Commands::BuildStamp($this->config);
+        if ($mine !== '' && ($stamp === '' || $mine === $stamp) && is_file($this->config->Build() . '/admin/dashboard.php'))
+            return;
+        $lock = @fopen($this->config->storage . '/build.lock', 'c');
+        if ($lock !== false)
+            flock($lock, LOCK_EX);
+        try
+        {
+            $mine = \Xepress\Console\Commands::BuildStamp($this->config);
+            if ($mine === '' || ($stamp !== '' && $mine !== $stamp) || !is_file($this->config->Build() . '/admin/dashboard.php'))
+                (new \Xepress\Console\Commands($this->config))->Run('build', [], fn(string $line) => null);
+        }
+        finally
+        {
+            if ($lock !== false)
+            {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
     }
 
     /** The admin menu item a page belongs to: the longest menu URL the page's URL starts with. */
