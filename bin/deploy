@@ -10,9 +10,11 @@
  *   php bin/deploy <target>              Deploy: build a clean copy of a commit, upload what changed
  *   php bin/deploy zip [file.zip]        The same clean copy as one .zip (for a host's File Manager)
  *
- * Releases (what sites install from Admin → Tools → Updates):
- *   php bin/deploy release-key           Make the release signing key (once; its public half goes in src/Update/ReleaseKeys.php)
- *   php bin/deploy release 1.2.0         Build and sign xepress-1.2.0.zip from the tag v1.2.0, into dist/
+ * Releases (what sites install from Admin → Tools → Updates). GitHub builds and signs them when a version tag is pushed
+ * (.github/workflows/release.yml, key in the repository secret XEPRESS_RELEASE_KEY), so any computer can make one:
+ *   php bin/deploy version 1.2.0         Set Config::VERSION, commit and tag v1.2.0; then git push origin main v1.2.0
+ *   php bin/deploy release-key           Make the release signing key (once, ever; README "Making a release")
+ *   php bin/deploy release 1.2.0         Build and sign xepress-1.2.0.zip from the tag v1.2.0 into dist/ (what GitHub runs)
  *
  * Options: --ref=<branch|tag|hash> (default HEAD: uncommitted changes are never deployed), --fresh (upload every file
  * again), --force (deploy into a folder that already holds other files), --rebuild (make the package again).
@@ -77,6 +79,13 @@ $releaseKeyFile = function (): string
 {
     $home = getenv('HOME') ?: (getenv('USERPROFILE') ?: '.');
     return getenv('XEPRESS_RELEASE_KEY_FILE') ?: "$home/.xepress/release-signing.key";
+};
+
+/** The public keys a copy of src/Update/ReleaseKeys.php lists (read from the file, not the loaded class). */
+$listedKeys = function (string $file): array
+{
+    preg_match_all("/^\\s*'([A-Za-z0-9+\\/=]{40,})',/m", (string)@file_get_contents($file), $m);
+    return $m[1];
 };
 
 $password = function (array $target) use ($fail): string
@@ -148,6 +157,9 @@ try
             $keyFile = $releaseKeyFile();
             if (is_file($keyFile))
                 $fail("There's already a release key in $keyFile. Releases need the same key every time: keep using it.");
+            if ($listedKeys("$root/src/Update/ReleaseKeys.php") !== [] && !isset($options['another']))
+                $fail("Releases already have a key (src/Update/ReleaseKeys.php), kept in GitHub's XEPRESS_RELEASE_KEY secret: nothing to set up on this computer.\n"
+                    . 'Only if that key is lost or leaked: php bin/deploy release-key --another (sites must then be updated once by hand).');
             [$secret, $public] = Release::KeyPair();
             @mkdir(dirname($keyFile), 0700, true);
             file_put_contents($keyFile, $secret . "\n");
@@ -160,25 +172,31 @@ try
             file_put_contents($keysFile, $source);
             $say("Wrote the secret key to $keyFile (only you can read it) and its public half to src/Update/ReleaseKeys.php.");
             $say('Commit ReleaseKeys.php: sites trust releases signed with this key from the version that has it on.');
-            $say('Back the key file up somewhere safe and private. Without it you can\'t sign releases those sites accept;');
-            $say('anyone who has it can. Never commit it or put it on a server.');
+            $say('Give it to GitHub, which signs releases from now on (from any computer you push from):');
+            $say("  gh secret set XEPRESS_RELEASE_KEY < $keyFile");
+            $say('Keep a copy in your password manager, then you can delete the file. Without the key you can\'t sign');
+            $say('releases those sites accept; anyone who has it can. Never commit it or put it on a server.');
             break;
 
         case 'release':
             $version = ltrim((string)($args[1] ?? ''), 'v');
             if (!preg_match(Release::VERSION_PATTERN, $version))
                 $fail('Usage: php bin/deploy release 1.2.0   (from the git tag v1.2.0)');
-            $keyFile = $releaseKeyFile();
-            if (!is_file($keyFile))
-                $fail("No release key in $keyFile: php bin/deploy release-key (once), or set XEPRESS_RELEASE_KEY_FILE.");
+            // The key: XEPRESS_RELEASE_KEY (GitHub's secret), else the key file.
+            $secret = trim((string)getenv('XEPRESS_RELEASE_KEY'));
+            if ($secret === '')
+            {
+                $keyFile = $releaseKeyFile();
+                if (!is_file($keyFile))
+                    $fail("No release key: set XEPRESS_RELEASE_KEY, or put it in $keyFile (php bin/deploy release-key makes one, once).");
+                $secret = trim((string)file_get_contents($keyFile));
+            }
+            if (strlen((string)base64_decode($secret, true)) !== SODIUM_CRYPTO_SIGN_SECRETKEYBYTES)
+                $fail('The release key isn\'t one (expected what php bin/deploy release-key wrote).');
             [$dir, $commit] = $package("v$version", isset($options['rebuild']));
             if (!preg_match("/const VERSION = '" . preg_quote($version, '/') . "'/", (string)file_get_contents("$dir/src/Config.php")))
                 $fail("Config::VERSION at v$version isn't '$version': set it, commit, and tag that commit.");
-            $keys = (function (string $file): array {
-                preg_match_all("/'([A-Za-z0-9+\/=]{40,})'/", (string)file_get_contents($file), $m);
-                return $m[1];
-            })("$dir/src/Update/ReleaseKeys.php");
-            $secret = trim((string)file_get_contents($keyFile));
+            $keys = $listedKeys("$dir/src/Update/ReleaseKeys.php");
             $public = base64_encode(sodium_crypto_sign_publickey_from_secretkey((string)base64_decode($secret, true)));
             if (!in_array($public, $keys, true))
                 $fail("v$version's src/Update/ReleaseKeys.php doesn't list your key, so sites on it couldn't check later releases. Commit the key, then tag.");
@@ -190,8 +208,34 @@ try
                 $fail("The signature doesn't check out: $problem");
             Package::RemoveTree($dir);
             $say("Wrote dist/xepress-$version.zip ($count files) and dist/xepress-$version.zip.sig.");
-            $say('Publish them as a GitHub release (sites look at the latest one), for example:');
+            $say('GitHub publishes them when the tag is pushed. By hand:');
             $say("  gh release create v$version dist/xepress-$version.zip dist/xepress-$version.zip.sig --title \"xepress $version\" --notes-file NOTES.md");
+            break;
+
+        case 'version':
+            $version = ltrim((string)($args[1] ?? ''), 'v');
+            if (!preg_match(Release::VERSION_PATTERN, $version))
+                $fail('Usage: php bin/deploy version 1.2.0');
+            if ((new Package($root))->Uncommitted())
+                $fail('Commit (or stash) your changes first: the release is exactly what\'s committed.');
+            [$code] = Package::Run(['git', '-C', $root, 'rev-parse', '--verify', '--quiet', "refs/tags/v$version"]);
+            if ($code === 0)
+                $fail("The tag v$version already exists.");
+            if (!version_compare($version, \Xepress\Config::VERSION, '>'))
+                $fail('The new version must be newer than ' . \Xepress\Config::VERSION . ', or sites won\'t offer it.');
+            $configFile = "$root/src/Config.php";
+            $source = preg_replace("/const VERSION = '[^']*'/", "const VERSION = '$version'", (string)file_get_contents($configFile), 1, $count);
+            if ($count !== 1)
+                $fail("Couldn't find Config::VERSION in src/Config.php.");
+            file_put_contents($configFile, $source);
+            foreach ([['add', 'src/Config.php'], ['commit', '--quiet', '-m', "xepress $version"], ['tag', '-a', "v$version", '-m', "xepress $version"]] as $git)
+            {
+                [$code, $out] = Package::Run(array_merge(['git', '-C', $root], $git), true);
+                if ($code !== 0)
+                    $fail("git " . $git[0] . " failed:\n" . trim($out));
+            }
+            $say("Committed xepress $version and tagged v$version. Push both, and GitHub builds, signs and publishes the release:");
+            $say("  git push origin HEAD v$version");
             break;
 
         case 'help':

@@ -106,7 +106,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   inside the signature), unpacks clean paths only, checks `Config::VERSION` inside, backs up replaced files to
   storage/backups/, applies with `Deployer` + `FolderRemote` on the site's own root, then a NEW request runs `Finish`
   (build). The site's version IS `Config::VERSION`. Refused on a git checkout, unwritable code, `'updates' => false`,
-  no keys. Releases: `bin/deploy release-key` (once), `bin/deploy release <v>` from tag v<v>. Logged `site.update`.
+  no keys. Releases are built by GitHub Actions (.github/workflows/release.yml) on a pushed tag v<v>, signed with
+  the repository secret XEPRESS_RELEASE_KEY: `bin/deploy version <v>` (bump Config::VERSION, commit, tag), push;
+  `bin/deploy release <v>` is the build step (key from XEPRESS_RELEASE_KEY or the key file); `release-key` once ever
+  (refuses when ReleaseKeys lists one, unless --another). No release step may depend on one computer. Logged `site.update`.
   Keep UpdateTest green.
 - Server: README "Install on a server". The web server needs write access to storage/, public/uploads/, public/plugins/ and build/
   (group www-data); run CLI commands on servers as `sudo -u www-data php bin/xepress ...`.

@@ -1,0 +1,45 @@
+# Builds, signs and publishes a release when a version tag (v1.2.0) is pushed, so a release never depends on the
+# computer it was made on. The signing key is the repository secret XEPRESS_RELEASE_KEY (README "Making a release").
+# Sites see the new version in Admin → Tools → Updates.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: sodium, zip, pdo_sqlite, fileinfo
+          tools: composer
+
+      - name: Tests
+        run: |
+          composer install --no-interaction --no-progress
+          composer test
+
+      - name: Build and sign the release
+        env:
+          XEPRESS_RELEASE_KEY: ${{ secrets.XEPRESS_RELEASE_KEY }}
+        run: php bin/deploy release "${GITHUB_REF_NAME#v}"
+
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          flags=""
+          case "$version" in *-*) flags="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" "dist/xepress-$version.zip" "dist/xepress-$version.zip.sig" \
+            --title "xepress $version" --generate-notes --verify-tag $flags

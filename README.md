@@ -427,28 +427,53 @@ databases, catching up through the archive, cutting a baseline).
 
 ### Making a release
 
-Releases are what sites install from Admin → Tools → Updates. Once, make the signing key:
+Releases are what sites install from Admin → Tools → Updates. GitHub builds them: pushing a version tag runs
+`.github/workflows/release.yml`, which runs the tests, builds the package, signs it with the repository secret
+`XEPRESS_RELEASE_KEY` and publishes the GitHub release. Nothing about a release lives on your computer, so you can
+make one from any machine you develop on:
+
+```bash
+php bin/deploy version 0.2.0
+```
+
+```bash
+git push origin HEAD v0.2.0
+```
+
+`version` sets `Config::VERSION` (`src/Config.php`), commits it and tags `v0.2.0` (it refuses with uncommitted
+changes, or a version that isn't newer). A few minutes after the push the release is on GitHub (the Actions tab shows
+how it went), and sites offer it within half a day, or at once with **Check now**. A version with a dash (`0.3.0-beta.1`)
+becomes a pre-release, which sites don't offer.
+
+**Once, ever (not per computer): the signing key.** On any computer:
 
 ```bash
 php bin/deploy release-key
 ```
 
-It keeps the secret half in `~/.xepress/release-signing.key` (or `XEPRESS_RELEASE_KEY_FILE`) and adds the public half
-to `src/Update/ReleaseKeys.php`: commit that. Back the key file up privately: sites only accept releases signed with a
-key they already list, so losing it means sites must be updated by hand once (to a version listing a new key), and
-anyone who has it can sign releases. Then, for each release: set `Config::VERSION` (`src/Config.php`), commit, tag
-`v<version>`, push, and build the signed package:
-
 ```bash
-php bin/deploy release 0.2.0
+gh secret set XEPRESS_RELEASE_KEY < ~/.xepress/release-signing.key
 ```
 
-```bash
-gh release create v0.2.0 dist/xepress-0.2.0.zip dist/xepress-0.2.0.zip.sig --title "xepress 0.2.0" --notes-file NOTES.md
-```
+The first adds the key's public half to `src/Update/ReleaseKeys.php` (commit and push it), the second gives the secret
+half to GitHub (or paste the file's one line in the repository's Settings → Secrets and variables → Actions →
+*New repository secret*). Keep a copy of that line in your password manager, then delete the file: no computer needs
+it after that. On another computer `release-key` just says it's already set up. Sites only accept releases signed with
+a key they already list, so if the key is ever lost or leaked, `release-key --another` makes a new one and sites must be
+updated by hand once (with `bin/deploy` or a .zip) to a version that lists it.
 
-The notes are shown to owners on the Updates page (as plain text). Sites follow GitHub's *latest* release, so mark
-test builds as pre-releases.
+`php bin/deploy release 0.2.0` is the step GitHub runs; you can run it yourself (with `XEPRESS_RELEASE_KEY` set) to
+build the signed .zip into `dist/` locally.
+
+#### What lives where
+
+| Thing | Where | On a new computer |
+|---|---|---|
+| The code | GitHub | `git clone`, `composer install` |
+| Release signing key | GitHub secret + your password manager | nothing |
+| Releases | GitHub releases, built by Actions | nothing |
+| `deploy.json` (FTP targets) | each computer, git-ignored; no passwords in it | `php bin/deploy init` (only to put a *new* site on a host, or update one that can't update itself) |
+| Sites' data | each site's `storage/` and `public/uploads/` | nothing |
 
 ### Changing the database
 
