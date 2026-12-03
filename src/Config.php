@@ -7,7 +7,7 @@ namespace Xepress;
  */
 final class Config
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.1.1';
 
     public function __construct(
         public readonly string $root,
