@@ -140,6 +140,7 @@ built-in themes have a setting (`account`: menu, links or off) for the one in th
 | `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`; in the article's category when it has one), `hasNeighbours` |
 | `page` | `content`: `title`, `description`, `body` (HTML), `hasBody`, `feed` (true for an article feed), `url`, `editUrl`, `updated`; for a feed also `articles` and `pagination`, as on `home` |
 | `page`, for a category | A category's page (`/category/<slug>`) is drawn with `page` too, as a feed: `content[title]` is its name, `content[description]` its description, `content[body]` its sub-categories as `ul.category-children` links, `content[isCategory]` is true, `content[category]` (`name`, `slug`, `url`), and `content[parentName]` / `content[parentUrl]` the category it's in (empty for a top-level one). `{page}` is `page`. |
+| `page`, sign in to see | Something a visitor may not see (Who can see it) is drawn with `page` too, status 403: `content[title]` "Sign in to see this", `content[body]` the sign-in (and join) links. Lists, blocks and the menu leave such things out by themselves. |
 | `not-found` | nothing extra |
 
 ## Blocks

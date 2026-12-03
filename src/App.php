@@ -53,6 +53,7 @@ use Xepress\Security\CodeGate;
 use Xepress\Security\Csrf;
 use Xepress\Security\RateLimit;
 use Xepress\Security\Roles;
+use Xepress\Security\Visibility;
 use Xepress\Security\Session;
 use Xepress\Theme\SiteTheme;
 use Xepress\Theme\Themes;
@@ -221,11 +222,21 @@ final class App
         $pages = new PageRepository($db);
         $categories = new CategoryRepository($db);
         $menu = new Menu($settings, $pages, $categories);
+        // Who's looking: the public site only lists and shows what they may see (Security\Visibility). The admin
+        // has its own rules (Roles), so it sees everything it manages.
+        $viewer = new Visibility($auth->User()['role'] ?? null, (string)($settings->Get(Visibility::SETTING) ?: Visibility::PUBLIC));
+        if (!str_starts_with($request->route, '/admin'))
+        {
+            $articles->For($viewer);
+            $categories->For($viewer);
+            $pages->For($viewer);
+            $menu->For($viewer);
+        }
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
-        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories);
+        $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories, $viewer);
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, $categories, $pages);
-        $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view);
+        $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view, $settings);
         $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
             $auth, $csrf, $this->session, $view);
 

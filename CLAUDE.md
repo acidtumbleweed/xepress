@@ -98,6 +98,14 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   accounts, handing over, updates and Admin → Sites (`SitesController`, owner, password, logged `site.create/remove`)
   exist on the main site only. A sub-site rebuilds when its build/version differs from the main site's
   (`App::BuildSubSite`); `sub/` is `Deployer::ServerOwned`. CLI `site list|new`, `--site=<name>`. Keep SitesTest green.
+- **Who can see what** = `Security\Visibility` (one per request, built in App from the role + setting `visibility`):
+  levels public < member < contributor < author < editor < admin (owner sees all); column `visibility` on articles,
+  pages, categories (NULL = inherit: article → category → parent category → site). Outside /admin the repositories get
+  `For($viewer)` and leave hidden rows out of every list/count/neighbour (`ArticleRepository::Visible`,
+  `CategoryRepository::All`, `PageRepository::Published`; `CategoryRepository::Everything` is unfiltered); direct
+  access goes through `SiteController::Restricted` (visitor = sign-in page 403, else 404). Menu items carry `show`
+  ('' | visitors | a level, `Menu::ShowOptions`). A new kind of content = a `visibility` column + its level in
+  Visibility + the filter in its repository + import/export. Uploaded files stay public URLs. Keep VisibilityTest green.
 - **Account links on the site** = `{account}` (`Theme\AccountLinks::For`, shared in App: signin/join (join only while
   `registration` is open; a sub-site asks the main site), account, admin/write only when the role allows, `canEdit` =
   `articles.all`, `items`, sign-out POST with `token` (only for signed-in people) + `next`), `<account-menu>`

@@ -34,6 +34,8 @@
                             <strong>Closed</strong>: only people you add in People can sign in.</label>
                     </div>
                     </if>
+                    <visibility-choice id="site-visibility" name="visibility" label="Who can see the site" choices="{visibilityChoices}"
+                        help="Everyone, or a members-only site: visitors are asked to sign in. Categories, articles and pages can each say otherwise (a public welcome page on a private site, a members-only category on a public one)." />
                     <p class="help mb-4">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
                 </bulma-box>
                 <bulma-box>

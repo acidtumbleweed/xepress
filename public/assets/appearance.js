@@ -404,6 +404,9 @@
                     + '<span class="tag is-light is-small">' + esc(d.tag) + '</span>'
                     + '<div class="menu-row-fields"><input class="input is-small" data-field="label" value="' + esc(row.label) + '" placeholder="' + esc(d.placeholder) + '" aria-label="Label">'
                     + (row.kind === 'link' ? '<input class="input is-small" data-field="url" value="' + esc(row.url) + '" placeholder="https://…" aria-label="Link">' : '')
+                    + '<div class="select is-small"><select data-field="show" aria-label="Show to" title="Who it shows to (people only ever see links to what they may see)">'
+                    + (menuData.show || []).map(function (o) { return '<option value="' + esc(o.value) + '"' + ((row.show || '') === o.value ? ' selected' : '') + '>' + esc(o.label) + '</option>'; }).join('')
+                    + '</select></div>'
                     + (d.note ? '<p class="help mt-0">' + esc(d.note) + '</p>' : '') + '</div>'
                     + '<span class="layout-tools">'
                     + '<button type="button" class="button is-small is-white" data-do="up" title="Move up">↑</button>'
@@ -527,7 +530,7 @@
             saveForm(menuForm, function () {
                 var tree = [];
                 rows.forEach(function (row) {
-                    var item = { id: row.id, kind: row.kind, label: row.label, page: row.page, category: row.category || 0, url: row.url, children: [] };
+                    var item = { id: row.id, kind: row.kind, label: row.label, page: row.page, category: row.category || 0, url: row.url, show: row.show || '', children: [] };
                     if (row.depth === 1 && tree.length) tree[tree.length - 1].children.push(item); else tree.push(item);
                 });
                 menuForm.querySelector('[data-menu-input]').value = JSON.stringify(tree);

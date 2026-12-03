@@ -72,6 +72,8 @@
                         </select></div></div>
                         <if cond="{canCategories}"><p class="help"><a href="{categoriesUrl}">Manage categories</a></p></if>
                     </div>
+                    <visibility-choice id="article-visibility" name="visibility" label="Who can see it" choices="{visibilityChoices}"
+                        help="Visitors who may not are asked to sign in; it's left out of lists for everyone who may not." />
                     <bulma-field label="Publish date" help="Leave empty to use the moment you publish. A future date schedules the article. Times are UTC.">
                         <bulma-input type="datetime-local" name="published_at" value="{form[published_at]}" />
                     </bulma-field>

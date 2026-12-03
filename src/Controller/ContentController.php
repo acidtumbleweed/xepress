@@ -194,7 +194,7 @@ final class ContentController
                 'categories' => array_map(fn(array $c) => $c + ['value' => $c['slug']], $plan['categories']),
                 'categoryCount' => count($plan['categories']),
             ],
-            'result' => $result === null ? null : $result + ['items' => array_map(fn(array $i) => $i + ['tag' => self::Tag($i['action']), 'actionLabel' => self::Label($i['action'])], $result['items'])],
+            'result' => $result === null ? null : ['items' => array_map(fn(array $i) => $i + ['tag' => self::Tag($i['action']), 'actionLabel' => self::Label($i['action'])], $result['items'])] + $result,
         ]);
     }
 

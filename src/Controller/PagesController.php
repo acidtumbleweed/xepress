@@ -62,7 +62,7 @@ final class PagesController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'kind' => PageRepository::CONTENT, 'body' => '', 'description' => '', 'status' => PageRepository::DRAFT,
-            'per_page' => '0', 'categories' => [], 'in_menu' => '1', 'menu_label' => '', 'front' => '',
+            'per_page' => '0', 'categories' => [], 'in_menu' => '1', 'menu_label' => '', 'front' => '', 'visibility' => '',
         ]);
     }
 
@@ -77,6 +77,7 @@ final class PagesController
             'title' => $row['title'], 'slug' => $row['slug'], 'kind' => $row['kind'], 'body' => $row['body_html'],
             'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0), 'categories' => PageRepository::FeedCategories($row['options']),
             'in_menu' => $this->menu->Has($id) ? '1' : '', 'menu_label' => '', 'front' => (int)$this->settings->Get('front_page') === $id ? '1' : '',
+            'visibility' => (string)($row['visibility'] ?? ''),
         ]);
     }
 
@@ -101,6 +102,7 @@ final class PagesController
             'in_menu' => $request->Input('in_menu'),
             'menu_label' => $request->Input('menu_label'),
             'front' => $request->Input('front'),
+            'visibility' => (string)(\Xepress\Security\Visibility::Clean($request->Input('visibility')) ?? ''),
         ];
         if ($action === 'unpublish')
             $form['status'] = PageRepository::DRAFT;
@@ -161,7 +163,10 @@ final class PagesController
         ], $this->pages->All());
         $categories = array_map(fn(array $c) => ['id' => $c['id'], 'title' => $c['label'], 'path' => '/category/' . ($this->categories->Find($c['id'])['slug'] ?? '')],
             $this->categories?->Options() ?? []);
-        $data = ['items' => $this->menu->Items(), 'pages' => $pages, 'categories' => $categories];
+        $show = [];
+        foreach (Menu::ShowOptions() as $value => $label)
+            $show[] = ['value' => $value, 'label' => $label];
+        $data = ['items' => $this->menu->Items(), 'pages' => $pages, 'categories' => $categories, 'show' => $show];
         return $this->view->Render('admin/menu', [
             'data' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
             'action' => $request->Url('/admin/pages/menu'),
@@ -231,6 +236,7 @@ final class PagesController
             'perPage' => $this->settings->Get('per_page'),
             'categories' => array_map(fn(array $o) => ['value' => $o['id'], 'label' => $o['name'], 'child' => $o['depth'] > 0, 'selected' => in_array($o['id'], $form['categories'] ?? [], true)], $this->categories?->Options() ?? []),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
+            'visibilityChoices' => \Xepress\Security\Visibility::Choices($form['visibility'] ?? '', 'the site (' . \Xepress\Security\Visibility::Label($this->settings->Get('visibility')) . ')'),
         ], $errors === [] ? 200 : 422);
     }
 

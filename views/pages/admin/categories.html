@@ -45,13 +45,14 @@
                                 </div>
                             </div>
                             <div class="column is-2"><bulma-field label="Position"><bulma-input type="number" name="position" value="{category[position]}" /></bulma-field></div>
+                            <div class="column is-6"><visibility-choice id="category-visibility-{category[id]}" name="visibility" label="Who can see it" choices="{category[visibilities]}" /></div>
                         </div>
                         <bulma-button type="submit" size="small" color="primary">Save</bulma-button>
                     </form>
                 </details>
             </td>
             <td class="is-size-7">{category[published]} published<if cond="{category[total]}" gt="{category[published]}"> · {category[total]} in all</if></td>
-            <td class="is-size-7">{category[sortLabel]}</td>
+            <td class="is-size-7">{category[sortLabel]}<if cond="{category[visibilityLabel]}"><br><span class="tag">Seen by: {category[visibilityLabel]}</span></if></td>
             <td class="has-text-right">
                 <div class="actions">
                     <a class="button is-small is-white" href="{category[url]}" target="_blank" rel="noopener">View ↗</a>
@@ -93,6 +94,8 @@
                     </div>
                 </div>
                 <div class="column is-2"><bulma-field label="Position" help="Lower first."><bulma-input type="number" name="position" value="{form[position]}" /></bulma-field></div>
+                <div class="column is-6"><visibility-choice id="category-visibility" name="visibility" label="Who can see it" choices="{visibilities}"
+                    help="Its articles follow it unless they say otherwise. Visitors who may not see it are asked to sign in." /></div>
             </div>
             <bulma-button type="submit" color="primary">Add the category</bulma-button>
         </form>

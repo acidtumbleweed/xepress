@@ -10,6 +10,8 @@ use Xepress\Repository\ArticleRepository;
 use Xepress\Repository\CategoryRepository;
 use Xepress\Repository\PageRepository;
 use Xepress\Repository\SettingsRepository;
+use Xepress\Security\Roles;
+use Xepress\Security\Visibility;
 use Xepress\Theme\SiteTheme;
 use Xepress\Theme\Theme;
 use Xepress\View\Present;
@@ -30,6 +32,7 @@ final class SiteController
         private readonly ?PageRepository $pages = null,
         private readonly ?Registry $plugins = null,
         private readonly ?CategoryRepository $categories = null,
+        private readonly Visibility $viewer = new Visibility(Roles::OWNER),
     ) {}
 
     /** Draws the contact form (ContactController::FormHtml), put after the text of the page in setting `contact_page`. */
@@ -107,7 +110,10 @@ final class SiteController
     {
         $front = (int)$this->settings->Get('front_page');
         if ($front > 0 && $this->pages !== null && ($page = $this->pages->Find($front)) !== null && $page['status'] === PageRepository::PUBLISHED)
-            return $this->ShowPage($request, $page, true);
+            return $this->viewer->Sees($this->viewer->PageLevel($page)) ? $this->ShowPage($request, $page, true) : $this->Restricted($request);
+        // The latest articles: on a site only some may see, the others get the sign-in page.
+        if (!$this->viewer->Sees(null))
+            return $this->Restricted($request);
 
         $perPage = max(1, (int)$this->settings->Get('per_page'));
         $total = $this->articles->CountPublished();
@@ -126,6 +132,8 @@ final class SiteController
         $row = $this->articles->FindPublished($slug);
         if ($row === null)
             return $this->NotFound($request);
+        if (!$this->viewer->Sees($this->articles->Level($row)))
+            return $this->Restricted($request);
 
         $row['body_html'] = $this->Body($request, $row['body_html'], 'article', (int)$row['id'], $request->Url('/article/' . rawurlencode($row['slug'])));
         $neighbours = $this->articles->Neighbours($row);
@@ -147,6 +155,8 @@ final class SiteController
             return $this->NotFound($request);
         if ((int)$page['id'] === (int)$this->settings->Get('front_page'))
             return Response::Redirect($request->Url('/'));
+        if (!$this->viewer->Sees($this->viewer->PageLevel($page)))
+            return $this->Restricted($request);
         return $this->ShowPage($request, $page, false);
     }
 
@@ -176,7 +186,13 @@ final class SiteController
     {
         $category = $this->categories?->FindBySlug($slug);
         if ($category === null)
+        {
+            // One the viewer may not see (the list leaves it out) or none at all.
+            foreach ($this->categories?->Everything() ?? [] as $hidden)
+                if ($hidden['slug'] === $slug)
+                    return $this->Restricted($request);
             return $this->NotFound($request);
+        }
         $children = $this->categories->Children($category['id']);
         $parent = $category['parent_id'] === null ? null : $this->categories->Find($category['parent_id']);
         $content = Present::Category($category, $children, $parent, $request);
@@ -202,6 +218,29 @@ final class SiteController
             'articles' => Present::Articles($this->articles->Published($number, $perPage, $categories, $sort), $request),
             'pagination' => Present::Pagination($number, $total, $perPage, $url),
         ];
+    }
+
+    /**
+     * Something the viewer may not see. A visitor is asked to sign in (or join) and comes back here; someone signed
+     * in without the role gets "not found", so what exists stays private.
+     */
+    public function Restricted(Request $request): Response
+    {
+        if (!$this->viewer->IsVisitor())
+            return $this->NotFound($request);
+        $e = fn(string $text) => htmlspecialchars($text, ENT_QUOTES);
+        $next = $request->route === '/' ? '' : '?next=' . rawurlencode($request->route);
+        $join = AccountController::RegistrationOpen($this->settings)
+            ? ' or <a class="xp-restricted-join" href="' . $e($request->Url('/join') . $next) . '">join</a>' : '';
+        $body = '<p class="xp-restricted">This is for people signed in to ' . $e((string)$this->settings->Get('title')) . '.</p>'
+            . '<p class="xp-restricted-links"><a class="xp-restricted-signin" href="' . $e($request->Url('/signin') . $next) . '">Sign in</a>' . $join . ' to see it.</p>';
+        $content = Present::Page([
+            'id' => 0, 'slug' => ltrim($request->route, '/'), 'title' => 'Sign in to see this', 'description' => '',
+            'kind' => PageRepository::CONTENT, 'body_html' => $body, 'updated_at' => \Xepress\Database\Clock::Now(),
+        ], $request);
+        $content['url'] = $request->Url($request->route);
+        $content['editUrl'] = '';
+        return $this->Render($request, 'page', ['content' => $content, 'hasNeighbours' => false, 'title' => 'Sign in to see this'], 403, 'page');
     }
 
     public function NotFound(Request $request): Response

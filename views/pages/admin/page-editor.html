@@ -87,6 +87,8 @@
                     <bulma-field label="Description" help="For search engines and link previews; themes may show it under the title.">
                         <bulma-textarea name="description" rows="2" maxlength="300">{form[description]}</bulma-textarea>
                     </bulma-field>
+                    <visibility-choice id="page-visibility" name="visibility" label="Who can see it" choices="{visibilityChoices}"
+                        help="Visitors who may not are asked to sign in. A feed page lists only the articles each person may see." />
 
                     <if cond="{page?}">
                         <if cond="{page[state]}" eq="published"><p><a href="{page[url]}" target="_blank" rel="noopener">View page ↗</a></p></if>

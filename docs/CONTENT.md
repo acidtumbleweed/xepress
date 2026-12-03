@@ -94,6 +94,7 @@ Every section is optional; leave out what you don't want to change.
 | `per_page` | Articles per page on the home page, 1–100. |
 | `front_page` | A page's slug (from the file or already on the site). The page must be published. |
 | `contact_page` | A page's slug: the contact form is drawn after its text (Settings → Contact form). |
+| `visibility` | Who can see the site: `public` (everyone), `member` (signed in), `contributor`, `author`, `editor` or `admin` (that role and up). Default `public`. Categories, pages and articles without their own follow it. |
 
 ### theme
 
@@ -135,6 +136,7 @@ it), and each has its own page at `/category/<slug>` listing its articles and it
 | `parent` | The slug of the category it's in (in the file or already on the site). That one can't be a sub-category itself. |
 | `sort` | How its page orders articles: `newest` (default), `oldest` (a guide, read in order) or `title`. |
 | `position` | The order categories are listed in (lower first, then by name). Default 0. |
+| `visibility` | Who can see it and its articles: a level like the site's `visibility`. Missing = like its parent category, else the site. |
 
 A category that's already on the site (same slug) is left as it is, or replaced with the file's (**Replace them with
 the file's** / `--update`). Categories are what make a content file easy to take apart: see
@@ -155,6 +157,7 @@ the file's** / `--update`). Categories are what make a content file easy to take
 | `description` | ✓ | | For search engines and link previews. |
 | `menu` | ✓ | | `true` or a label: add the page at the end of the menu (only when the file has no `menu`). |
 | `front` | ✓ | | `true`: this page is the front page. |
+| `visibility` | ✓ | ✓ | Who can see it (a level like the site's `visibility`). Missing = it keeps what it has; new ones follow their category (articles) or the site. |
 | `published_at` | | ✓ | `"2026-12-01"`, `"2026-12-01 09:30"` or ISO 8601; UTC. A future date schedules it. Default: now. |
 | `excerpt` | | ✓ | The summary on the home page (default: the start of the text). |
 | `cover` | | ✓ | A media key (an image). |
@@ -181,7 +184,8 @@ isn't in the file is an error; an article, page or category that's neither in th
 
 A list of `{ "home": true }`, `{ "page": "<slug>" }`, `{ "category": "<slug>" }` or `{ "url": "https://…" }` (also
 `/path`, `mailto:`), each with
-an optional `label` and, at the top level, `children` (one level). Importing a menu replaces the site's menu (there's
+an optional `label`, an optional `show` (`visitors` = only people not signed in, or a level like `member` = only
+people with that role and up; missing = everyone who may see where it goes) and, at the top level, `children` (one level). Importing a menu replaces the site's menu (there's
 a checkbox for it in the admin, `--no-menu` on the command line). A page or category that's neither in the file nor on
 the site is left out with a warning.
 
