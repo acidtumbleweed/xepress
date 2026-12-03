@@ -211,22 +211,27 @@ final class CategoriesTest extends TestCase
     public function testImportingFromTheCommandLineBeforeTheUpgrade(): void
     {
         $this->Install();
-        // The database as baseline.sql alone makes it, with the owner's account: every patch is still to come.
+        // The database as the previous baseline made it, with the owner's account: the patches since are still to
+        // come (the archived ones, after a cut, or the pending ones before it).
         $config = require "$this->storage/config.php";
         $file = "$this->storage/{$config['database']}";
         $settings = $this->Database()->All('SELECT * FROM settings');
         unlink($file);
-        $only = "$this->storage/baseline-only";
+        $only = "$this->storage/older";
         mkdir("$only/migrations", 0777, true);
         $source = \Xepress\Database\Schema::Directory();
-        copy("$source/baseline.sql", "$only/baseline.sql");
         $copy = function (string $from, string $to) use (&$copy) {
             is_dir($to) || mkdir($to, 0777, true);
             foreach (scandir($from) as $f)
                 if ($f !== '.' && $f !== '..')
                     is_dir("$from/$f") ? $copy("$from/$f", "$to/$f") : copy("$from/$f", "$to/$f");
         };
-        $copy("$source/archive", "$only/archive");
+        $archived = array_map('intval', array_map('basename', glob("$source/archive/*", GLOB_ONLYDIR)));
+        $previous = max($archived);
+        copy("$source/archive/$previous/baseline.sql", "$only/baseline.sql");
+        foreach ($archived as $n)
+            if ($n < $previous)
+                $copy("$source/archive/$n", "$only/archive/$n");
         $pdo = new \PDO("sqlite:$file");
         \Xepress\Database\Schema::Upgrade($pdo, 'sqlite', null, null, $only);
         $pdo->exec("INSERT INTO users (name, email, password_hash, created_at) VALUES ('Owner', 'owner@example.com', 'x', '2026-01-01 00:00:00')");
