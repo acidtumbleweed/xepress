@@ -38,7 +38,8 @@ final class InstallController
         return $this->view->Render('install', [
             'errors' => $errors,
             'old' => $old + ['title' => '', 'tagline' => '', 'name' => '', 'email' => '', 'content' => '', 'url' => $request->Origin(),
-                'mail_on' => '', 'host' => '', 'port' => '465', 'username' => '', 'noreply_address' => '', 'noreply_name' => '', 'contact_address' => '', 'contact_name' => ''],
+                'mail_on' => '', 'host' => '', 'port' => '465', 'noreply_address' => '', 'noreply_name' => '', 'noreply_username' => '',
+                'contact_address' => '', 'contact_name' => '', 'contact_username' => ''],
             'encryptions' => array_map(fn(string $k, string $l) => ['value' => $k, 'text' => $l, 'selected' => $k === ($old['encryption'] ?? 'ssl')],
                 array_keys(\Xepress\Mail\MailConfig::ENCRYPTIONS), \Xepress\Mail\MailConfig::ENCRYPTIONS),
             'problems' => $this->Problems(),
@@ -60,9 +61,10 @@ final class InstallController
             'url' => $request->Input('url'),
             'mail_on' => $request->Input('mail_on') === '1' ? '1' : '',
             'host' => $request->Input('host'), 'port' => $request->Input('port'), 'encryption' => $request->Input('encryption'),
-            'username' => $request->Input('username'),
             'noreply_address' => $request->Input('noreply_address'), 'noreply_name' => $request->Input('noreply_name'),
+            'noreply_username' => $request->Input('noreply_username'),
             'contact_address' => $request->Input('contact_address'), 'contact_name' => $request->Input('contact_name'),
+            'contact_username' => $request->Input('contact_username'),
         ];
         $password = $request->post['password'] ?? '';
         $confirm = $request->post['password_confirm'] ?? '';
@@ -90,11 +92,11 @@ final class InstallController
         {
             [$mail, $mailErrors] = \Xepress\Mail\MailConfig::Check([
                 'transport' => 'smtp', 'host' => $old['host'], 'port' => $old['port'], 'encryption' => $old['encryption'],
-                'username' => $old['username'], 'password' => (string)($request->post['smtp_password'] ?? ''),
-                'noreply' => ['address' => $old['noreply_address'], 'name' => $old['noreply_name']],
-                // A password for the contact mailbox = it signs in as itself (hosts like Hostinger require that).
+                // Each mailbox signs in as itself (hosts like Hostinger require that).
+                'noreply' => ['address' => $old['noreply_address'], 'name' => $old['noreply_name'],
+                    'username' => $old['noreply_username'], 'password' => (string)($request->post['noreply_password'] ?? '')],
                 'contact' => ['address' => $old['contact_address'], 'name' => $old['contact_name'],
-                    'username' => ($request->post['contact_password'] ?? '') !== '' ? $old['contact_address'] : '', 'password' => (string)($request->post['contact_password'] ?? '')],
+                    'username' => $old['contact_username'], 'password' => (string)($request->post['contact_password'] ?? '')],
             ], []);
             $errors = array_merge($errors, $mailErrors);
             if ($origin === '')

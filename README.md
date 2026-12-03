@@ -304,14 +304,16 @@ Set it up while installing or in **Admin → Settings → Email** (the owner onl
 
 - **Site address**: links in emails start with it (`https://example.com`). It's a setting, never taken from the
   request, so nobody can make the site email out a reset link to their own server.
-- **No-reply address**: confirmation links, password resets, and the notice of each new contact message.
-- **Contact address**: answers to contact messages (people reply to it), and where new messages are announced.
-  Keep any personal address out of both: they're the only ones the site's emails show.
+- **Mail server**: host, port and encryption, shared by both mailboxes.
+- **No-reply mailbox** (email address, user name, password): confirmation links, password resets, and the notice of
+  each new contact message.
+- **Contact mailbox** (email address, user name, password): answers to contact messages (people reply to it), and
+  where new messages are announced. Optional: without it the no-reply mailbox does this.
+  Each mailbox signs in as itself; an empty user name means its email address. Keep any personal address out of both:
+  they're the only ones the site's emails show.
 
 For **Hostinger** (Emails → your domain → the mailbox's settings): server `smtp.hostinger.com`, port `465`,
-SSL/TLS, the no-reply mailbox's full address and password as the login. Hostinger only lets a mailbox send as itself,
-so give the contact mailbox's own login as well (the installer's "Contact mailbox password"; Settings → Email "The
-contact mailbox's own login"). Then **Send a test**, and check the spam folder the first time. For mail to arrive
+SSL/TLS, and for each mailbox its full address and its password (leave the user name empty). Then **Send a test**, and check the spam folder the first time. For mail to arrive
 reliably, make sure the domain's SPF, DKIM and DMARC records are set (Hostinger's Emails → DNS settings shows them).
 
 Without email, everything still works: accounts aren't asked to confirm, there's no password reset (an admin can set

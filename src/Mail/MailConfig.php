@@ -6,10 +6,14 @@ use Xepress\Config;
 
 /**
  * How the site sends email: storage/config.php 'mail' (written by the installer or Admin → Settings → Email; the
- * password never goes back to a browser). Two addresses send:
+ * passwords never go back to a browser). Two mailboxes send, each with its own address, sender name and login (user
+ * name + password), since hosts like Hostinger only let a mailbox send as itself:
  *
  *   noreply: links and notices nobody should answer (confirm your email, reset your password);
  *   contact: answers to contact-form messages, which people can reply to.
+ *
+ * An empty user name means the mailbox's address. A contact mailbox without its own password sends through the
+ * no-reply login; without its own address, as the no-reply address.
  *
  * transport: smtp (a mail server, e.g. smtp.hostinger.com:465 with SSL) | log (write each email as a .eml file in
  * storage/mail/, for trying things locally) | off (send nothing: no confirmation links, no password resets).
@@ -24,11 +28,7 @@ final class MailConfig
         'host' => '',
         'port' => 465,
         'encryption' => 'ssl',
-        'username' => '',
-        'password' => '',
-        'noreply' => ['address' => '', 'name' => ''],
-        // The contact mailbox's own login, for hosts that only let a mailbox send as itself (Hostinger does). Empty:
-        // it sends through the main login.
+        'noreply' => ['address' => '', 'name' => '', 'username' => '', 'password' => ''],
         'contact' => ['address' => '', 'name' => '', 'username' => '', 'password' => ''],
     ];
 
@@ -63,12 +63,19 @@ final class MailConfig
         $out['host'] = trim((string)($raw['host'] ?? ''));
         $out['port'] = (int)($raw['port'] ?? 465) ?: 465;
         $out['encryption'] = isset(self::ENCRYPTIONS[$raw['encryption'] ?? '']) ? $raw['encryption'] : 'ssl';
-        $out['username'] = (string)($raw['username'] ?? '');
-        $out['password'] = (string)($raw['password'] ?? '');
         foreach (['noreply', 'contact'] as $who)
-            $out[$who] = ['address' => strtolower(trim((string)($raw[$who]['address'] ?? ''))), 'name' => trim((string)($raw[$who]['name'] ?? ''))];
-        $out['contact']['username'] = trim((string)($raw['contact']['username'] ?? ''));
-        $out['contact']['password'] = (string)($raw['contact']['password'] ?? '');
+            $out[$who] = [
+                'address' => strtolower(trim((string)($raw[$who]['address'] ?? ''))),
+                'name' => trim((string)($raw[$who]['name'] ?? '')),
+                'username' => trim((string)($raw[$who]['username'] ?? '')),
+                'password' => (string)($raw[$who]['password'] ?? ''),
+            ];
+        // Before each mailbox had its own login, one shared login (top-level username/password) sent as no-reply.
+        if ($out['noreply']['username'] === '' && $out['noreply']['password'] === '' && (($raw['username'] ?? '') !== '' || ($raw['password'] ?? '') !== ''))
+        {
+            $out['noreply']['username'] = trim((string)($raw['username'] ?? ''));
+            $out['noreply']['password'] = (string)($raw['password'] ?? '');
+        }
         return $out;
     }
 
@@ -85,13 +92,26 @@ final class MailConfig
         return $sender['address'] !== '' ? $sender : $this->values['noreply'];
     }
 
-    /** [user name, password] to sign in to the server with when sending as $who. */
+    /** [user name, password] to sign in to the server with when sending as $who ('' user name: no sign-in). */
     public function Login(string $who): array
     {
         $c = $this->values['contact'];
-        return $who === 'contact' && $c['username'] !== '' && $c['address'] !== ''
-            ? [$c['username'], $c['password']]
-            : [$this->values['username'], $this->values['password']];
+        $mailbox = $who === 'contact' && $c['address'] !== '' && $c['password'] !== '' ? $c : $this->values['noreply'];
+        if ($mailbox['password'] === '' && $mailbox['username'] === '')
+            return ['', ''];
+        return [$mailbox['username'] !== '' ? $mailbox['username'] : $mailbox['address'], $mailbox['password']];
+    }
+
+    /** True when $who signs in with its own login (not the no-reply one). */
+    public function OwnLogin(string $who): bool
+    {
+        return $who === 'noreply' || ($this->values['contact']['address'] !== '' && $this->values['contact']['password'] !== '');
+    }
+
+    /** The name a mailbox signs in with: its user name, else its address. */
+    private static function LoginName(array $mailbox): string
+    {
+        return strtolower($mailbox['username'] !== '' ? $mailbox['username'] : $mailbox['address']);
     }
 
     /** Where contact-form messages are announced: the contact address (or noreply's, if there's no contact one). */
@@ -107,13 +127,14 @@ final class MailConfig
      */
     public static function Check(array $form, array $current): array
     {
-        $values = self::Normalise($form + ['password' => '']);
-        if ($values['password'] === '')
-            $values['password'] = $current['password'] ?? '';
-        if ($values['contact']['username'] === '')
-            $values['contact']['password'] = '';
-        elseif ($values['contact']['password'] === '')
-            $values['contact']['password'] = $current['contact']['password'] ?? '';
+        $values = self::Normalise($form);
+        $current = self::Normalise($current);
+        // An empty password keeps the saved one, unless the mailbox moved to another login.
+        foreach (['noreply', 'contact'] as $who)
+            if ($values[$who]['password'] === '' && self::LoginName($values[$who]) === self::LoginName($current[$who]))
+                $values[$who]['password'] = $current[$who]['password'];
+        if ($values['contact']['address'] === '')
+            $values['contact']['username'] = $values['contact']['password'] = '';
         $errors = [];
         if ($values['transport'] === 'off')
             return [$values, []];
@@ -122,8 +143,12 @@ final class MailConfig
         if ($values['contact']['address'] !== '' && !filter_var($values['contact']['address'], FILTER_VALIDATE_EMAIL))
             $errors[] = 'The contact address isn\'t a valid email address.';
         foreach (['noreply', 'contact'] as $who)
+        {
             if (preg_match('/[\r\n<>"]/', $values[$who]['name']) || mb_strlen($values[$who]['name']) > 100)
                 $errors[] = 'Sender names are plain text, up to 100 characters.';
+            if (preg_match('/[\r\n\0]/', $values[$who]['username'] . $values[$who]['password']) || mb_strlen($values[$who]['username']) > 254)
+                $errors[] = 'User names and passwords are one line each.';
+        }
         if ($values['transport'] === 'smtp')
         {
             if (!preg_match('/^[a-z0-9.-]{1,253}$/i', $values['host']))

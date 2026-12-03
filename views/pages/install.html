@@ -43,7 +43,7 @@
                 Send email through my mail server (confirming accounts, password resets, answering contact messages)</label>
         </div>
         <div class="install-mail" data-mail-fields>
-            <p class="help mb-3">Your host's SMTP details. For Hostinger: smtp.hostinger.com, port 465, SSL/TLS, the mailbox's full address and password.</p>
+            <p class="help mb-3">Your host's SMTP details. For Hostinger: smtp.hostinger.com, port 465, SSL/TLS.</p>
             <bulma-columns>
                 <bulma-column><bulma-field label="Mail server"><bulma-input name="host" value="{old[host]}" placeholder="smtp.hostinger.com" /></bulma-field></bulma-column>
                 <div class="column is-3"><bulma-field label="Port"><bulma-input type="number" name="port" value="{old[port]}" /></bulma-field></div>
@@ -53,17 +53,20 @@
                     <foreach collection="{encryptions}" as="e"><if cond="{e[selected]}"><option value="{e[value]}" selected>{e[text]}</option><else /><option value="{e[value]}">{e[text]}</option></if></foreach>
                 </select></div></div>
             </div>
+            <p class="label mt-2 mb-1">No-reply mailbox</p>
+            <p class="help mb-2">Sends confirmation links and password resets nobody answers. User name: empty = the address.</p>
+            <bulma-field label="Email address"><bulma-input type="email" name="noreply_address" value="{old[noreply_address]}" placeholder="noreply@example.com" /></bulma-field>
             <bulma-columns>
-                <bulma-column><bulma-field label="User name"><bulma-input name="username" value="{old[username]}" autocomplete="off" placeholder="noreply@example.com" /></bulma-field></bulma-column>
-                <bulma-column><bulma-field label="Mailbox password"><bulma-input type="password" name="smtp_password" autocomplete="new-password" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="User name"><bulma-input name="noreply_username" value="{old[noreply_username]}" autocomplete="off" placeholder="noreply@example.com" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="Password"><bulma-input type="password" name="noreply_password" autocomplete="new-password" /></bulma-field></bulma-column>
             </bulma-columns>
+            <p class="label mt-2 mb-1">Contact mailbox</p>
+            <p class="help mb-2">Answers to contact messages come from it, and people can reply. Optional: without it, the no-reply mailbox does this.</p>
+            <bulma-field label="Email address"><bulma-input type="email" name="contact_address" value="{old[contact_address]}" placeholder="contact@example.com" /></bulma-field>
             <bulma-columns>
-                <bulma-column><bulma-field label="No-reply address" help="Sends links nobody answers."><bulma-input type="email" name="noreply_address" value="{old[noreply_address]}" placeholder="noreply@example.com" /></bulma-field></bulma-column>
-                <bulma-column><bulma-field label="Contact address" help="Answers people can reply to."><bulma-input type="email" name="contact_address" value="{old[contact_address]}" placeholder="contact@example.com" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="User name"><bulma-input name="contact_username" value="{old[contact_username]}" autocomplete="off" placeholder="contact@example.com" /></bulma-field></bulma-column>
+                <bulma-column><bulma-field label="Password"><bulma-input type="password" name="contact_password" autocomplete="new-password" /></bulma-field></bulma-column>
             </bulma-columns>
-            <bulma-field label="Contact mailbox password" help="Optional. If your host only lets a mailbox send as itself (Hostinger does), give the contact mailbox's password so answers can go out from it.">
-                <bulma-input type="password" name="contact_password" autocomplete="new-password" />
-            </bulma-field>
         </div>
 
         <h2 class="subtitle is-6 mt-5 mb-3">Start with</h2>

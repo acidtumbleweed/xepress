@@ -186,31 +186,58 @@ final class MailTest extends TestCase
         $response = $this->Post('/install', [
             'title' => 'Mailing Site', 'tagline' => '', 'name' => 'Owner', 'email' => 'owner@example.com', 'password' => 'correct-horse-battery', 'password_confirm' => 'correct-horse-battery',
             'url' => 'https://mailing.example/', 'mail_on' => '1', 'host' => 'smtp.hostinger.com', 'port' => '465', 'encryption' => 'ssl',
-            'username' => 'noreply@mailing.example', 'smtp_password' => 'pw-1', 'noreply_address' => 'noreply@mailing.example', 'contact_address' => 'contact@mailing.example', 'contact_password' => 'pw-2',
+            'noreply_address' => 'noreply@mailing.example', 'noreply_username' => '', 'noreply_password' => 'pw-1',
+            'contact_address' => 'contact@mailing.example', 'contact_username' => 'contact-login', 'contact_password' => 'pw-2',
         ]);
         $this->assertSame(303, $response->status, self::Text($response));
         $config = require "$this->storage/config.php";
         $this->assertSame('https://mailing.example', $config['url']);
         $this->assertSame('smtp', $config['mail']['transport']);
-        $this->assertSame('contact@mailing.example', $config['mail']['contact']['username']);
+        $mail = new \Xepress\Mail\MailConfig(\Xepress\Mail\MailConfig::Normalise($config['mail']));
+        $this->assertSame(['noreply@mailing.example', 'pw-1'], $mail->Login('noreply'));
+        $this->assertSame(['contact-login', 'pw-2'], $mail->Login('contact'));
+        $this->assertArrayNotHasKey('username', $config['mail']);
+    }
+
+    public function testEachMailboxSignsInAsItself(): void
+    {
+        $mail = fn(array $raw) => new \Xepress\Mail\MailConfig(\Xepress\Mail\MailConfig::Normalise($raw));
+        // Settings saved before each mailbox had its own login: the shared login becomes the no-reply one.
+        $old = $mail(['transport' => 'smtp', 'username' => 'shared@x.example', 'password' => 'pw', 'noreply' => ['address' => 'noreply@x.example'],
+            'contact' => ['address' => 'contact@x.example']]);
+        $this->assertSame(['shared@x.example', 'pw'], $old->Login('noreply'));
+        $this->assertSame(['shared@x.example', 'pw'], $old->Login('contact'), 'no contact password: through the no-reply login');
+        $this->assertFalse($old->OwnLogin('contact'));
+
+        $both = $mail(['noreply' => ['address' => 'noreply@x.example', 'password' => 'a'], 'contact' => ['address' => 'contact@x.example', 'password' => 'b']]);
+        $this->assertSame(['noreply@x.example', 'a'], $both->Login('noreply'), 'an empty user name is the address');
+        $this->assertSame(['contact@x.example', 'b'], $both->Login('contact'));
+        $this->assertSame(['', ''], $mail(['noreply' => ['address' => 'n@x.example']])->Login('noreply'), 'no login at all: no sign-in');
+
+        // A saved password is kept when the field is left empty, but not when the mailbox moves to another login.
+        $current = $both->values;
+        [$kept] = \Xepress\Mail\MailConfig::Check(['transport' => 'smtp', 'host' => 'smtp.x.example', 'port' => 465] + ['noreply' => ['address' => 'noreply@x.example'], 'contact' => ['address' => 'contact@x.example']], $current);
+        $this->assertSame(['a', 'b'], [$kept['noreply']['password'], $kept['contact']['password']]);
+        [$moved] = \Xepress\Mail\MailConfig::Check(['transport' => 'smtp', 'host' => 'smtp.x.example', 'port' => 465] + ['noreply' => ['address' => 'other@x.example'], 'contact' => ['address' => '', 'password' => 'c']], $current);
+        $this->assertSame(['', ''], [$moved['noreply']['password'], $moved['contact']['password']]);
     }
 
     public function testOnlyTheOwnerChangesTheMailServerAndNeedsTheirPassword(): void
     {
         $this->session->Set('_confirmed_until', 0);
         $form = ['transport' => 'smtp', 'url' => 'https://mysite.example', 'host' => 'smtp.hostinger.com', 'port' => '465', 'encryption' => 'ssl',
-            'username' => 'noreply@mysite.example', 'smtp_password' => 'mailbox-secret', 'noreply_address' => 'noreply@mysite.example', 'noreply_name' => '',
-            'contact_address' => 'contact@mysite.example', 'contact_name' => ''];
+            'noreply_username' => 'noreply@mysite.example', 'noreply_password' => 'mailbox-secret', 'noreply_address' => 'noreply@mysite.example', 'noreply_name' => '',
+            'contact_address' => 'contact@mysite.example', 'contact_name' => '', 'contact_username' => ''];
         $this->assertSame(422, $this->Post('/admin/settings/email', $form)->status);
         $this->assertSame(303, $this->Post('/admin/settings/email', $form + ['password' => 'correct-horse-battery'])->status);
         $config = require "$this->storage/config.php";
         $this->assertSame('https://mysite.example', $config['url']);
-        $this->assertSame('mailbox-secret', $config['mail']['password']);
+        $this->assertSame('mailbox-secret', $config['mail']['noreply']['password']);
         // Saving again without typing the password keeps it.
         $this->Boot();
-        $this->Post('/admin/settings/email', array_replace($form, ['smtp_password' => '', 'contact_username' => 'contact@mysite.example', 'contact_password' => 'contact-secret']));
+        $this->Post('/admin/settings/email', array_replace($form, ['noreply_password' => '', 'contact_password' => 'contact-secret']));
         $config = require "$this->storage/config.php";
-        $this->assertSame('mailbox-secret', $config['mail']['password']);
+        $this->assertSame('mailbox-secret', $config['mail']['noreply']['password']);
         $this->assertSame(['contact@mysite.example', 'contact-secret'], \Xepress\Mail\MailConfig::Normalise($config['mail']) === [] ? [] : (new \Xepress\Mail\MailConfig(\Xepress\Mail\MailConfig::Normalise($config['mail'])))->Login('contact'));
         $this->assertSame(['noreply@mysite.example', 'mailbox-secret'], (new \Xepress\Mail\MailConfig(\Xepress\Mail\MailConfig::Normalise($config['mail'])))->Login('noreply'));
         $this->Boot();

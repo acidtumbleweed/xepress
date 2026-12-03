@@ -110,7 +110,7 @@ final class Mailer
         {
             // The server's words, without anything that could hold the password.
             $message = preg_replace('/\s+/', ' ', $e->getMessage());
-            foreach ([$v['password'], $v['contact']['password']] as $secret)
+            foreach ([$v['noreply']['password'], $v['contact']['password']] as $secret)
                 if ($secret !== '')
                     $message = str_replace($secret, '***', $message);
             return [false, mb_substr($message, 0, 500)];

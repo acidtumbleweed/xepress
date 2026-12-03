@@ -40,15 +40,17 @@ final class EmailController
     {
         $values = $form ?? MailConfig::From($this->config)->values;
         $origin = $form['url'] ?? (MailConfig::Origin($this->config) ?: $request->Origin());
-        $flat = ['url' => $origin, 'host' => $values['host'], 'port' => (string)$values['port'], 'username' => $values['username'],
-            'noreply_address' => $values['noreply']['address'], 'noreply_name' => $values['noreply']['name'],
-            'contact_address' => $values['contact']['address'], 'contact_name' => $values['contact']['name'], 'contact_username' => $values['contact']['username']];
+        $flat = ['url' => $origin, 'host' => $values['host'], 'port' => (string)$values['port']];
+        foreach (['noreply', 'contact'] as $who)
+            foreach (['address', 'name', 'username'] as $field)
+                $flat["{$who}_$field"] = $values[$who][$field];
+        $saved = MailConfig::From($this->config)->values;
         return $this->view->Render('admin/email-server', [
             'form' => $flat,
             'transports' => array_map(fn(string $k, string $l) => ['value' => $k, 'text' => $l, 'checked' => $k === $values['transport']],
                 ['smtp', 'off', 'log'], ['Send through a mail server (SMTP)', 'Off: send nothing', 'Write emails to storage/mail/ (for trying things out)']),
-            'hasPassword' => (MailConfig::From($this->config)->values['password'] ?? '') !== '',
-            'hasContactPassword' => (MailConfig::From($this->config)->values['contact']['password'] ?? '') !== '',
+            'hasNoreplyPassword' => $saved['noreply']['password'] !== '',
+            'hasContactPassword' => $saved['contact']['password'] !== '',
             'encryptions' => array_map(fn(string $k, string $l) => ['value' => $k, 'text' => $l, 'selected' => $k === $values['encryption']], array_keys(MailConfig::ENCRYPTIONS), MailConfig::ENCRYPTIONS),
             'errors' => $errors,
             'confirmed' => $this->auth->Confirmed(),
@@ -75,12 +77,11 @@ final class EmailController
             return $guard;
         $form = [
             'transport' => $request->Input('transport'), 'host' => $request->Input('host'), 'port' => $request->Input('port'),
-            'encryption' => $request->Input('encryption'), 'username' => $request->Input('username'),
-            'password' => (string)($request->post['smtp_password'] ?? ''),
-            'noreply' => ['address' => $request->Input('noreply_address'), 'name' => $request->Input('noreply_name')],
-            'contact' => ['address' => $request->Input('contact_address'), 'name' => $request->Input('contact_name'),
-                'username' => $request->Input('contact_username'), 'password' => (string)($request->post['contact_password'] ?? '')],
+            'encryption' => $request->Input('encryption'),
         ];
+        foreach (['noreply', 'contact'] as $who)
+            $form[$who] = ['address' => $request->Input("{$who}_address"), 'name' => $request->Input("{$who}_name"),
+                'username' => $request->Input("{$who}_username"), 'password' => (string)($request->post["{$who}_password"] ?? '')];
         $current = MailConfig::From($this->config)->values;
         [$values, $errors] = MailConfig::Check($form, $current);
         $origin = MailConfig::CleanOrigin($request->Input('url'));
@@ -90,7 +91,7 @@ final class EmailController
         if (!$this->auth->Confirmed() && !($confirm !== '' && $this->auth->Confirm($confirm)))
             $errors[] = 'Enter your password to change how the site sends email.';
         if ($errors !== [])
-            return $this->Server($request, $errors, ['url' => $request->Input('url')] + array_replace_recursive($values, ['password' => '', 'contact' => ['password' => '']]), 422);
+            return $this->Server($request, $errors, ['url' => $request->Input('url')] + array_replace_recursive($values, ['noreply' => ['password' => ''], 'contact' => ['password' => '']]), 422);
 
         $this->config->Write(array_replace($this->config->installation ?? [], ['mail' => $values, 'url' => $origin]));
         $me = $this->auth->User();

@@ -5,11 +5,11 @@ xepress can send email: a link to confirm a new account's address, a link to cho
 The installer has an **Email** section you can skip. Later, the owner finds the same settings in **Settings → Email**. Saving them needs your password, because they decide where the site's emails and their links go.
 
 - **Site address**: the address people visit, like `https://example.com`. Every link in an email starts with it. xepress never takes it from the visitor's request, so nobody can trick the site into emailing a reset link that points somewhere else.
-- **Mail server**: your host's SMTP server, port and encryption, and the login of the mailbox that sends.
-- **No-reply address**: sends the confirmation links and password resets, and tells you about new contact messages.
-- **Contact address**: sends your answers to contact messages. People can reply to it.
+- **Mail server**: your host's SMTP server, port and encryption, used by both mailboxes.
+- **No-reply mailbox**: its email address, user name and password. It sends the confirmation links and password resets, and tells you about new contact messages.
+- **Contact mailbox**: its email address, user name and password. It sends your answers to contact messages, and people can reply to it. It's optional: without it, the no-reply mailbox does this too.
 
-These two addresses are the only ones the site's emails show. Keep any personal address out of them.
+Each mailbox signs in to the mail server as itself. Leave a user name empty and the mailbox's email address is used, which is what most hosts expect. These two addresses are the only ones the site's emails show. Keep any personal address out of them.
 
 The settings are kept in `storage/config.php` on the server, not in the database. The mailbox passwords are never shown again: leave a password field empty to keep the saved one.
 
@@ -22,10 +22,10 @@ In hPanel, open **Emails**, choose your domain, and look at a mailbox's settings
 | Server | `smtp.hostinger.com` |
 | Port | `465` |
 | Encryption | SSL/TLS |
-| User name | the mailbox's full address, like `noreply@example.com` |
+| User name | the mailbox's full address, like `noreply@example.com` (or leave it empty) |
 | Password | that mailbox's password |
 
-Hostinger only lets a mailbox send as itself. Give the contact mailbox its own login too: in the installer, that's **Contact mailbox password**; in Settings → Email, it's **The contact mailbox's own login**.
+Hostinger only lets a mailbox send as itself, so fill in both mailboxes, each with its own password.
 
 Then use **Send a test**. The first one may land in spam. Make sure your domain's SPF, DKIM and DMARC records are in place (Hostinger lists them under the email DNS settings), and it soon stops.
 

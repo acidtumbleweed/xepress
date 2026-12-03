@@ -74,7 +74,8 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   ATTACH/PRAGMA); `Api::On()` events from `Api::EVENTS` fired with `Registry::Fire` (user.deleted/banned/unbanned/
   joined): a new account event = an `EVENTS` entry + a `Fire` where it happens + docs/PLUGINS.md.
 - **Email** (`src/Mail/`): `MailConfig` = storage/config.php `mail` (transport smtp|log|off, host/port/encryption,
-  login, `noreply` + `contact` addresses, the contact mailbox's own optional login) + `url` (the site's address: every
+  `noreply` + `contact` mailboxes, each address/name/username/password; empty username = the address; contact without
+  a password sends through noreply's login; old top-level username/password = noreply's, in `Normalise`) + `url` (the site's address: every
   emailed link = `Mailer::Link()`, NEVER the request's Host); written by the installer and Settings → Email
   (`EmailController`, owner `mail.server`, password confirmation, `AdminLog` mail.settings); passwords never printed.
   `Templates` (verify, reset, contact_notify, contact_reply; `ALL` = label/from/placeholders/defaults; settings
