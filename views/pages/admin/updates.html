@@ -26,6 +26,29 @@
                 </if>
                 <p class="is-size-7 xp-muted-text mt-3">Last checked {checkedAt}.</p>
             </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">Private repository</bulma-subtitle>
+                <if cond="{tokenFromEnv}">
+                    <p>The access token comes from the server's <code>XEPRESS_UPDATE_TOKEN</code> setting.</p>
+                <else />
+                    <p class="mb-3">When xepress's GitHub repository is private, the site needs an access token to see its releases. <if cond="{hasToken}"><strong>A token is saved</strong> (it's never shown again).<else />No token is saved.</if></p>
+                    <details>
+                        <summary class="is-size-7">How to make one</summary>
+                        <p class="is-size-7 mt-2 mb-3">On GitHub: Settings → Developer settings → Personal access tokens → <em>Fine-grained tokens</em> → Generate new token. Choose <em>Only select repositories</em> and pick the xepress repository, then under Repository permissions set <em>Contents</em> to <em>Read-only</em>. Give it a long expiry and paste it here. It can only read that repository.</p>
+                    </details>
+                    <form method="post" action="{tokenAction}" class="mt-3" autocomplete="off">
+                        <csrf-field />
+                        <bulma-field label="Access token"><bulma-input type="password" name="token" autocomplete="off" placeholder="github_pat_…" /></bulma-field>
+                        <if cond="{confirmed}"><else />
+                            <bulma-field label="Your password"><bulma-input type="password" name="password" autocomplete="current-password" /></bulma-field>
+                        </if>
+                        <div class="buttons">
+                            <button type="submit" class="button is-primary is-small" data-busy="Saving…">Save the token</button>
+                            <if cond="{hasToken}"><button type="submit" name="remove" value="1" class="button is-small is-danger is-outlined">Remove it</button></if>
+                        </div>
+                    </form>
+                </if>
+            </bulma-box>
         </div>
         <div class="column is-5">
             <bulma-box>

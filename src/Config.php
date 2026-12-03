@@ -134,6 +134,18 @@ final class Config
         return str_starts_with($source, 'https://') ? $source : \Xepress\Update\Updater::SOURCE;
     }
 
+    /**
+     * A GitHub access token for reading releases from a private repository ('update_token' in storage/config.php,
+     * set in Admin → Tools → Updates, or XEPRESS_UPDATE_TOKEN), '' when none. Sent only to the release feed's host.
+     */
+    public function UpdateToken(): string
+    {
+        $env = getenv('XEPRESS_UPDATE_TOKEN');
+        if (is_string($env) && $env !== '')
+            return trim($env);
+        return trim((string)($this->Main()->installation['update_token'] ?? ''));
+    }
+
     /** True when no plugin loads at all: XEPRESS_SAFE_MODE=1 or 'safe_mode' => true in storage/config.php. */
     public function SafeMode(): bool
     {

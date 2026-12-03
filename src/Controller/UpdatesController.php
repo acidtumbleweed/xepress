@@ -47,6 +47,9 @@ final class UpdatesController
             'blocker' => $blocker ?? '',
             'canApply' => $blocker === null,
             'confirmed' => $this->auth->Confirmed(),
+            'hasToken' => $this->updater->HasToken(),
+            'tokenFromEnv' => is_string(getenv('XEPRESS_UPDATE_TOKEN')) && getenv('XEPRESS_UPDATE_TOKEN') !== '',
+            'tokenAction' => $request->Url('/admin/tools/updates/token'),
             'checkAction' => $request->Url('/admin/tools/updates/check'),
             'applyAction' => $request->Url('/admin/tools/updates/apply'),
             'toolsUrl' => $request->Url('/admin/tools'),
@@ -67,6 +70,50 @@ final class UpdatesController
         if ($check['error'])
             $this->session->Flash('warning', $check['error']);
         return Response::Redirect($request->Url('/admin/tools/updates'));
+    }
+
+    /**
+     * Saves or removes the access token for a private repository ('update_token' in storage/config.php). It's never
+     * shown again, needs the password and is logged (without the token).
+     */
+    public function Token(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $back = Response::Redirect($request->Url('/admin/tools/updates'));
+        $password = (string)($request->post['password'] ?? '');
+        if (!$this->auth->Confirmed() && !($password !== '' && $this->auth->Confirm($password)))
+        {
+            $this->session->Flash('danger', 'Enter your password to change the access token.');
+            return $back;
+        }
+        $remove = $request->Input('remove') !== '';
+        $token = trim((string)($request->post['token'] ?? ''));
+        if (!$remove && !preg_match('/^[A-Za-z0-9_]{20,255}$/', $token))
+        {
+            $this->session->Flash('danger', 'That doesn\'t look like a GitHub token (they start with github_pat_ or ghp_).');
+            return $back;
+        }
+        $installation = $this->config->installation ?? [];
+        if ($remove)
+            unset($installation['update_token']);
+        else
+            $installation['update_token'] = $token;
+        try
+        {
+            $config = $this->config->Write($installation);
+        }
+        catch (\Throwable $e)
+        {
+            $this->session->Flash('danger', 'It couldn\'t be saved: ' . $e->getMessage());
+            return $back;
+        }
+        $me = $this->auth->User();
+        $this->log->Add('site.update', 'xepress', $remove ? 'Removed the access token for the release feed.' : 'Saved an access token for the release feed.', $me['id'], $request->ip);
+        $check = Updater::For($config)->Check(true);
+        $this->session->Flash($check['error'] ? 'warning' : 'success', ($remove ? 'Removed the access token.' : 'Saved the access token.')
+            . ($check['error'] ? ' ' . $check['error'] : ' The release feed answers.'));
+        return $back;
     }
 
     public function Apply(Request $request): Response

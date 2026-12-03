@@ -17,7 +17,8 @@
         "acidtumbleweed/phpxe-bulma": "dev-main",
         "symfony/html-sanitizer": "^7.1",
         "ext-fileinfo": "*",
-        "symfony/mailer": "^7.1"
+        "symfony/mailer": "^7.1",
+        "paragonie/sodium_compat": "^2.1"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0"

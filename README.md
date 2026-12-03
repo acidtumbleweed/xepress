@@ -479,6 +479,13 @@ changes, or a version that isn't newer). A few minutes after the push the releas
 how it went), and sites offer it within half a day, or at once with **Check now**. A version with a dash (`0.3.0-beta.1`)
 becomes a pre-release, which sites don't offer.
 
+**A private repository**: GitHub hides its releases from anyone not signed in, so sites see "No release found" until
+they have an access token. Make a fine-grained token (GitHub → Settings → Developer settings → Personal access tokens →
+Fine-grained tokens: only the xepress repository, *Contents: Read-only*) and paste it in Admin → Tools → Updates →
+Private repository (it goes into `storage/config.php` as `update_token`, or set `XEPRESS_UPDATE_TOKEN` on the server).
+The token is only ever sent to api.github.com, never to the storage server GitHub sends downloads from. PHP's sodium
+extension isn't needed: `paragonie/sodium_compat` checks signatures where it's missing.
+
 **Once, ever (not per computer): the signing key.** On any computer:
 
 ```bash

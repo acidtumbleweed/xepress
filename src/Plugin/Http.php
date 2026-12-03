@@ -20,7 +20,7 @@ final class Http
     /** "Not found" answers are cached too (a page asking for something that isn't there), for at most this long. */
     public const NOT_FOUND_CACHE = 3600;
 
-    /** @var callable|null For tests: fn(string $method, string $url, array $headers, ?string $body): array{status: int, body: string, headers: array} */
+    /** @var callable|null For tests: fn(string $method, string $url, array $headers, ?string $body, bool $follow): array{status: int, body: string, headers: array} */
     public static $transport = null;
 
     public function __construct(
@@ -28,7 +28,7 @@ final class Http
         private readonly string $userAgent,
     ) {}
 
-    /** @param array{headers?: array<string, string>, cache?: int, timeout?: int} $options */
+    /** @param array{headers?: array<string, string>, cache?: int, timeout?: int, follow?: bool} $options follow: false = return a redirect as it is (its location in headers) */
     public function Get(string $url, array $options = []): array
     {
         return $this->Cached('GET', $url, null, $options['headers'] ?? [], $options);
@@ -61,7 +61,7 @@ final class Http
             if (is_array($cached) && $age < (($cached['status'] ?? 0) === 404 ? min($ttl, self::NOT_FOUND_CACHE) : $ttl))
                 return ['cached' => true] + $cached;
         }
-        $result = $this->Send($method, $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT));
+        $result = $this->Send($method, $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT), (bool)($options['follow'] ?? true));
         if ($ttl > 0 && ($result['ok'] || $result['status'] === 404))
         {
             if (!is_dir($this->cacheDirectory))
@@ -71,7 +71,7 @@ final class Http
         return $result;
     }
 
-    private function Send(string $method, string $url, array $headers, ?string $body, int $timeout): array
+    private function Send(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
     {
         if (!preg_match('#^https?://[^/\s]+#i', $url))
             return self::Result(0, '', [], 'Only http:// and https:// addresses can be fetched.');
@@ -81,10 +81,10 @@ final class Http
         {
             if (self::$transport !== null)
             {
-                $answer = (self::$transport)($method, $url, $headers, $body);
+                $answer = (self::$transport)($method, $url, $headers, $body, $follow);
                 return self::Result((int)$answer['status'], (string)$answer['body'], $answer['headers'] ?? []);
             }
-            return function_exists('curl_init') ? $this->Curl($method, $url, $headers, $body, $timeout) : $this->Stream($method, $url, $headers, $body, $timeout);
+            return function_exists('curl_init') ? $this->Curl($method, $url, $headers, $body, $timeout, $follow) : $this->Stream($method, $url, $headers, $body, $timeout, $follow);
         }
         catch (\Throwable $e)
         {
@@ -92,14 +92,14 @@ final class Http
         }
     }
 
-    private function Curl(string $method, string $url, array $headers, ?string $body, int $timeout): array
+    private function Curl(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
     {
         $responseHeaders = [];
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_FOLLOWLOCATION => $follow,
             CURLOPT_MAXREDIRS => 5,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
             CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
@@ -124,11 +124,11 @@ final class Http
         return self::Result($status, $answer === false ? '' : substr((string)$answer, 0, self::MAX_BODY), $responseHeaders, $error);
     }
 
-    private function Stream(string $method, string $url, array $headers, ?string $body, int $timeout): array
+    private function Stream(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
     {
         $context = stream_context_create(['http' => [
             'method' => $method, 'header' => implode("\r\n", array_map(fn($k, $v) => "$k: $v", array_keys($headers), $headers)),
-            'content' => $body ?? '', 'timeout' => $timeout, 'ignore_errors' => true, 'follow_location' => 1, 'max_redirects' => 5,
+            'content' => $body ?? '', 'timeout' => $timeout, 'ignore_errors' => true, 'follow_location' => $follow ? 1 : 0, 'max_redirects' => 5,
         ]]);
         $answer = @file_get_contents($url, false, $context, 0, self::MAX_BODY);
         $status = 0;

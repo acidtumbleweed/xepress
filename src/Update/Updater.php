@@ -40,13 +40,29 @@ final class Updater
         private readonly string $current = Config::VERSION,
         private readonly string $source = self::SOURCE,
         private readonly bool $enabled = true,
+        /** A GitHub access token for a private repository ('' = none): sent only to the feed's own host. */
+        private readonly string $token = '',
     ) {}
 
     public static function For(Config $config): self
     {
         return new self($config->root, $config->storage,
             new Http($config->storage . '/cache/http', 'xepress/' . Config::VERSION . ' (updates)'),
-            Config::VERSION, $config->UpdateSource(), $config->Updates());
+            Config::VERSION, $config->UpdateSource(), $config->Updates(), $config->UpdateToken());
+    }
+
+    /** True when an access token is set (for a private repository). */
+    public function HasToken(): bool
+    {
+        return $this->token !== '';
+    }
+
+    /** The token's header, for addresses on the feed's own host only (never a download's storage server). */
+    private function Auth(string $url): array
+    {
+        if ($this->token === '' || strtolower((string)parse_url($url, PHP_URL_HOST)) !== strtolower((string)parse_url($this->source, PHP_URL_HOST)))
+            return [];
+        return ['Authorization' => 'Bearer ' . $this->token, 'X-GitHub-Api-Version' => '2022-11-28'];
     }
 
     public function Current(): string
@@ -113,9 +129,14 @@ final class Updater
             return $known;
 
         $result = ['checked_at' => gmdate('Y-m-d H:i:s'), 'release' => null, 'error' => null];
-        $answer = $this->http->Get($this->source, ['headers' => ['Accept' => 'application/vnd.github+json'], 'timeout' => 10]);
+        $answer = $this->http->Get($this->source, ['headers' => ['Accept' => 'application/vnd.github+json'] + $this->Auth($this->source), 'timeout' => 10]);
         if (!$answer['ok'] || !is_array($answer['json']))
-            $result['error'] = $answer['status'] === 404 ? 'No release has been published yet.' : 'Couldn\'t reach the release feed (' . ($answer['error'] ?? 'no answer') . ').';
+            $result['error'] = match (true) {
+                $answer['status'] === 404 && $this->token === '' => 'No release found: none has been published yet, or the repository is private (then add an access token below).',
+                $answer['status'] === 404 => 'No release found: none has been published yet, or the access token can\'t read this repository.',
+                in_array($answer['status'], [401, 403], true) && $this->token !== '' => 'GitHub refused the access token (expired, or without read access to this repository).',
+                default => 'Couldn\'t reach the release feed (' . ($answer['error'] ?? 'no answer') . ').',
+            };
         else
         {
             $release = self::ParseRelease($answer['json']);
@@ -136,9 +157,15 @@ final class Updater
         if (!preg_match(Release::VERSION_PATTERN, $version))
             return 'The latest release has no version number xepress understands.';
         $assets = [];
+        $api = [];
         foreach ((array)($json['assets'] ?? []) as $asset)
             if (is_array($asset) && is_string($asset['name'] ?? null) && is_string($asset['browser_download_url'] ?? null))
+            {
                 $assets[$asset['name']] = $asset['browser_download_url'];
+                // The API's address for the file: the one a token can download from a private repository.
+                if (is_string($asset['url'] ?? null) && str_starts_with($asset['url'], 'https://'))
+                    $api[$asset['name']] = $asset['url'];
+            }
         $zip = $assets["xepress-$version.zip"] ?? null;
         $sig = $assets["xepress-$version.zip.sig"] ?? null;
         if (!$zip || !$sig || !str_starts_with($zip, 'https://') || !str_starts_with($sig, 'https://'))
@@ -151,6 +178,8 @@ final class Updater
             'published_at' => substr((string)($json['published_at'] ?? ''), 0, 10),
             'zip' => $zip,
             'sig' => $sig,
+            'zip_api' => $api["xepress-$version.zip"] ?? '',
+            'sig_api' => $api["xepress-$version.zip.sig"] ?? '',
         ];
     }
 
@@ -186,11 +215,9 @@ final class Updater
 
             $log("Downloading xepress $version …");
             $zipFile = "$work/xepress-$version.zip";
-            $this->Download($release['zip'], $zipFile);
-            $sig = $this->http->Get($release['sig'], ['timeout' => 30]);
-            if (!$sig['ok'])
-                throw new \RuntimeException('Couldn\'t download the signature (' . ($sig['error'] ?? 'no answer') . ').');
-            if ($problem = Release::Verify($zipFile, $sig['body'], $version, self::Keys()))
+            file_put_contents($zipFile, $this->Fetch($release, 'zip', 120, 'the release'));
+            $sig = $this->Fetch($release, 'sig', 30, 'the signature');
+            if ($problem = Release::Verify($zipFile, $sig, $version, self::Keys()))
                 throw new \RuntimeException("Not installed: $problem");
             $log('Signature checked.');
 
@@ -234,14 +261,29 @@ final class Updater
         @unlink("$this->storage/" . self::DONE_FILE);
     }
 
-    private function Download(string $url, string $file): void
+    /**
+     * One of the release's files ($which: zip | sig). With a token, through the API (a private repository's files
+     * aren't at their public address): GitHub answers with a redirect to its storage server, followed WITHOUT the
+     * token. Everything over https only.
+     */
+    private function Fetch(array $release, string $which, int $timeout, string $what): string
     {
+        $api = (string)($release[$which . '_api'] ?? '');
+        $url = $this->token !== '' && $api !== '' && $this->Auth($api) !== [] ? $api : (string)($release[$which] ?? '');
         if (!str_starts_with($url, 'https://'))
             throw new \RuntimeException('Releases are only downloaded over https.');
-        $answer = $this->http->Get($url, ['headers' => ['Accept' => 'application/octet-stream'], 'timeout' => 120]);
+        $headers = ['Accept' => 'application/octet-stream'];
+        $answer = $this->http->Get($url, ['headers' => $headers + $this->Auth($url), 'timeout' => $timeout, 'follow' => false]);
+        for ($hops = 0; $answer['status'] >= 300 && $answer['status'] < 400 && $hops < 5; $hops++)
+        {
+            $next = (string)($answer['headers']['location'] ?? '');
+            if (!str_starts_with($next, 'https://'))
+                throw new \RuntimeException("Couldn't download $what (it was sent somewhere that isn't https).");
+            $answer = $this->http->Get($next, ['headers' => $headers + $this->Auth($next), 'timeout' => $timeout, 'follow' => false]);
+        }
         if (!$answer['ok'] || $answer['body'] === '')
-            throw new \RuntimeException('Couldn\'t download the release (' . ($answer['error'] ?? 'no answer') . ').');
-        file_put_contents($file, $answer['body']);
+            throw new \RuntimeException("Couldn't download $what (" . ($answer['error'] ?? 'no answer') . ').');
+        return $answer['body'];
     }
 
     /** Unpack entry by entry: only clean relative paths, never anything the server owns. */

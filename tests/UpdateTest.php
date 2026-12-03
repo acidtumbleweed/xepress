@@ -85,7 +85,7 @@ final class UpdateTest extends \PHPUnit\Framework\TestCase
     public function testChecksTheFeedAndRemembersTheAnswer(): void
     {
         $updater = $this->Updater();
-        $this->assertSame('No release has been published yet.', $updater->Check()['error']);
+        $this->assertStringStartsWith('No release found', $updater->Check()['error']);
         $this->assertFalse($updater->Available());
 
         $this->Publish('0.2.0', []);
@@ -97,6 +97,46 @@ final class UpdateTest extends \PHPUnit\Framework\TestCase
         $updater->Check();
         $this->assertSame($calls, $this->calls, 'a recent answer is reused');
         $this->assertFalse($this->Updater('0.2.0')->Available());
+    }
+
+    public function testReadsAPrivateRepositoryWithATokenAndNeverSendsItElsewhere(): void
+    {
+        $this->Publish('0.2.0', ['src/New.php' => 'new']);
+        $public = $this->web;
+        $seen = [];
+        // GitHub with a private repository: the feed and the API's file addresses need the token; files come from a
+        // storage server through a redirect, which refuses a request carrying the token.
+        Http::$transport = function (string $method, string $url, array $headers, ?string $body, bool $follow) use ($public, &$seen) {
+            $auth = $headers['Authorization'] ?? '';
+            $seen[] = [parse_url($url, PHP_URL_HOST), $auth];
+            if (str_starts_with($url, 'https://storage.test/'))
+                return $auth !== '' ? ['status' => 400, 'body' => 'only one auth mechanism'] : ['status' => 200, 'body' => $public['https://releases.test/' . basename((string)parse_url($url, PHP_URL_PATH))]];
+            if ($auth !== 'Bearer github_pat_test0123456789abcdef')
+                return ['status' => 404, 'body' => '{}'];
+            if ($url === 'https://releases.test/latest')
+            {
+                $json = json_decode($public[$url], true);
+                foreach ($json['assets'] as &$asset)
+                    $asset['url'] = 'https://releases.test/assets/' . $asset['name'];
+                return ['status' => 200, 'body' => json_encode($json)];
+            }
+            if (str_starts_with($url, 'https://releases.test/assets/') && !$follow && ($headers['Accept'] ?? '') === 'application/octet-stream')
+                return ['status' => 302, 'body' => '', 'headers' => ['location' => 'https://storage.test/' . basename($url) . '?signed=1']];
+            return ['status' => 404, 'body' => '{}'];
+        };
+
+        $this->assertStringContainsString('repository is private', $this->Updater()->Check(true)['error']);
+
+        $updater = new Updater($this->root, "$this->root/storage", new Http("$this->dir/cache", 'test'), '0.1.0', 'https://releases.test/latest', true, 'github_pat_test0123456789abcdef');
+        $this->assertTrue($updater->HasToken());
+        $release = $updater->Check(true)['release'];
+        $this->assertSame('0.2.0', $release['version']);
+        $updater->Apply($release);
+        $this->assertSame('new', file_get_contents("$this->root/src/New.php"));
+        foreach ($seen as [$host, $auth])
+            if ($host !== 'releases.test')
+                $this->assertSame('', $auth, "the token never goes to $host");
+        $this->assertContains(['storage.test', ''], $seen);
     }
 
     public function testInstallsASignedReleaseOverTheSiteAndKeepsItsData(): void

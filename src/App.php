@@ -378,6 +378,7 @@ final class App
                 ->Post('/admin/users/{id}/unban', fn(array $p) => $people->Unban($request, (int)$p['id']))
                 ->Get('/admin/tools/updates', fn() => $updates->Index($request))
                 ->Post('/admin/tools/updates/check', fn() => $updates->Check($request))
+                ->Post('/admin/tools/updates/token', fn() => $updates->Token($request))
                 ->Post('/admin/tools/updates/apply', fn() => $updates->Apply($request))
                 ->Get('/admin/sites', fn() => $sitesAdmin->Index($request))
                 ->Post('/admin/sites', fn() => $sitesAdmin->Create($request))

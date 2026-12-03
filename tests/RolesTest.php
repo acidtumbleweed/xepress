@@ -156,15 +156,29 @@ final class RolesTest extends TestCase
             $this->assertStringContainsString('Updates…', self::Text($this->Get('/admin/tools')));
             $page = self::Text($this->Get('/admin/tools/updates'));
             $this->assertStringContainsString('This site runs xepress ' . \Xepress\Config::VERSION, $page);
-            $this->assertStringContainsString('No release has been published yet.', $page);
+            $this->assertStringContainsString('repository is private', $page);
             // This test runs from a git checkout, which updates with git.
             $this->assertStringContainsString('git checkout', $page);
+            $this->assertStringContainsString('No token is saved', $page);
+
+            // A private repository: the token is saved (signing in counts as the password), never shown again.
+            $sent = [];
+            \Xepress\Plugin\Http::$transport = function (string $m, string $url, array $headers) use (&$sent) { $sent[] = $headers['Authorization'] ?? ''; return ['status' => 404, 'body' => '{}']; };
+            $this->Post('/admin/tools/updates/token', ['token' => 'not a token']);
+            $this->assertStringNotContainsString('update_token', (string)file_get_contents("$this->storage/config.php"));
+            $this->Post('/admin/tools/updates/token', ['token' => 'github_pat_SECRET0123456789abcdef']);
+            $this->assertStringContainsString('github_pat_SECRET0123456789abcdef', (string)file_get_contents("$this->storage/config.php"));
+            $this->assertSame('Bearer github_pat_SECRET0123456789abcdef', end($sent), 'checked again with the token');
+            $this->assertStringNotContainsString('SECRET0123456789', $this->Get('/admin/tools/updates')->body);
+            $this->Post('/admin/tools/updates/token', ['remove' => '1']);
+            $this->assertStringNotContainsString('update_token', (string)file_get_contents("$this->storage/config.php"));
 
             $this->Person('Adi Admin', Roles::ADMIN);
             $this->SignInAs('Adi Admin');
             $this->assertStringNotContainsString('Updates…', self::Text($this->Get('/admin/tools')));
             $this->assertSame(403, $this->Get('/admin/tools/updates')->status);
             $this->assertSame(403, $this->Post('/admin/tools/updates/apply', ['version' => '9.9.9'])->status);
+            $this->assertSame(403, $this->Post('/admin/tools/updates/token', ['token' => 'github_pat_SECRET0123456789abcdef'])->status);
         }
         finally
         {
