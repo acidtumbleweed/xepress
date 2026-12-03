@@ -55,6 +55,11 @@ if ($name === 'schema' || $name === 'content' || $name === 'update' || $name ===
     $name = $name . ' ' . ($args[1] ?? match ($name) { 'schema' => 'status', 'update' => 'check', 'site' => 'list', default => 'help' });
     $rest = array_slice($args, 2);
 }
+elseif ($name === 'storage' && ($args[1] ?? '') === 'limit')
+{
+    $name = 'storage limit';
+    $rest = array_slice($args, 2);
+}
 
 if (!isset(Commands::All()[$name]))
 {

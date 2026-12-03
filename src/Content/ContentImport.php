@@ -100,6 +100,7 @@ final class ContentImport
         $content = $this->Read($package);
         $all = $content;
         $content = $this->Choose($content, $options);
+        $this->CheckRoom($content);
         $items = $this->errors === [] ? $this->Items($content, $options) : [];
         return $this->Report($items, $all);
     }
@@ -116,13 +117,14 @@ final class ContentImport
         $content = $this->Read($package);
         $all = $content;
         $content = $this->Choose($content, $options);
+        $this->CheckRoom($content);
         if ($this->errors !== [])
             return $this->Report([], $all) + ['applied' => false];
         $items = $this->Items($content, $options);
         $authorId ??= (($first = $this->db->Value('SELECT id FROM users ORDER BY id LIMIT 1')) === null ? null : (int)$first);
 
         // Files first (outside the transaction); if anything fails after, the ones stored are removed again.
-        $store = new MediaStore($this->config->Uploads(), ContentPackage::MAX_FILE, false);
+        $store = new MediaStore($this->config->Uploads(), ContentPackage::MAX_FILE, false, new \Xepress\Storage\Quota($this->config));
         $stored = [];
         try
         {
@@ -501,6 +503,16 @@ final class ContentImport
         foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories', 'visibility']) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return $entry;
+    }
+
+    /** The new files have to fit the storage limits (and the disk) all together, or nothing is imported. */
+    private function CheckRoom(array $content): void
+    {
+        $bytes = array_sum(array_map(fn(array $f) => $f['existing'] === null ? $f['size'] : 0, $content['media']));
+        $room = $bytes === 0 ? null : (new \Xepress\Storage\Quota($this->config))->Room();
+        if ($room !== null && $bytes > $room)
+            $this->errors[] = 'The new files take ' . \Xepress\Storage\Quota::Size($bytes) . ', but there\'s only room for '
+                . \Xepress\Storage\Quota::Size($room) . ' more (Admin → Tools → Storage). Empty the bin or delete files you don\'t need first.';
     }
 
     /** "2026-12-01", "2026-12-01 09:30", "2026-12-01T09:30:00Z" … → "2026-12-01 09:30:00" (UTC), or null. */

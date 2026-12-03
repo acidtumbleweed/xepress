@@ -14,6 +14,7 @@ use Xepress\Database\Schema;
 use Xepress\Database\SchemaTool;
 use Xepress\Repository\SettingsRepository;
 use Xepress\Theme\Themes;
+use Xepress\Storage\Quota;
 
 /**
  * xepress's commands, shared by the command line (bin/xepress) and Admin → Tools. Each one is fixed PHP code: nothing
@@ -58,6 +59,10 @@ final class Commands
                 'summary' => 'Every sub-site in sub/: its address, folder and whether it\'s built. Other commands act on one with --site=<name>.'],
             'site new' => ['title' => 'Make a sub-site', 'web' => false, 'confirm' => null, 'note' => 'Use Sites in the menu.',
                 'summary' => 'Make sub/<name>/: a site at <name>.example.com with its own content, settings, themes and plugins, sharing this site\'s accounts.'],
+            'storage' => ['title' => 'Storage use', 'web' => true, 'confirm' => null,
+                'summary' => 'How much room uploaded files take on this site (and every sub-site), the limits, and the disk\'s free space.'],
+            'storage limit' => ['title' => 'Set the storage limit', 'web' => false, 'confirm' => null, 'note' => 'Use Storage on this page.',
+                'summary' => 'Set the limit for uploaded files: on the main site for all the sites together, with --site=<name> a sub-site\'s own. "off" removes it.'],
             'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
                 'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
@@ -106,6 +111,7 @@ final class Commands
             'content import' => ' <file> [--dry-run] [--update] [--category=…]',
             'site new' => ' <name> ["Title"]',
             'content export' => ' [file.zip|file.json]',
+            'storage limit' => ' <10GB|500MB|off>',
             default => '',
         };
     }
@@ -136,6 +142,8 @@ final class Commands
                 'update apply' => $this->UpdateApply($out),
                 'site list' => $this->SiteList($out),
                 'site new' => $this->SiteNew($args, $out),
+                'storage' => $this->StorageUse($out),
+                'storage limit' => $this->StorageLimit($args, $out),
                 default => throw new \InvalidArgumentException("Unknown command \"$name\"."),
             };
         }
@@ -174,6 +182,41 @@ final class Commands
         $out("Made {$site['url']} in {$site['folder']}.");
         $out('Next: point the subdomain at that folder (Hostinger: hPanel → Domains → Subdomains, custom folder).');
         return $site['built'] ? 0 : 1;
+    }
+
+    private function StorageUse(callable $out): int
+    {
+        $quota = new Quota($this->config);
+        $main = $this->config->Main();
+        $sites = $this->config->IsSub() ? [$this->config->SiteName() => $quota->Used(true)] : $quota->AllSites(true);
+        foreach ($sites as $name => $bytes)
+        {
+            $limit = $name === '' ? null : Quota::LimitOf($main->ForSite($main->SitesFolder() . "/$name"));
+            $out(str_pad($name === '' ? '(main site)' : $name, 22) . str_pad(Quota::Size($bytes), 12) . ($limit === null ? '' : 'its own limit ' . Quota::Size($limit)));
+        }
+        $global = Quota::LimitOf($main);
+        $out('All the sites:        ' . ($global === null ? 'no limit' : 'limit ' . Quota::Size($global) . (Quota::FromEnvironment() ? ' (XEPRESS_STORAGE_LIMIT)' : '')));
+        if (($free = $quota->DiskFree()) !== null)
+            $out('Disk:                 ' . Quota::Size($free) . ' free' . (($total = $quota->DiskTotal()) ? ' of ' . Quota::Size($total) : ''));
+        if (($room = $quota->Room()) !== null)
+            $out('Room for uploads:     ' . Quota::Size($room));
+        return 0;
+    }
+
+    private function StorageLimit(array $args, callable $out): int
+    {
+        $text = trim(implode(' ', $args));
+        if ($text === '')
+            throw new \InvalidArgumentException('Usage: php bin/xepress [--site=<name>] storage limit <10GB|500MB|off>');
+        $bytes = in_array(strtolower($text), ['off', 'none', '0'], true) ? null : Quota::ParseBytes($text);
+        if ($bytes === null && !in_array(strtolower($text), ['off', 'none', '0'], true))
+            throw new \InvalidArgumentException("“{$text}” isn't a size: write it like 500MB, 10GB or 1TB (or off).");
+        if (!$this->config->IsSub() && Quota::FromEnvironment())
+            $out('Note: XEPRESS_STORAGE_LIMIT is set on this server, and it wins over storage/config.php.');
+        Quota::SetLimit($this->config, $bytes);
+        $what = $this->config->IsSub() ? 'The sub-site ' . $this->config->SiteName() . '\'s own limit' : 'The limit for all the sites together';
+        $out("$what is now " . ($bytes === null ? 'off' : Quota::Size($bytes)) . '.');
+        return 0;
     }
 
     private function UpdateCheck(callable $out): int

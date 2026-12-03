@@ -267,6 +267,26 @@ PHP's default upload limit is 2 MB, too small for most photos. xepress raises it
 (Apache with mod_php) and `public/.user.ini` (PHP-FPM). If the Media page still says 2 MB, set `upload_max_filesize`
 and `post_max_size` in your `php.ini` (on Ubuntu: `/etc/php/8.3/apache2/php.ini`) and restart the web server.
 
+
+### Storage limit
+
+Uploaded files (the media library, its bin and profile pictures) are what grows. Set a limit so the site, or all the
+sites on a server, stay inside its disk: **Admin → Tools → Storage** (the owner, with the password; logged), or on the
+command line:
+
+```bash
+sudo -u www-data php bin/xepress storage limit 20GB
+```
+
+On the main site the limit is for **all the sites together** (the main site plus every sub-site); a sub-site can also
+get a smaller one of its own (on the same screen, or `--site=<name> storage limit 2GB`). `off` removes a limit;
+`php bin/xepress storage` shows what each site uses. It's kept in `storage/config.php` as `'storage_limit'` (bytes);
+the environment variable `XEPRESS_STORAGE_LIMIT=20GB` sets the main site's instead (and then the admin can't change
+it). An upload that doesn't fit is refused with a message saying so, a content import checks before it starts, and
+whatever the limits say, nothing is stored when it would leave the disk with under 64 MB free. Lowering a limit below
+what's there removes nothing: uploads wait until there's room (the bin counts until it's emptied). The Media page
+shows how full it is.
+
 ### Updating
 
 There are three ways, depending on how the site was put on the server.
