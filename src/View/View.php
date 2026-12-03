@@ -36,6 +36,9 @@ final class View
     public function Render(string $page, array $variables = [], int $status = 200): Response
     {
         $start = hrtime(true);
+        // A screen added by newer code than the last build (pulled or copied without `php bin/xepress build`).
+        if (!is_file("$this->buildDirectory/$page.php"))
+            throw new NotBuilt($page);
         $this->loader ??= new AssemblyLoader($this->buildDirectory);
 
         $ctx = $this->loader->Context($page);

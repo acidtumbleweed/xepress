@@ -98,6 +98,13 @@ final class App
                 $response->headers += ['X-Frame-Options' => 'DENY', 'Cache-Control' => 'no-store'];
             return $response;
         }
+        catch (\Xepress\View\NotBuilt $e)
+        {
+            error_log('xepress: ' . $e->getMessage());
+            return Response::Text($e->getMessage() . ' The code is newer than the last build: run `php bin/xepress build`'
+                . ($this->config->IsSub() ? ' --site=' . $this->config->SiteName() : '') . ' in ' . $this->config->root
+                . ' (on a server, as the web server\'s user: sudo -u www-data php bin/xepress build).', 503);
+        }
         catch (\Throwable $e)
         {
             error_log('xepress: ' . $e);
