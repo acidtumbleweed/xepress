@@ -23,6 +23,9 @@
             <bulma-column size="half">
                 <bulma-box>
                     <bulma-subtitle size="5">People</bulma-subtitle>
+                    <if cond="{subSite}">
+                        <p class="mb-3">Accounts are <a href="{mainUrl}">the main site's</a>: whether people can sign up is set there.</p>
+                    <else />
                     <div class="field">
                         <label class="label">Sign-up</label>
                         <label class="radio is-block mb-2"><if cond="{form[registration]}" eq="open"><input type="radio" name="registration" value="open" checked><else /><input type="radio" name="registration" value="open"></if>
@@ -30,6 +33,7 @@
                         <label class="radio is-block"><if cond="{form[registration]}" eq="closed"><input type="radio" name="registration" value="closed" checked><else /><input type="radio" name="registration" value="closed"></if>
                             <strong>Closed</strong>: only people you add in People can sign in.</label>
                     </div>
+                    </if>
                     <p class="help mb-4">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
                 </bulma-box>
                 <bulma-box>

@@ -87,6 +87,17 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `contact_page`, drawn after that page's text via `SiteController::$contactForm`, honeypot, rate limit;
   `contact_messages`/`contact_replies`; Admin → Messages = `messages`). A new email = a `Templates::ALL` entry
   (+ `Samples`) and a `Send()` where it happens. With email off nothing breaks (no verification asked, no reset).
+- **Sub-sites** (`src/Sites/`, README "Sub-sites"): `sub/<name>/` = a front door (index.php defines `XEPRESS_SITE` and
+  returns public/index.php; .htaccess) + its own storage/ (config: `site`, `url`), uploads/, build/; `Config::ForSite`,
+  `IsSub()`, `Main()`, `SitesFolder()` (XEPRESS_SITES in tests). Accounts are the main site's: `SharedAccounts::Sync`
+  copies the signed-in person into the sub-site's own users table (`UserRepository::Mirror`, never the password; picture
+  = a full URL) with the sub-site's role (main owner = owner; others member until `Give`n a role in its People). Sign
+  in/join/account routes on a sub-site redirect to the main site (`App::AccountsOnMain`; main's `?next=` accepts the
+  sub-sites' addresses only). Shared cookie `xepress_shared` on `cookie_domain` (set by the first sub-site; sessions in
+  main storage/sessions; the old session is carried over), CSRF token per site (`Csrf` `_csrf.<name>`). Bans, deleting
+  accounts, handing over, updates and Admin → Sites (`SitesController`, owner, password, logged `site.create/remove`)
+  exist on the main site only. A sub-site rebuilds when its build/version differs from the main site's
+  (`App::BuildSubSite`); `sub/` is `Deployer::ServerOwned`. CLI `site list|new`, `--site=<name>`. Keep SitesTest green.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

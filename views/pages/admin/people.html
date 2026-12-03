@@ -1,11 +1,16 @@
 <admin-layout title="People">
     <div class="page-head">
         <bulma-title size="3">People</bulma-title>
-        <if cond="{newUrl}"><bulma-button href="{newUrl}" color="primary">+ Add a person</bulma-button></if>
+        <if cond="{newUrl}"><bulma-button href="{newUrl}" color="primary"><if cond="{subSite}">+ Give someone a role<else />+ Add a person</if></bulma-button></if>
     </div>
-    <p class="mb-4 xp-muted-text">Everyone with an account. People who sign up are <strong>members</strong>: they can comment and edit their own profile, nothing more.
-        Give someone a role to let them into the admin.
-        <if cond="{registration}">Sign-up is <strong>open</strong><else />Sign-up is <strong>closed</strong></if> (<a href="{settingsUrl}">Settings</a>).</p>
+    <if cond="{subSite}">
+        <p class="mb-4 xp-muted-text">This is a sub-site: accounts are <a href="{mainUrl}">the main site's</a>, where people sign in, join and change their details. Roles are this site's own:
+            everyone is a <strong>member</strong> here until you give them a role. Listed: everyone with a role here, and members who've been here signed in.</p>
+    <else />
+        <p class="mb-4 xp-muted-text">Everyone with an account. People who sign up are <strong>members</strong>: they can comment and edit their own profile, nothing more.
+            Give someone a role to let them into the admin.
+            <if cond="{registration}">Sign-up is <strong>open</strong><else />Sign-up is <strong>closed</strong></if> (<a href="{settingsUrl}">Settings</a>).</p>
+    </if>
 
     <form method="get" action="{base}/admin/users" class="people-filter mb-3 is-flex is-flex-wrap-wrap" style="gap: .5rem">
         <div class="select is-small"><select name="role" aria-label="Role" data-autosubmit>
@@ -16,7 +21,7 @@
     </form>
 
     <foreach collection="{people}" as="person">
-        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>Name</th><th>Role</th><th>Articles</th><th>Joined</th><th>Last signed in</th></tr></thead><tbody></is_first>
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable articles"><thead><tr><th>Name</th><th>Role</th><th>Articles</th><th>Joined</th><th><if cond="{subSite}">Last here<else />Last signed in</if></th></tr></thead><tbody></is_first>
         <tr>
             <td>
                 <div class="people-name">

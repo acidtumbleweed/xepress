@@ -38,17 +38,21 @@ final class ToolsController
         $commands = [];
         foreach (Commands::All() as $name => $info)
         {
+            // Updating and making sub-sites happen on the main site.
+            if ($this->config->IsSub() && (str_starts_with($name, 'update ') || str_starts_with($name, 'site ')))
+                continue;
             $commands[] = $info + [
                 'name' => $name,
-                'cli' => Commands::CommandLine($name),
+                'cli' => Commands::CommandLine($name, $this->config->SiteName()),
                 'ran' => is_array($run) && $run['name'] === $name,
                 'note' => $info['note'] ?? 'Changes files that belong in git: run it on your development copy.',
             ];
         }
 
         $checks = [];
-        foreach (['storage/' => $this->config->storage, 'public/uploads/' => $this->config->Uploads(), 'build/' => $this->config->Build(), 'public/plugins/' => $this->config->root . '/public/plugins', 'storage/themes/' => $this->config->storage . '/themes'] as $label => $dir)
+        foreach ([$this->config->storage, $this->config->Uploads(), $this->config->Build(), $this->config->root . '/public/plugins', $this->config->storage . '/themes'] as $dir)
         {
+            $label = (str_starts_with($dir, $this->config->root . '/') ? substr($dir, strlen($this->config->root) + 1) : $dir) . '/';
             $exists = is_dir($dir);
             $checks[] = [
                 'label' => $label,
@@ -64,9 +68,9 @@ final class ToolsController
             'action' => $request->Url('/admin/tools'),
             'contentUrl' => $request->Url('/admin/tools/content'),
             'updatesUrl' => $request->Url('/admin/tools/updates'),
-            'canUpdate' => $this->auth->Can('updates'),
+            'canUpdate' => $this->auth->Can('updates') && !$this->config->IsSub(),
             'version' => \Xepress\Config::VERSION,
-            'updateAvailable' => $this->auth->Can('updates') && \Xepress\Update\Updater::For($this->config)->Available(),
+            'updateAvailable' => $this->auth->Can('updates') && !$this->config->IsSub() && \Xepress\Update\Updater::For($this->config)->Available(),
             'checks' => $checks,
             'allWritable' => !in_array(false, array_column($checks, 'ok'), true),
             'runAs' => Commands::User(),

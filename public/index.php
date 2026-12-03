@@ -9,8 +9,11 @@ use Xepress\Config;
 use Xepress\Http\Request;
 use Xepress\Security\NativeSession;
 
+// A sub-site's front door (sub/<name>/index.php) defines XEPRESS_SITE as its folder and runs this file.
+$site = defined('XEPRESS_SITE') ? XEPRESS_SITE : null;
+
 // The PHP development server serves files like assets/admin.css directly.
-if (PHP_SAPI === 'cli-server' && is_file(__DIR__ . parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)))
+if (PHP_SAPI === 'cli-server' && is_file(($site ?? __DIR__) . parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)))
     return false;
 
 $root = dirname(__DIR__);
@@ -26,5 +29,13 @@ require "$root/vendor/autoload.php";
 umask(0002);
 
 $request = Request::FromGlobals();
-$app = new App(Config::Load($root), new NativeSession($request->secure, $request->assetBase . '/'));
+$config = Config::Load($root, $site);
+// With sub-sites, one sign-in cookie for the domain and its subdomains (sessions kept in the main site's storage).
+// (Only when this request is on that domain: visited some other way, the cookie stays this address's own.)
+$domain = $config->CookieDomain();
+$host = preg_replace('/:\d+$/', '', $request->host);
+if ($domain !== '' && $host !== ltrim($domain, '.') && !str_ends_with($host, $domain))
+    $domain = '';
+$session = new NativeSession($request->secure, $request->assetBase . '/', $domain, $config->Main()->storage . '/sessions');
+$app = new App($config, $session);
 $app->Handle($request)->Send();

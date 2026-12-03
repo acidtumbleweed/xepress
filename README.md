@@ -294,7 +294,40 @@ Database changes apply themselves on the next request, after a backup to `storag
 
 Copy `storage/` (the SQLite database, `config.php`, and themes you installed or copied) and `public/uploads/` (your
 media). For the content alone, in a form any xepress site can import: Admin → Tools → Import & export → Download, or
-`php bin/xepress content export`.
+`php bin/xepress content export`. Each sub-site keeps its own in `sub/<name>/storage/` and `sub/<name>/uploads/`.
+
+### Sub-sites (blog.example.com next to example.com)
+
+One xepress can run several sites: the main one and sub-sites at its subdomains. Each sub-site has its own articles,
+pages, media, menu, settings, themes, plugins and roles; all of them share the main site's **accounts**, and one
+sign-in works on every site.
+
+1. On the main site, set its address (Settings → Email → Site address, like `https://example.com`).
+2. Admin → **Sites** (the owner): type a name, like `blog`, and your password. xepress makes `sub/blog/`: a small
+   front door (`index.php`, `.htaccess`) that runs the main site's code, plus its own `storage/`, `uploads/` and
+   `build/`. Or on the command line: `php bin/xepress site new blog "My blog"`.
+3. Point the subdomain at that folder. Hostinger: hPanel → Websites → your site → Domains → Subdomains, name
+   `blog`, tick *Custom folder for subdomain*, folder `public_html/sub/blog`; then switch on SSL for it. Your own
+   server: a virtual host for `blog.example.com` with `DocumentRoot /var/www/html/xepress/sub/blog` and
+   `AllowOverride All`.
+4. Open `https://blog.example.com/admin`. You own every sub-site; give other people roles there (its People: by the
+   email of their account). Everyone else is a member on a sub-site until it gives them a role, whatever they are on
+   the main site.
+
+How it fits together:
+
+- **Signing in, joining, passwords, email changes and bans** all happen on the main site: a sub-site's Sign in and
+  Join send people there and back. With the first sub-site the sign-in cookie is shared with `.example.com`
+  (`cookie_domain` in `storage/config.php`) and sessions are kept in the main site's `storage/sessions/`. Each site
+  has its own form token, so one site's pages can't post to another.
+- A sub-site keeps a copy of each person who comes by (name, picture, role here; never the password), so its
+  articles and logs can show them. It follows the main site's account on each visit.
+- **Updating** the main site updates them all: they run the same code, rebuild themselves on their first visit after
+  an update or deploy, and upgrade their own databases. Deploys (`bin/deploy`) and updates never touch `sub/`.
+- A sub-site's email goes through the main site's mail server until you set its own (its Settings → Email).
+- Commands for a sub-site: add `--site=<name>`, like `php bin/xepress --site=blog build`. `php bin/xepress site list`
+  lists them.
+- Removing one (Admin → Sites) moves its folder to `storage/removed-sites/`, so nothing is lost.
 
 ## Email
 
@@ -364,6 +397,7 @@ themes/reference/         a documentation theme (contents tree, outline, notes)
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
+src/Sites/                sub-sites: making them (sub/<name>/), the accounts they share with the main site
 src/Deploy/               bin/deploy: the package of a commit, the FTP/folder targets, the incremental upload
 src/Update/               updating a site from the admin: release signatures (Ed25519), the release feed, installing
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client

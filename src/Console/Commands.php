@@ -54,17 +54,28 @@ final class Commands
                 'summary' => 'Is a newer xepress release out.'],
             'update apply' => ['title' => 'Update xepress', 'web' => false, 'confirm' => null, 'note' => 'Use Updates on this page.',
                 'summary' => 'Download the latest signed release and install it over this copy.'],
+            'site list' => ['title' => 'List the sub-sites', 'web' => false, 'confirm' => null, 'note' => 'Use Sites in the menu.',
+                'summary' => 'Every sub-site in sub/: its address, folder and whether it\'s built. Other commands act on one with --site=<name>.'],
+            'site new' => ['title' => 'Make a sub-site', 'web' => false, 'confirm' => null, 'note' => 'Use Sites in the menu.',
+                'summary' => 'Make sub/<name>/: a site at <name>.example.com with its own content, settings, themes and plugins, sharing this site\'s accounts.'],
             'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
                 'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
     }
 
-    /** The command line for a command, as shown in the admin. */
-    public static function CommandLine(string $name): string
+    /** Which build a site has (build/version), '' when unknown. */
+    public static function BuildStamp(Config $config): string
     {
-        return 'php bin/xepress ' . $name . match ($name) {
+        return trim((string)@file_get_contents($config->Build() . '/version'));
+    }
+
+    /** The command line for a command, as shown in the admin. */
+    public static function CommandLine(string $name, string $site = ''): string
+    {
+        return 'php bin/xepress ' . ($site === '' ? '' : "--site=$site ") . $name . match ($name) {
             'schema new' => ' "what it does"',
             'content import' => ' <file> [--dry-run] [--update] [--category=…]',
+            'site new' => ' <name> ["Title"]',
             'content export' => ' [file.zip|file.json]',
             default => '',
         };
@@ -94,6 +105,8 @@ final class Commands
                 'content export' => $this->ContentExport($args, $out),
                 'update check' => $this->UpdateCheck($out),
                 'update apply' => $this->UpdateApply($out),
+                'site list' => $this->SiteList($out),
+                'site new' => $this->SiteNew($args, $out),
                 default => throw new \InvalidArgumentException("Unknown command \"$name\"."),
             };
         }
@@ -105,6 +118,34 @@ final class Commands
     }
 
     // region Commands
+
+    private function SiteList(callable $out): int
+    {
+        $sites = new \Xepress\Sites\Sites($this->config->Main());
+        foreach ($sites->All() as $site)
+            $out(str_pad($site['name'], 20) . str_pad($site['url'], 40) . ($site['built'] ? '' : '(not built) ') . $site['folder']);
+        if ($sites->All() === [])
+            $out('No sub-sites yet. Make one with: php bin/xepress site new <name>' . (($b = $sites->Blocker()) ? "\n($b)" : ''));
+        return 0;
+    }
+
+    private function SiteNew(array $args, callable $out): int
+    {
+        if ($this->config->IsSub())
+            throw new \InvalidArgumentException('Run it for the main site (without --site).');
+        $name = strtolower(trim((string)($args[0] ?? '')));
+        if ($name === '')
+            throw new \InvalidArgumentException('Usage: php bin/xepress site new <name> ["Title"]');
+        $db = Database::Sqlite($this->config->DatabaseFile());
+        App::Upgrade($db, $this->config);
+        $owner = (new \Xepress\Repository\UserRepository($db))->Find((int)$db->Value("SELECT id FROM users WHERE role = 'owner' ORDER BY id LIMIT 1"));
+        if ($owner === null)
+            throw new \RuntimeException('The main site has no owner.');
+        $site = (new \Xepress\Sites\Sites($this->config))->Create($name, trim((string)($args[1] ?? '')) ?: ucfirst($name), $owner, true, $out);
+        $out("Made {$site['url']} in {$site['folder']}.");
+        $out('Next: point the subdomain at that folder (Hostinger: hPanel → Domains → Subdomains, custom folder).');
+        return $site['built'] ? 0 : 1;
+    }
 
     private function UpdateCheck(callable $out): int
     {
@@ -179,6 +220,11 @@ final class Commands
                 $failedPlugins++;
             }
         }
+        // Which build this is: a sub-site rebuilds itself on its next visit when the main site's build (made after
+        // every update or deploy) is a different one, since they run the same code.
+        @file_put_contents("$build/version", $this->config->IsSub()
+            ? self::BuildStamp($this->config->Main())
+            : Config::VERSION . ' ' . gmdate('Y-m-d\TH:i:s\Z') . ' ' . bin2hex(random_bytes(4)));
         if (function_exists('opcache_reset'))
             @opcache_reset();
         $problems = array_filter([$failed ? "$failed theme(s)" : '', $failedPlugins ? "$failedPlugins plugin(s)' admin pages" : '']);

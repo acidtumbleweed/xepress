@@ -11,13 +11,39 @@
                 </div>
             </div>
         </div>
+    <elseif cond="{subSite}" />
+        <bulma-title size="3">Give someone a role</bulma-title>
+        <p class="mb-4 xp-muted-text">Accounts are <a href="{mainUrl}">the main site's</a>: type the email of someone's account there, and the role they have on this site.</p>
     <else />
         <bulma-title size="3">Add a person</bulma-title>
         <p class="mb-4 xp-muted-text">Make an account for someone: give them the email and password you choose here, and they can change the password themselves once they've signed in.</p>
     </if>
     <form-errors errors="{errors}" />
 
-    <if cond="{person}" not>
+    <if cond="{subSite}">
+        <if cond="{person}" not>
+            <form method="post" action="{action}" novalidate>
+                <csrf-field />
+                <div class="box">
+                    <bulma-field label="Email of their account"><bulma-input type="email" name="email" value="{form[email]}" maxlength="190" required /></bulma-field>
+                    <role-choice roles="{roles}" />
+                    <bulma-button type="submit" color="primary">Give the role</bulma-button>
+                </div>
+            </form>
+        <elseif cond="{canManage}" />
+            <form method="post" action="{action}" novalidate>
+                <csrf-field />
+                <div class="box">
+                    <p class="mb-3">{person[email]} · their name, email, password and any ban are managed on <a href="{mainUrl}">the main site</a>.</p>
+                    <role-choice roles="{roles}" />
+                    <p class="help mb-3">Member = no role here (they keep their account).</p>
+                    <bulma-button type="submit" color="primary">Save</bulma-button>
+                </div>
+            </form>
+        <else />
+            <div class="box"><p>You can't change this person's role: <if cond="{person[roleKey]}" eq="owner">they own the main site, and so this one.<else />only the owner manages admins.</if></p></div>
+        </if>
+    <elseif cond="{adding}" />
         <form method="post" action="{action}" novalidate data-password-form>
             <csrf-field />
             <div class="box">

@@ -12,3 +12,5 @@
 /composer.local.lock
 /deploy.json
 /dist/
+# Sub-sites (Admin → Sites): each one's own content and settings, made on the server.
+/sub/

@@ -13,6 +13,7 @@ use Xepress\Security\Auth;
 use Xepress\Security\Csrf;
 use Xepress\Security\Roles;
 use Xepress\Security\Session;
+use Xepress\Sites\SharedAccounts;
 use Xepress\View\View;
 
 /**
@@ -31,6 +32,8 @@ final class UsersController
         private readonly View $view,
         private readonly AdminLog $log,
         private readonly ?Registry $registry = null,
+        /** On a sub-site: the accounts are the main site's, so here people are only given (or lose) a role. */
+        private readonly ?SharedAccounts $shared = null,
     ) {}
 
     public function Index(Request $request): Response
@@ -68,6 +71,7 @@ final class UsersController
         $me = $this->auth->User();
         return $this->view->Render('admin/person', [
             'person' => null,
+            'adding' => true,
             'form' => $form,
             'errors' => $errors,
             'roles' => $this->RoleChoices($me, $form['role']),
@@ -83,6 +87,8 @@ final class UsersController
         if ($guard = $this->Guard($request))
             return $guard;
         $me = $this->auth->User();
+        if ($this->shared !== null)
+            return $this->Give($request, $me);
         $form = ['name' => AccountController::CleanName($request->Input('name')), 'email' => trim($request->Input('email')), 'role' => $request->Input('role')];
         $password = (string)($request->post['password'] ?? '');
         $errors = $this->Check($form, null);
@@ -112,6 +118,7 @@ final class UsersController
         $heirs = array_values(array_filter($this->users->All('staff'), fn(array $u) => $u['id'] !== $person['id'] && Roles::Can($u, 'articles.write')));
         return $this->view->Render('admin/person', [
             'person' => $this->Present($person, $request, $me),
+            'adding' => false,
             'form' => $form,
             'errors' => $errors,
             'canManage' => $canManage,
@@ -121,7 +128,7 @@ final class UsersController
             'unbanAction' => $request->Url("/admin/users/$id/unban"),
             'banLengths' => array_map(fn(string $k, array $l) => ['value' => $k, 'text' => $l[0], 'selected' => $k === 'week'], array_keys(UserRepository::BAN_LENGTHS), UserRepository::BAN_LENGTHS),
             'deleteAction' => $request->Url("/admin/users/$id/delete"),
-            'ownerAction' => Roles::Can($me, 'users.admins') && $person['status'] === 'active' ? $request->Url("/admin/users/$id/owner") : null,
+            'ownerAction' => $this->shared === null && Roles::Can($me, 'users.admins') && $person['status'] === 'active' ? $request->Url("/admin/users/$id/owner") : null,
             'backUrl' => $request->Url('/admin/users'),
             'heirs' => array_map(fn(array $u) => ['value' => (string)$u['id'], 'text' => $u['name'] . ' (' . Roles::LABELS[$u['role']] . ')', 'selected' => $u['id'] === $me['id']], $heirs),
             'minimum' => AccountController::PASSWORD_MIN,
@@ -140,6 +147,8 @@ final class UsersController
         if (!Roles::CanManage($me, $person))
             return $this->Refuse($request, $person);
 
+        if ($this->shared !== null)
+            return $this->SaveRole($request, $me, $person);
         $form = [
             'name' => AccountController::CleanName($request->Input('name')), 'email' => trim($request->Input('email')),
             'role' => $request->Input('role'),
@@ -259,6 +268,49 @@ final class UsersController
         $this->session->Flash('success', "{$person['name']} now owns the site. You're an admin.");
         return Response::Redirect($request->Url('/admin/users'));
     }
+
+    // region Sub-sites
+
+    /** A sub-site: gives the person with this email (an account on the main site) a role here. */
+    private function Give(Request $request, array $me): Response
+    {
+        $form = ['name' => '', 'email' => trim($request->Input('email')), 'role' => $request->Input('role')];
+        $errors = [];
+        if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL))
+            $errors[] = 'Enter the email address of their account.';
+        if (!Roles::Valid($form['role']) || $form['role'] === Roles::OWNER || !Roles::CanManage($me, null, $form['role']))
+            $errors[] = 'You can\'t give that role.';
+        $existing = $errors === [] ? $this->shared->Main()->FindByEmail($form['email']) : null;
+        if ($errors === [] && $existing === null)
+            $errors[] = "There's no account with that email. They can make one at " . $this->shared->MainUrl() . '/join, then you can give them a role here.';
+        $here = $existing === null ? null : $this->users->Find($existing['id']);
+        if ($existing !== null && ($existing['role'] === Roles::OWNER || ($here !== null && !Roles::CanManage($me, $here))))
+            $errors[] = "You can't change {$existing['name']}'s role here.";
+        if ($errors !== [])
+            return $this->New($request, $errors, $form, 422);
+
+        $person = $this->shared->Give($form['email'], $form['role']);
+        $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::LABELS[$here['role'] ?? Roles::MEMBER] . ' → ' . Roles::LABELS[$form['role']] . ' on this site.', $me['id'], $request->ip);
+        $this->session->Flash('success', "{$person['name']} is now " . (in_array($form['role'], [Roles::ADMIN, Roles::EDITOR, Roles::AUTHOR], true) ? 'an ' : 'a ') . strtolower(Roles::LABELS[$form['role']]) . ' here.');
+        return Response::Redirect($request->Url('/admin/users/' . $person['id']));
+    }
+
+    /** A sub-site: only the role is this site's to change (their name, email and password are the main site's). */
+    private function SaveRole(Request $request, array $me, array $person): Response
+    {
+        $role = $request->Input('role');
+        if ($role !== $person['role'] && !Roles::CanManage($me, $person, $role))
+            return $this->Edit($request, $person['id'], ['You can\'t give that role.'], ['name' => $person['name'], 'email' => $person['email'], 'role' => $role], 422);
+        if ($role !== $person['role'])
+        {
+            $this->users->Update($person['id'], ['role' => $role]);
+            $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::LABELS[$person['role']] . ' → ' . Roles::LABELS[$role] . ' on this site.', $me['id'], $request->ip);
+        }
+        $this->session->Flash('success', $role === $person['role'] ? 'Nothing changed.' : "{$person['name']} is now " . strtolower(Roles::LABELS[$role]) . ' here.');
+        return Response::Redirect($request->Url("/admin/users/{$person['id']}"));
+    }
+
+    // endregion
 
     // region Helpers
 

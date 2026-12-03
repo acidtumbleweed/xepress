@@ -49,9 +49,10 @@ final class MailConfig
         return strtolower($parts['scheme']) . '://' . strtolower($parts['host']) . (isset($parts['port']) ? ':' . (int)$parts['port'] : '');
     }
 
+    /** A sub-site sends through the main site's mail server until it's given its own (its Settings → Email). */
     public static function From(Config $config): self
     {
-        return new self(self::Normalise($config->installation['mail'] ?? []));
+        return new self(self::Normalise($config->installation['mail'] ?? $config->Main()->installation['mail'] ?? []));
     }
 
     /** Fills in defaults and drops anything unknown. */

@@ -9,22 +9,80 @@ final class Config
 {
     public const VERSION = '0.1.1';
 
+    /**
+     * @param ?string $siteRoot A sub-site's folder (sub/<name>: its own storage/, uploads/ and build/), null = the main site.
+     * @param ?Config $main     A sub-site's main site (whose code it runs and whose accounts it shares).
+     */
     public function __construct(
         public readonly string $root,
         public readonly ?array $installation = null,
         public readonly string $storage = '',
         public readonly bool $debug = false,
+        public readonly ?string $siteRoot = null,
+        private readonly ?Config $main = null,
     ) {}
 
-    public static function Load(string $root): self
+    /** The main site's configuration, or a sub-site's ($siteRoot = its folder, from its front door sub/<name>/index.php). */
+    public static function Load(string $root, ?string $siteRoot = null): self
     {
         $root = rtrim($root, '/\\');
         $storage = getenv('XEPRESS_STORAGE') ?: "$root/storage";
         $file = "$storage/config.php";
         $installation = is_file($file) ? require $file : null;
 
-        return new self($root, is_array($installation) ? $installation : null, $storage,
+        $main = new self($root, is_array($installation) ? $installation : null, $storage,
             (bool)(getenv('XEPRESS_DEBUG') ?: ($installation['debug'] ?? false)));
+        return $siteRoot === null ? $main : $main->ForSite($siteRoot);
+    }
+
+    /** The configuration of the sub-site in $siteRoot (its storage/config.php), run by this main site. */
+    public function ForSite(string $siteRoot): self
+    {
+        $siteRoot = rtrim($siteRoot, '/\\');
+        $file = "$siteRoot/storage/config.php";
+        $installation = is_file($file) ? require $file : null;
+        return new self($this->root, is_array($installation) ? $installation : null, "$siteRoot/storage",
+            $this->debug || (bool)($installation['debug'] ?? false), $siteRoot, $this);
+    }
+
+    /** True on a sub-site (sub/<name>), false on the main site. */
+    public function IsSub(): bool
+    {
+        return $this->siteRoot !== null;
+    }
+
+    /** The main site: itself, or a sub-site's main site. */
+    public function Main(): self
+    {
+        return $this->main ?? $this;
+    }
+
+    /** A sub-site's name (its folder in sub/), '' on the main site. */
+    public function SiteName(): string
+    {
+        return $this->siteRoot === null ? '' : basename($this->siteRoot);
+    }
+
+    /** Where sub-sites live: sub/ next to the code (XEPRESS_SITES elsewhere, for tests). */
+    public function SitesFolder(): string
+    {
+        return getenv('XEPRESS_SITES') ?: $this->root . '/sub';
+    }
+
+    /** The site's address from storage/config.php ('url', like https://example.com), '' when not set. */
+    public function Url(): string
+    {
+        return rtrim((string)($this->installation['url'] ?? ''), '/');
+    }
+
+    /**
+     * The domain the sign-in cookie is shared with ('.example.com': the main site and its sub-sites), from the main
+     * site's 'cookie_domain'; '' = this site only (no sub-sites yet).
+     */
+    public function CookieDomain(): string
+    {
+        $domain = (string)($this->Main()->installation['cookie_domain'] ?? '');
+        return preg_match('/^\.?[a-z0-9-]+(\.[a-z0-9-]+)+$/', $domain) ? $domain : '';
     }
 
     public function Installed(): bool
@@ -85,14 +143,17 @@ final class Config
         return (bool)($this->installation['safe_mode'] ?? false);
     }
 
+    /** Compiled admin screens and themes: build/ (a sub-site's own, since its themes and plugins are its own). */
     public function Build(): string
     {
-        return "$this->root/build";
+        return $this->siteRoot === null ? "$this->root/build" : "$this->siteRoot/build";
     }
 
-    /** Where uploaded media is stored: public/uploads (served directly by the web server). */
+    /** Where uploaded media is stored: public/uploads, or a sub-site's uploads/ (served directly by the web server). */
     public function Uploads(): string
     {
+        if ($this->siteRoot !== null)
+            return "$this->siteRoot/uploads";
         return getenv('XEPRESS_UPLOADS') ?: "$this->root/public/uploads";
     }
 
@@ -110,6 +171,6 @@ final class Config
         if (file_put_contents($file, $code, LOCK_EX) === false)
             throw new \RuntimeException("Can't write $file.");
         @chmod($file, 0640);
-        return new self($this->root, $installation, $this->storage, $this->debug);
+        return new self($this->root, $installation, $this->storage, $this->debug, $this->siteRoot, $this->main);
     }
 }
