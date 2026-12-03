@@ -104,6 +104,8 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   (views/site-components/account-menu.html, `<details>` menu, base CSS in public/assets/components.css inside
   `@layer xp-account` so themes win; components.css is linked on every site page) and the `account` block. Built-in
   themes: setting `account` (menu|links|off). Themes never show admin links on `{user?}` alone.
+- **A git checkout rebuilds itself after a pull**: build writes build/source (`Commands::SourceStamp` = VERSION + the
+  commit, read from .git without git); `App::BuildAfterPull` (web requests only, not CLI/tests) rebuilds once when it differs.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

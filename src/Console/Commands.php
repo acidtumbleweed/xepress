@@ -69,6 +69,35 @@ final class Commands
         return trim((string)@file_get_contents($config->Build() . '/version'));
     }
 
+    /**
+     * Which code a build was made from, on a git checkout: xepress's version and the commit checked out (resolved
+     * from .git without running git). '' when xepress isn't a git checkout (releases rebuild after an update).
+     */
+    public static function SourceStamp(string $root): string
+    {
+        $head = trim((string)@file_get_contents("$root/.git/HEAD"));
+        if ($head === '')
+            return '';
+        if (str_starts_with($head, 'ref: '))
+        {
+            $ref = substr($head, 5);
+            if (!preg_match('#^refs/[A-Za-z0-9._/-]+$#', $ref) || str_contains($ref, '..'))
+                return '';
+            $commit = trim((string)@file_get_contents("$root/.git/$ref"));
+            if ($commit === '' && preg_match('/^([0-9a-f]{40}) ' . preg_quote($ref, '/') . '$/m', (string)@file_get_contents("$root/.git/packed-refs"), $m))
+                $commit = $m[1];
+        }
+        else
+            $commit = $head;
+        return preg_match('/^[0-9a-f]{40,64}$/', $commit) ? Config::VERSION . ' ' . $commit : '';
+    }
+
+    /** The source stamp the last build was made from ('' when unknown). */
+    public static function BuiltFrom(Config $config): string
+    {
+        return trim((string)@file_get_contents($config->Build() . '/source'));
+    }
+
     /** The command line for a command, as shown in the admin. */
     public static function CommandLine(string $name, string $site = ''): string
     {
@@ -225,6 +254,7 @@ final class Commands
         @file_put_contents("$build/version", $this->config->IsSub()
             ? self::BuildStamp($this->config->Main())
             : Config::VERSION . ' ' . gmdate('Y-m-d\TH:i:s\Z') . ' ' . bin2hex(random_bytes(4)));
+        @file_put_contents("$build/source", self::SourceStamp($this->config->root));
         if (function_exists('opcache_reset'))
             @opcache_reset();
         $problems = array_filter([$failed ? "$failed theme(s)" : '', $failedPlugins ? "$failedPlugins plugin(s)' admin pages" : '']);

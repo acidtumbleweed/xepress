@@ -287,6 +287,7 @@ composer install --no-dev --optimize-autoloader
 ```
 
 `composer install` recompiles the admin and every theme (or run `php bin/xepress build`, or **Build** in Admin → Tools).
+If you forget, the site does it on its first visit after the pull: each build remembers the commit it was made from.
 Database changes apply themselves on the next request, after a backup to `storage/backups/` (or run
 `sudo -u www-data php bin/xepress schema upgrade`, or **Upgrade the database** in Admin → Tools).
 

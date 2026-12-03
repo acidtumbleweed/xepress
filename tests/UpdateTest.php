@@ -99,6 +99,26 @@ final class UpdateTest extends \PHPUnit\Framework\TestCase
         $this->assertFalse($this->Updater('0.2.0')->Available());
     }
 
+    public function testAGitCheckoutKnowsWhichCommitItsBuildCameFrom(): void
+    {
+        $git = "$this->dir/checkout";
+        @mkdir("$git/.git/refs/heads", 0775, true);
+        $stamp = fn() => \Xepress\Console\Commands::SourceStamp($git);
+        $this->assertSame('', $stamp(), 'not a git checkout');
+        $a = str_repeat('a', 40);
+        $b = str_repeat('b', 40);
+        file_put_contents("$git/.git/HEAD", "ref: refs/heads/main\n");
+        file_put_contents("$git/.git/refs/heads/main", "$a\n");
+        $this->assertSame(\Xepress\Config::VERSION . " $a", $stamp());
+        unlink("$git/.git/refs/heads/main");
+        file_put_contents("$git/.git/packed-refs", "# pack-refs\n$b refs/heads/main\n");
+        $this->assertSame(\Xepress\Config::VERSION . " $b", $stamp(), 'from packed refs');
+        file_put_contents("$git/.git/HEAD", "$a\n");
+        $this->assertSame(\Xepress\Config::VERSION . " $a", $stamp(), 'a detached checkout');
+        file_put_contents("$git/.git/HEAD", "ref: ../../etc/passwd\n");
+        $this->assertSame('', $stamp());
+    }
+
     public function testReadsAPrivateRepositoryWithATokenAndNeverSendsItElsewhere(): void
     {
         $this->Publish('0.2.0', ['src/New.php' => 'new']);

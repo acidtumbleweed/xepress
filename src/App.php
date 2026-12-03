@@ -86,6 +86,8 @@ final class App
                     return $file;
                 $this->BuildSubSite();
             }
+            elseif (PHP_SAPI !== 'cli')
+                $this->BuildAfterPull();
             if (!is_file($this->config->Build() . '/admin/dashboard.php') || !(new Themes($this->config))->IsBuilt(Themes::DEFAULT))
                 return Response::Text("xepress hasn't been built yet. Run `composer install` (or `php bin/xepress build`) in " . $this->config->root . '.', 503);
 
@@ -481,6 +483,34 @@ final class App
         {
             $mine = \Xepress\Console\Commands::BuildStamp($this->config);
             if ($mine === '' || ($stamp !== '' && $mine !== $stamp) || !is_file($this->config->Build() . '/admin/dashboard.php'))
+                (new \Xepress\Console\Commands($this->config))->Run('build', [], fn(string $line) => null);
+        }
+        finally
+        {
+            if ($lock !== false)
+            {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
+        }
+    }
+
+    /**
+     * A git checkout rebuilds itself on the first visit after `git pull` (or switching branches): the build records
+     * the commit it was made from, and a different one checked out means the themes and admin screens are stale.
+     * Two small file reads per request; the rebuild runs once, under the same lock as a sub-site's.
+     */
+    private function BuildAfterPull(): void
+    {
+        $source = \Xepress\Console\Commands::SourceStamp($this->config->root);
+        if ($source === '' || $source === \Xepress\Console\Commands::BuiltFrom($this->config) || !is_writable($this->config->Build()))
+            return;
+        $lock = @fopen($this->config->storage . '/build.lock', 'c');
+        if ($lock !== false)
+            flock($lock, LOCK_EX);
+        try
+        {
+            if (\Xepress\Console\Commands::BuiltFrom($this->config) !== $source)
                 (new \Xepress\Console\Commands($this->config))->Run('build', [], fn(string $line) => null);
         }
         finally
