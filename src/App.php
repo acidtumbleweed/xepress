@@ -237,19 +237,21 @@ final class App
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, $categories, $pages);
         $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view, $settings);
-        $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads),
+        $quota = new \Xepress\Storage\Quota($this->config);
+        $mediaAdmin = new MediaController($media, new MediaFolderRepository($db), new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads, $quota),
             $auth, $csrf, $this->session, $view);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $updater = Updater::For($this->config);
+        $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $updates = new UpdatesController($this->config, $updater, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
         $pluginDirectory = new PluginRepository($db);
         $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
-        $mediaStore = new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads);
+        $mediaStore = new MediaStore($this->config->Uploads(), 25 * 1024 * 1024, $this->realUploads, $quota);
         // Email (storage/config.php 'mail'; links start with config 'url', never the request's Host header).
         $mailTemplates = new Templates($settings);
         $mailer = new Mailer(MailConfig::From($this->config), $mailTemplates, $settings, $db, $this->config->storage, MailConfig::Origin($this->config), $request->base);
@@ -376,6 +378,9 @@ final class App
             ->Post('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
+            ->Get('/admin/tools/storage', fn() => $storageAdmin->Index($request))
+            ->Post('/admin/tools/storage', fn() => $storageAdmin->Save($request))
+            ->Post('/admin/tools/storage/count', fn() => $storageAdmin->Count($request))
             ->Get('/admin/tools/content', fn() => $content->Index($request))
             ->Post('/admin/tools/content/check', fn() => $content->Check($request))
             ->Post('/admin/tools/content/import', fn() => $content->Import($request))

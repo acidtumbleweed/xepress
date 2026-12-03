@@ -41,6 +41,14 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Deleting = the **recycle bin** (`deleted_at` on media/media_folders; a folder takes everything inside with the same
   time, so Restore brings back exactly that); only Purge/Empty removes files (`MediaStore::Remove`). Every query for
   the library, pickers, totals, search, export and import reuse must skip binned rows (`deleted_at IS NULL`).
+- **Storage limit** = `Storage\Quota`: 'storage_limit' (bytes) in a site's storage/config.php; the MAIN site's (or env
+  XEPRESS_STORAGE_LIMIT) is global = main + every sub-site's uploads, a sub-site's own is extra; always keep `RESERVE`
+  free on the disk. Usage = each site's uploads folder (library, bin, profile pictures), cached in
+  storage/storage-usage.json, adjusted by `Added/Removed` and walked again after `RECOUNT`. Every file stored goes
+  through `MediaStore` with a Quota (`Check` before the move); a new way to store files must too. Imports check the
+  total first (`ContentImport::CheckRoom`). Admin → Tools → Storage (`StorageController`, capability `storage` = owner,
+  password, logged `storage.limit`; limits only editable on the main site); CLI `storage`, `storage limit <size|off>`.
+  Keep StorageTest green.
 - **Plugins** (`src/Plugin/`, docs/PLUGINS.md): folders with plugin.json + PHP; `Plugins` loads the enabled ones
   (list in storage/plugins.json; safe mode = none) on every request into a `Registry` via `Api`. Everything a plugin
   may do goes through `Api`: never hand plugins the Database, sessions, users' rows or Config. A failing Register()

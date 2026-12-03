@@ -25,6 +25,17 @@
             </div>
         </div>
     </if>
+    <if cond="{canStorage}">
+        <div class="box content-tools mb-5">
+            <div class="page-head mb-0">
+                <div>
+                    <p class="has-text-weight-bold mb-1">Storage <if cond="{storageMeter}"><span class="tag ml-1 {storageMeter[color]}">{storageMeter[usedText]} of {storageMeter[limitText]}</span></if></p>
+                    <p class="help">How much room uploaded files take, and the limits that keep this site (and its sub-sites) inside the server's disk.</p>
+                </div>
+                <a class="button is-primary is-small" href="{storageUrl}">Storage…</a>
+            </div>
+        </div>
+    </if>
     <div class="box content-tools mb-5">
         <div class="page-head mb-0">
             <div>

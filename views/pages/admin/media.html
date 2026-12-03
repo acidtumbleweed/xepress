@@ -3,6 +3,13 @@
         <div>
             <bulma-title size="3">Media</bulma-title>
             <p class="has-text-grey">{totals[count]} files · {totals[size]} · up to {maxSize} per file</p>
+            <if cond="{storage}">
+                <p class="is-size-7 media-storage media-storage-{storage[level]}">
+                    <if cond="{storageUrl}"><a href="{storageUrl}">Storage</a><else />Storage</if>:
+                    {storage[usedText]} of {storage[limitText]}<if cond="{storage[shared]}"> (all the sites)</if>
+                    <if cond="{storage[level]}" eq="full"> · full: empty the bin or delete files to upload more<elseif cond="{storage[level]}" eq="warn" /> · {storage[roomText]} left</if>
+                </p>
+            </if>
         </div>
     </div>
 

@@ -29,8 +29,15 @@ final class MediaStore
     public function __construct(
         private readonly string $directory,
         private readonly int $maxBytes = 25 * 1024 * 1024,
-        private readonly bool $fromRequest = true
+        private readonly bool $fromRequest = true,
+        private readonly ?\Xepress\Storage\Quota $quota = null,
     ) {}
+
+    /** The storage limits it checks (null when none are checked, as in some tests). */
+    public function Quota(): ?\Xepress\Storage\Quota
+    {
+        return $this->quota;
+    }
 
     /** The largest file it takes: its own limit, and for real uploads also PHP's upload limits. */
     public function MaxBytes(): int
@@ -64,6 +71,9 @@ final class MediaStore
         if ($extension === null)
             throw new \RuntimeException("“{$name}” is a type of file that can't be uploaded ($mime). Images, PDFs, office documents, audio, video, ZIP and text files are allowed.");
 
+        // Room for it: the site's (and all the sites') storage limit, and the disk.
+        $this->quota?->Check((int)filesize($tmp), $name);
+
         [$width, $height] = str_starts_with($mime, 'image/') ? (@getimagesize($tmp) ?: [null, null]) : [null, null];
 
         $folder = gmdate('Y/m');
@@ -77,6 +87,7 @@ final class MediaStore
         if (!$moved)
             throw new \RuntimeException("“{$name}” couldn't be saved. Make public/uploads writable by the web server.");
         @chmod($target, 0644);
+        $this->quota?->Added((int)filesize($target));
 
         return ['path' => $relative, 'name' => $name, 'mime' => $mime, 'size' => filesize($target), 'width' => $width ? (int)$width : null, 'height' => $height ? (int)$height : null];
     }
@@ -85,7 +96,11 @@ final class MediaStore
     {
         $file = realpath("$this->directory/$path");
         if ($file !== false && str_starts_with($file, realpath($this->directory) . DIRECTORY_SEPARATOR))
-            @unlink($file);
+        {
+            $bytes = (int)@filesize($file);
+            if (@unlink($file))
+                $this->quota?->Removed($bytes);
+        }
     }
 
     /** "1.4 MB" */

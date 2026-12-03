@@ -74,6 +74,8 @@ final class MediaController
             'config' => json_encode($config, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP),
             'totals' => ['count' => $totals['count'], 'size' => MediaStore::Bytes($totals['bytes'])],
             'maxSize' => $config['maxSize'],
+            'storage' => $this->store->Quota()?->Meter(),
+            'storageUrl' => $this->auth->Can('storage') ? $request->Url('/admin/tools/storage') : '',
         ]);
     }
 

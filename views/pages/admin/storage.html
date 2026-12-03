@@ -1,0 +1,107 @@
+<admin-layout title="Storage">
+    <div class="page-head">
+        <bulma-title size="3">Storage</bulma-title>
+        <a class="button is-small" href="{toolsUrl}">← Tools</a>
+    </div>
+    <p class="mb-5 xp-muted-text">Uploaded files are what grows: the media library, its bin (files stay on the disk until the bin is emptied) and profile pictures. A limit keeps them inside what the server can hold; uploads that don't fit are refused with a message saying so.</p>
+
+    <div class="columns">
+        <div class="column is-7">
+            <bulma-box>
+                <div class="page-head mb-3">
+                    <bulma-subtitle size="5">This site's files: {used}</bulma-subtitle>
+                    <form method="post" action="{countAction}">
+                        <csrf-field />
+                        <button type="submit" class="button is-small" data-busy="Counting…">Count again</button>
+                    </form>
+                </div>
+                <if cond="{meter}">
+                    <progress class="progress {meter[color]} mb-2" value="{meter[percent]}" max="100">{meter[percent]}%</progress>
+                    <p class="mb-3">
+                        <if cond="{meter[shared]}">All the sites together use<else />The site uses</if> <strong>{meter[usedText]}</strong> of <strong>{meter[limitText]}</strong>
+                        <if cond="{meter[level]}" eq="full"> · <span class="xp-danger-text has-text-weight-bold">full: uploads are refused</span>
+                        <else /> · {meter[roomText]} left</if>
+                    </p>
+                <else />
+                    <p class="mb-3 xp-muted-text">No limit is set: only the disk's free space limits uploads.</p>
+                </if>
+                <table class="table is-fullwidth is-narrow">
+                    <tbody>
+                        <tr><td>Media library</td><td class="has-text-right">{libraryFiles} files</td><td class="has-text-right">{library}</td></tr>
+                        <tr><td>The bin <a class="is-size-7 ml-1" href="{mediaUrl}?bin=1">empty it…</a></td><td class="has-text-right">{binFiles} files</td><td class="has-text-right">{bin}</td></tr>
+                        <tr><td>Profile pictures and other files</td><td></td><td class="has-text-right">{other}</td></tr>
+                    </tbody>
+                </table>
+                <if cond="{isSub}">
+                    <p class="is-size-7 xp-muted-text">
+                        <if cond="{ownLimit}">This sub-site may use up to {ownLimit}.<else />This sub-site has no limit of its own.</if>
+                        <if cond="{globalLimit}"> All the sites on this server share {globalLimit}.</if>
+                        Limits are set by the owner on the main site (Tools → Storage).
+                    </p>
+                </if>
+            </bulma-box>
+
+            <if cond="{isSub}"><else />
+                <bulma-box>
+                    <bulma-subtitle size="5">Limits</bulma-subtitle>
+                    <form method="post" action="{saveAction}" autocomplete="off">
+                        <csrf-field />
+                        <if cond="{fromEnv}">
+                            <p class="mb-3">The limit for all the sites together comes from the server's <code>XEPRESS_STORAGE_LIMIT</code> setting: <strong>{globalLimit}</strong>.</p>
+                        <else />
+                            <bulma-field label="All the sites together" help="The main site's files plus every sub-site's. Like 500 MB, 20 GB or 1 TB; empty = no limit.">
+                                <bulma-input name="global" value="{globalValue}" placeholder="No limit" />
+                            </bulma-field>
+                        </if>
+                        <if cond="{hasSubSites}">
+                            <p class="label mt-4">Each sub-site</p>
+                            <table class="table is-fullwidth is-narrow">
+                                <thead><tr><th>Site</th><th class="has-text-right">Files</th><th>Its own limit</th></tr></thead>
+                                <tbody>
+                                    <foreach collection="{sites}" as="site">
+                                        <tr>
+                                            <td><a href="{site[url]}" target="_blank" rel="noopener">{site[label]}</a></td>
+                                            <td class="has-text-right"><if cond="{site[over]}"><span class="xp-danger-text has-text-weight-bold">{site[used]}</span><else />{site[used]}</if></td>
+                                            <td><if cond="{site[isMain]}"><span class="is-size-7 xp-muted-text">the rest of the global limit</span><else /><input class="input is-small" name="{site[field]}" value="{site[limit]}" placeholder="No limit of its own" aria-label="{site[label]}'s limit"></if></td>
+                                        </tr>
+                                    </foreach>
+                                </tbody>
+                                <tfoot><tr><th>All together</th><th class="has-text-right">{total}</th><th></th></tr></tfoot>
+                            </table>
+                        </if>
+                        <if cond="{confirmed}"><else />
+                            <bulma-field label="Your password"><bulma-input type="password" name="password" autocomplete="current-password" /></bulma-field>
+                        </if>
+                        <button type="submit" class="button is-primary is-small" data-busy="Saving…">Save the limits</button>
+                        <p class="help mt-3">A lower limit than what's already there removes nothing: it only stops new uploads until there's room again. The limits are kept in each site's <code>storage/config.php</code> (<code>'storage_limit'</code>, in bytes).</p>
+                    </form>
+                </bulma-box>
+            </if>
+        </div>
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">The server's disk</bulma-subtitle>
+                <if cond="{disk}">
+                    <progress class="progress mb-2" class:is-danger="{disk[low]}" value="{disk[percent]}" max="100">{disk[percent]}%</progress>
+                    <p><strong>{disk[free]}</strong> free<if cond="{disk[total]}"> of {disk[total]}</if>.</p>
+                    <if cond="{disk[low]}"><p class="xp-danger-text mt-2">Under 1 GB free. Uploads stop when it gets down to 64 MB.</p></if>
+                <else />
+                    <p class="xp-muted-text">PHP can't see the disk's size on this server.</p>
+                </if>
+                <p class="help mt-3">Whatever the limits say, an upload is refused when it would leave the disk with under 64 MB free, so the database and the server keep room to work.</p>
+            </bulma-box>
+            <if cond="{isSub}"><else />
+                <bulma-box>
+                    <bulma-subtitle size="6">Changes</bulma-subtitle>
+                    <foreach collection="{log}" as="entry">
+                        <p class="is-size-7 mb-2"><strong>{entry[when]}</strong> · {entry[who]}<br><span class="xp-muted-text">{entry[detail]}</span></p>
+                    <else />
+                        <p class="is-size-7 xp-muted-text">None yet.</p>
+                    </foreach>
+                </bulma-box>
+            </if>
+        </div>
+    </div>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>
