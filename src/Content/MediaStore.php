@@ -48,12 +48,13 @@ final class MediaStore
     }
 
     /**
-     * Saves one uploaded file ($_FILES-style array).
+     * Saves one uploaded file ($_FILES-style array). A large image also gets its smaller copies (Images::Variants)
+     * unless $options['variants'] is false, and is optimised first when $options['optimise'] holds Images::Options.
      *
-     * @return array{path: string, name: string, mime: string, size: int, width: ?int, height: ?int}
+     * @return array{path: string, name: string, mime: string, size: int, width: ?int, height: ?int, variants: ?string}
      * @throws \RuntimeException with a message fit for the user.
      */
-    public function Store(array $file): array
+    public function Store(array $file, array $options = []): array
     {
         $name = basename((string)($file['name'] ?? 'file'));
         $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
@@ -88,8 +89,73 @@ final class MediaStore
             throw new \RuntimeException("“{$name}” couldn't be saved. Make public/uploads writable by the web server.");
         @chmod($target, 0644);
         $this->quota?->Added((int)filesize($target));
+        $stored = ['path' => $relative, 'name' => $name, 'mime' => $mime, 'size' => (int)filesize($target), 'width' => $width ? (int)$width : null, 'height' => $height ? (int)$height : null, 'variants' => null];
 
-        return ['path' => $relative, 'name' => $name, 'mime' => $mime, 'size' => filesize($target), 'width' => $width ? (int)$width : null, 'height' => $height ? (int)$height : null];
+        if (is_array($options['optimise'] ?? null) && Images::CanRead($mime))
+            $stored = $this->Optimised($stored, $options['optimise']) ?? $stored;
+        if (($options['variants'] ?? true) && str_starts_with($stored['mime'], 'image/'))
+            $stored['variants'] = $this->MakeVariants($stored['path'], $stored['mime']);
+        return $stored;
+    }
+
+    /**
+     * Smaller copies of an image already in the uploads folder (JSON for media.variants, null when it needs none).
+     * Each one has to fit the storage limits; one that doesn't is skipped.
+     */
+    public function MakeVariants(string $path, string $mime): ?string
+    {
+        $variants = Images::Variants($this->directory, $path, $mime, function (int $bytes, string $file): bool {
+            try
+            {
+                $this->quota?->Check($bytes, basename($file));
+            }
+            catch (\RuntimeException)
+            {
+                return false;
+            }
+            $this->quota?->Added($bytes);
+            return true;
+        });
+        return $variants === [] ? null : json_encode($variants, JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Optimises a stored file (Images::Optimise with Images::Options). Returns its new path/mime/size/width/height
+     * (+ the old path in 'replaced' when it got a new name; that file is removed), or null when nothing changed.
+     */
+    public function Optimised(array $stored, array $options): ?array
+    {
+        $options = Images::Options($options);
+        $before = (int)@filesize("$this->directory/{$stored['path']}");
+        $result = Images::Optimise($this->directory, $stored['path'], $stored['mime'], $options['format'], $options['quality'], $options['max']);
+        if ($result === null || !$result['smaller'])
+            return null;
+        $this->quota?->Removed($before);
+        $this->quota?->Added($result['size']);
+        $replaced = null;
+        if ($result['path'] !== $stored['path'])
+        {
+            $replaced = $stored['path'];
+            $old = "$this->directory/{$stored['path']}";
+            if (is_file($old))
+                @unlink($old);
+        }
+        return ['path' => $result['path'], 'mime' => $result['mime'], 'size' => $result['size'], 'width' => $result['width'], 'height' => $result['height'], 'replaced' => $replaced] + $stored;
+    }
+
+    /** Removes a media row's file and its smaller copies. */
+    public function RemoveMedia(array $row): void
+    {
+        $this->Remove($row['path']);
+        foreach (Images::Paths($row['variants'] ?? null) as $variant)
+            $this->Remove($variant);
+    }
+
+    /** Removes the smaller copies only (before making new ones). */
+    public function RemoveVariants(?string $variants): void
+    {
+        foreach (Images::Paths($variants) as $variant)
+            $this->Remove($variant);
     }
 
     public function Remove(string $path): void

@@ -19,6 +19,27 @@
                         <bulma-input type="number" name="per_page" value="{form[per_page]}" min="1" max="100" required />
                     </bulma-field>
                 </bulma-box>
+                <if cond="{canOptimise}">
+                    <bulma-box>
+                        <bulma-subtitle size="5">Images</bulma-subtitle>
+                        <p class="help mb-3">Large images always get smaller copies (a thumbnail, a size for pages) that the site sends to phones and small screens. The original stays as uploaded unless you optimise it, here for every new image or in Media for the ones already there.</p>
+                        <label class="checkbox mb-3"><if cond="{optimiseOn}"><input type="checkbox" name="optimise_on" value="1" checked><else /><input type="checkbox" name="optimise_on" value="1"></if>
+                            <strong>Optimise new images</strong> as they're uploaded</label>
+                        <div class="columns is-variable is-2">
+                            <div class="column"><div class="field"><label class="label is-small" for="optimise-format">Format</label>
+                                <div class="select is-small is-fullwidth"><select id="optimise-format" name="optimise_format">
+                                    <foreach collection="{optimiseFormats}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[text]}</option><else /><option value="{choice[value]}">{choice[text]}</option></if></foreach>
+                                </select></div></div></div>
+                            <div class="column"><div class="field"><label class="label is-small" for="optimise-max">No wider than</label>
+                                <div class="select is-small is-fullwidth"><select id="optimise-max" name="optimise_max">
+                                    <foreach collection="{optimiseWidths}" as="choice"><if cond="{choice[selected]}"><option value="{choice[value]}" selected>{choice[text]}</option><else /><option value="{choice[value]}">{choice[text]}</option></if></foreach>
+                                </select></div></div></div>
+                            <div class="column is-3"><div class="field"><label class="label is-small" for="optimise-quality">Quality</label>
+                                <input class="input is-small" id="optimise-quality" type="number" name="optimise_quality" min="40" max="95" value="{optimiseQuality}"></div></div>
+                        </div>
+                        <p class="help">Quality is for JPEG and WebP (75–85 looks like the original for photos). Optimising drops a photo's hidden details (camera, place). Animated GIFs are left as they are.</p>
+                    </bulma-box>
+                </if>
             </bulma-column>
             <bulma-column size="half">
                 <bulma-box>

@@ -268,6 +268,24 @@ PHP's default upload limit is 2 MB, too small for most photos. xepress raises it
 and `post_max_size` in your `php.ini` (on Ubuntu: `/etc/php/8.3/apache2/php.ini`) and restart the web server.
 
 
+### Thumbnails and optimising images
+
+Large images get smaller copies when they're uploaded: a **thumbnail** (fits 480 px) and a **medium** one (fits
+1600 px), saved next to the original as `<name>-thumb.webp` / `<name>-medium.webp` (JPEG when PHP's GD has no WebP).
+A copy is only kept when it's lighter than the original and fits the storage limit; small images, animated GIFs and
+images too big for PHP's memory get none. The library and the pickers show the thumbnails, and the site draws covers,
+theme images, image blocks and pictures in articles and pages with `srcset`, so each visitor's browser downloads the
+smallest one that's sharp enough (the stored text never changes). Images uploaded before this have none: run
+
+```bash
+sudo -u www-data php bin/xepress media thumbnails
+```
+
+once (or **Make thumbnails** in Admin → Tools). In the media library, **Optimise** (one image, or several picked)
+re-saves images lighter: keep the format or turn them into JPEG, WebP or PNG, set the quality, and shrink them to a
+maximum width. A format change gives the file a new name, and articles, pages and settings that showed the old one are
+updated. **Settings → Images** can do the same to every new upload. It needs PHP's GD extension.
+
 ### Storage limit
 
 Uploaded files (the media library, its bin and profile pictures) are what grows. Set a limit so the site, or all the

@@ -33,6 +33,7 @@ final class SiteController
         private readonly ?Registry $plugins = null,
         private readonly ?CategoryRepository $categories = null,
         private readonly Visibility $viewer = new Visibility(Roles::OWNER),
+        private readonly ?\Xepress\Repository\MediaRepository $media = null,
     ) {}
 
     /** Draws the contact form (ContactController::FormHtml), put after the text of the page in setting `contact_page`. */
@@ -44,6 +45,8 @@ final class SiteController
      */
     private function Body(Request $request, string $html, string $type, int $id, string $url): string
     {
+        if ($this->media !== null)
+            $html = \Xepress\Content\Responsive::Images($html, $request, $this->media);
         if ($this->plugins === null)
             return $html;
         $components = $this->theme->Components($this->Theme($request), $request);

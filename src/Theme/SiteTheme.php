@@ -206,6 +206,8 @@ final class SiteTheme
                 $image = $this->Image((int)$value, $request);
                 $vars[$field['key']] = $image['url'] ?? '';
                 $vars[$field['key'] . '_alt'] ??= $image['alt'] ?? '';
+                $vars[$field['key'] . '_thumb'] ??= $image['thumb'] ?? '';
+                $vars[$field['key'] . '_srcset'] ??= $image['srcset'] ?? '';
             }
             elseif ($field['type'] === 'font')
                 $vars[$field['key']] = Fields::FontStack((string)$value);
@@ -485,7 +487,8 @@ final class SiteTheme
         $row = $this->media->Find($id);
         if ($row === null || !str_starts_with($row['mime'], 'image/'))
             return null;
-        return ['url' => Present::UploadUrl($row['path'], $request), 'alt' => $row['alt'], 'width' => $row['width'] === null ? null : (int)$row['width'], 'height' => $row['height'] === null ? null : (int)$row['height']];
+        return ['url' => Present::UploadUrl($row['path'], $request), 'alt' => $row['alt'], 'width' => $row['width'] === null ? null : (int)$row['width'], 'height' => $row['height'] === null ? null : (int)$row['height']]
+            + Present::Sizes($row['path'], $row['variants'] ?? null, $row['width'] === null ? null : (int)$row['width'], $request);
     }
 
     // endregion

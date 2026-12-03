@@ -1,6 +1,6 @@
 <article class="card" class:has-cover="{article[cover]}">
     <if cond="{article[cover]}">
-        <a class="card-cover" href="{article[url]}"><img src="{article[cover][url]}" alt="{article[cover][alt]}" loading="lazy"></a>
+        <a class="card-cover" href="{article[url]}"><img src="{article[cover][thumb]}" srcset="{article[cover][srcset]}" sizes="(max-width: 700px) 100vw, 400px" alt="{article[cover][alt]}" loading="lazy"></a>
     </if>
     <div class="card-body">
         <h2 class="card-title"><a href="{article[url]}">{article[title]}</a></h2>

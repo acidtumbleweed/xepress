@@ -72,9 +72,16 @@ Every setting has a `key` (lower-case, digits, `_`), a `label`, a `type`, and op
 | `select` | a list; `"options": {"value": "Label"}` | the value | |
 | `toggle` | a checkbox | true / false | |
 | `number` | a slider; `min`, `max`, `step`, `unit` (`px`, `rem`, `%`...) | the number | `--theme-key: 17px` |
-| `image` | a picture from the media library | its URL (and `{theme[key_alt]}`) | |
+| `image` | a picture from the media library | its URL (and `{theme[key_alt]}`, `{theme[key_thumb]}`, `{theme[key_srcset]}`) | |
 | `font` | one of [the built-in font stacks](../../src/Theme/Fields.php) | the font stack | `--theme-key` |
 | `categories` | checkboxes of the site's categories (kept by slug; a default is a list or `"a, b"`) | a list of `{name, slug, url}`, the ones that exist | |
+
+**Pictures:** large library images have smaller copies. Wherever a template gets an image (`cover`, a block's
+`image`), `thumb` is the URL of a copy about 480 px wide (for cards and lists), `medium` about 1600 px, and `srcset` +
+`sizes` let the browser pick: `<img src="{article[cover][url]}" srcset="{article[cover][srcset]}"
+sizes="{article[cover][sizes]}" …>` (write your own `sizes` when the picture is shown smaller than the page, like
+`sizes="(max-width: 700px) 100vw, 400px"` on a card). Without copies they're the image itself and an empty `srcset`.
+Pictures inside article and page text get `srcset` and `loading="lazy"` by themselves.
 
 The keys `name`, `slug`, `version`, `assets`, `style` and `settings` are reserved: templates get them as the theme's
 name, id, version, the URL of `assets/`, and `{theme[style]}`. Print `{theme[style]}` in your `<head>`: it's a
@@ -136,7 +143,7 @@ built-in themes have a setting (`account`: menu, links or off) for the one in th
 
 | component | variables |
 |---|---|
-| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, or empty), `category` (`name`, `slug`, `url`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
+| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, `thumb`, `medium`, `srcset`, `sizes`, or empty), `category` (`name`, `slug`, `url`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
 | `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`; in the article's category when it has one), `hasNeighbours` |
 | `page` | `content`: `title`, `description`, `body` (HTML), `hasBody`, `feed` (true for an article feed), `url`, `editUrl`, `updated`; for a feed also `articles` and `pagination`, as on `home` |
 | `page`, for a category | A category's page (`/category/<slug>`) is drawn with `page` too, as a feed: `content[title]` is its name, `content[description]` its description, `content[body]` its sub-categories as `ul.category-children` links, `content[isCategory]` is true, `content[category]` (`name`, `slug`, `url`), and `content[parentName]` / `content[parentUrl]` the category it's in (empty for a top-level one). `{page}` is `page`. |
@@ -149,7 +156,7 @@ built-in themes have a setting (`account`: menu, links or off) for the one in th
 (`views/site-components/block.html`): a `<section class="block block-TYPE">` with an optional `<h2 class="block-title">`.
 Style those classes, or ship `overrides/block.html` (or `overrides/region.html`) to draw them your own way: every
 block has `id`, `type`, `title`, `html`, `text`, `items` (`label`, `url`, `active`, `date`, `datetime`), `image`
-(`url`, `alt`, `width`, `height`), `caption`, `link`, `label`, `url`, `wide`, `style`, `dates` and `articles`.
+(`url`, `alt`, `width`, `height`, `thumb`, `medium`, `srcset`, `sizes`), `caption`, `link`, `label`, `url`, `wide`, `style`, `dates` and `articles`.
 
 | type | fields | markup |
 |---|---|---|

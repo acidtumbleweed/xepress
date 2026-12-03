@@ -9,10 +9,47 @@ final class MediaRepository
 {
     public function __construct(private readonly Database $db) {}
 
-    public function Add(string $path, string $originalName, string $mime, int $size, ?int $width, ?int $height, ?int $folder = null, ?int $uploadedBy = null): int
+    public function Add(string $path, string $originalName, string $mime, int $size, ?int $width, ?int $height, ?int $folder = null, ?int $uploadedBy = null, ?string $variants = null): int
     {
-        return $this->db->Insert('INSERT INTO media (path, original_name, mime, size, width, height, alt, created_at, folder_id, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [$path, $originalName, $mime, $size, $width, $height, pathinfo($originalName, PATHINFO_FILENAME), Clock::Now(), $folder, $uploadedBy]);
+        return $this->db->Insert('INSERT INTO media (path, original_name, mime, size, width, height, alt, created_at, folder_id, uploaded_by, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$path, $originalName, $mime, $size, $width, $height, pathinfo($originalName, PATHINFO_FILENAME), Clock::Now(), $folder, $uploadedBy, $variants]);
+    }
+
+    /** An image's smaller copies (JSON, see Images::Variants; null = none). */
+    public function SetVariants(int $id, ?string $variants): void
+    {
+        $this->db->Run('UPDATE media SET variants = ? WHERE id = ?', [$variants, $id]);
+    }
+
+    /** After optimising: the file's new path, type, size and dimensions (and copies). */
+    public function Replace(int $id, string $path, string $mime, int $size, ?int $width, ?int $height, ?string $variants): void
+    {
+        $this->db->Run('UPDATE media SET path = ?, mime = ?, size = ?, width = ?, height = ?, variants = ? WHERE id = ?', [$path, $mime, $size, $width, $height, $variants, $id]);
+    }
+
+    /**
+     * A file got a new name (optimised into another format): links to it in articles, pages and settings (a theme's
+     * CSS, layout HTML) follow. Paths are made of [a-z0-9-/.], so the stored HTML has them as they are.
+     */
+    public function RewriteReferences(string $old, string $new): void
+    {
+        foreach (['articles' => 'body_html', 'pages' => 'body_html', 'settings' => 'value'] as $table => $column)
+            $this->db->Run("UPDATE $table SET $column = REPLACE($column, ?, ?) WHERE $column LIKE ?", ["/uploads/$old", "/uploads/$new", '%/uploads/' . $old . '%']);
+    }
+
+    /** Images (not in the bin) without smaller copies, for "media thumbnails". @return array<int, array> */
+    public function WithoutVariants(): array
+    {
+        return $this->db->All("SELECT * FROM media WHERE deleted_at IS NULL AND variants IS NULL AND mime IN ('image/jpeg', 'image/png', 'image/webp', 'image/gif') ORDER BY id");
+    }
+
+    /** Live images whose path is one of $paths: path => row (for srcset in pages). @return array<string, array> */
+    public function ByPaths(array $paths): array
+    {
+        if ($paths === [])
+            return [];
+        $rows = $this->db->All('SELECT path, width, height, variants FROM media WHERE deleted_at IS NULL AND variants IS NOT NULL AND path IN (' . implode(', ', array_fill(0, count($paths), '?')) . ')', array_values($paths));
+        return array_column($rows, null, 'path');
     }
 
     /**

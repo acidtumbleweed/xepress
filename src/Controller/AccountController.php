@@ -239,7 +239,7 @@ final class AccountController
             {
                 try
                 {
-                    $avatar = $this->store->Store($file);
+                    $avatar = $this->store->Store($file, ['variants' => false]);
                     if (!str_starts_with($avatar['mime'], 'image/'))
                     {
                         $this->store->Remove($avatar['path']);
