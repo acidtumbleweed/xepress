@@ -190,7 +190,7 @@ final class Themes
                 self::Remove($temporary);
                 throw new ThemeException(self::Readable($e->getMessage(), $theme), 0, $e);
             }
-            file_put_contents("$temporary/theme.stamp", substr(sha1($theme->slug . microtime() . random_bytes(4)), 0, 12));
+            file_put_contents("$temporary/theme.stamp", self::Stamp($temporary, $theme->directory));
 
             // Swap the new build in.
             $target = $this->BuildDirectory($theme->slug);
@@ -217,6 +217,29 @@ final class Themes
             @file_put_contents($errorFile, $e->getMessage());
             throw $e;
         }
+    }
+
+    /**
+     * The asset version of a build: a hash of what was compiled and of the theme's own files (theme.json, components,
+     * assets), so it changes exactly when something a browser may have cached changes. The same theme built on two
+     * machines gets the same stamp (a deploy doesn't re-upload it, browsers keep their copies).
+     */
+    public static function Stamp(string $build, string $themeDirectory): string
+    {
+        $hash = hash_init('sha1');
+        foreach (['build' => $build, 'theme' => $themeDirectory] as $label => $dir)
+        {
+            if (!is_dir($dir))
+                continue;
+            $files = [];
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS)) as $file)
+                if ($file->isFile() && $file->getFilename() !== 'theme.stamp')
+                    $files[] = str_replace('\\', '/', substr($file->getPathname(), strlen($dir) + 1));
+            sort($files, SORT_STRING);
+            foreach ($files as $path)
+                hash_update($hash, "$label/$path\0" . sha1_file("$dir/$path") . "\n");
+        }
+        return substr(hash_final($hash), 0, 12);
     }
 
     /**

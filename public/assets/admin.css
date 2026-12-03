@@ -362,3 +362,7 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 @media (min-width: 1024px) and (max-width: 1180px) {
     .admin-nav .navbar-start .navbar-item { font-size: .9rem; padding-left: .4rem; padding-right: .4rem; }
 }
+
+/* Admin → Tools → Updates: release notes as written (plain text, kept line breaks). */
+.update-notes { white-space: pre-line; max-height: 18rem; overflow: auto; font-size: .9rem; padding: .75rem 1rem; border-radius: var(--bulma-radius);
+    background: var(--bulma-scheme-main-bis); border: 1px solid var(--bulma-border-weak); }

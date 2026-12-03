@@ -18,7 +18,7 @@ final class AdminLog
         'code.refused' => 'Code change refused',
         'plugin.install' => 'Installed a plugin', 'plugin.enable' => 'Switched a plugin on', 'plugin.disable' => 'Switched a plugin off',
         'plugin.delete' => 'Deleted a plugin', 'plugin.settings' => 'Changed a plugin\'s settings',
-        'content.import' => 'Imported content',
+        'content.import' => 'Imported content', 'site.update' => 'Updated xepress',
     ];
 
     public function __construct(private readonly Database $db) {}

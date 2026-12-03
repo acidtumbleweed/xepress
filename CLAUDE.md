@@ -98,5 +98,14 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `LAST`), deletes only files from that manifest, never anything `ServerOwned` (storage/, public/uploads/). Targets in
   the gitignored deploy.json; FTP password only from the environment or a prompt. Remotes: `FtpRemote` (FTPS by
   default), `FolderRemote` (tests). Keep DeployTest green.
+- **Updates** (`src/Update/`, `UpdatesController`, Admin → Tools → Updates, capability `updates` = owner; CLI
+  `update check|apply`): `Updater` reads the latest GitHub release (`Config::UpdateSource`, cached in
+  storage/update-check.json, which the menu's "(update)" reads without calling out), downloads `xepress-<v>.zip` +
+  `.zip.sig`, `Release::Verify` against `ReleaseKeys::KEYS` (Ed25519 over "xepress release\n<v>\n<sha256>\n"; version
+  inside the signature), unpacks clean paths only, checks `Config::VERSION` inside, backs up replaced files to
+  storage/backups/, applies with `Deployer` + `FolderRemote` on the site's own root, then a NEW request runs `Finish`
+  (build). The site's version IS `Config::VERSION`. Refused on a git checkout, unwritable code, `'updates' => false`,
+  no keys. Releases: `bin/deploy release-key` (once), `bin/deploy release <v>` from tag v<v>. Logged `site.update`.
+  Keep UpdateTest green.
 - Server: README "Install on a server". The web server needs write access to storage/, public/uploads/, public/plugins/ and build/
   (group www-data); run CLI commands on servers as `sudo -u www-data php bin/xepress ...`.

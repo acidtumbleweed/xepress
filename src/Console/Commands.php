@@ -50,6 +50,10 @@ final class Commands
                 'summary' => 'Fold the pending patches into a new baseline, right before merging to main. Developers only.'],
             'content import' => ['title' => 'Import content', 'web' => false, 'confirm' => null, 'note' => 'Takes a file: use Import content on this page.',
                 'summary' => 'Import a content file (.json, .zip or a pack in content/): pages, articles, categories, media, menu, settings. --dry-run shows what it would do; --update replaces pages and articles with the same address.'],
+            'update check' => ['title' => 'Check for updates', 'web' => false, 'confirm' => null, 'note' => 'Use Updates on this page.',
+                'summary' => 'Is a newer xepress release out.'],
+            'update apply' => ['title' => 'Update xepress', 'web' => false, 'confirm' => null, 'note' => 'Use Updates on this page.',
+                'summary' => 'Download the latest signed release and install it over this copy.'],
             'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
                 'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
@@ -88,6 +92,8 @@ final class Commands
                 'schema cut' => $this->SchemaCut($out),
                 'content import' => $this->ContentImport($args, $out),
                 'content export' => $this->ContentExport($args, $out),
+                'update check' => $this->UpdateCheck($out),
+                'update apply' => $this->UpdateApply($out),
                 default => throw new \InvalidArgumentException("Unknown command \"$name\"."),
             };
         }
@@ -99,6 +105,44 @@ final class Commands
     }
 
     // region Commands
+
+    private function UpdateCheck(callable $out): int
+    {
+        $updater = \Xepress\Update\Updater::For($this->config);
+        $check = $updater->Check(true);
+        $out('This copy:  xepress ' . $updater->Current());
+        if ($check['error'])
+        {
+            $out('Latest:     unknown (' . $check['error'] . ')');
+            return 1;
+        }
+        $release = $check['release'];
+        $out('Latest:     xepress ' . $release['version'] . ($release['published_at'] ? " ({$release['published_at']})" : ''));
+        if (!$updater->Newer($release))
+            $out('Up to date.');
+        else
+            $out(($blocker = $updater->Blocker()) ? "Can't update this copy itself: $blocker" : 'Install it with: php bin/xepress update apply');
+        return 0;
+    }
+
+    private function UpdateApply(callable $out): int
+    {
+        $updater = \Xepress\Update\Updater::For($this->config);
+        $check = $updater->Check(true);
+        if ($check['error'])
+        {
+            $out($check['error']);
+            return 1;
+        }
+        if (!$updater->Newer($check['release']))
+        {
+            $out('Up to date (xepress ' . $updater->Current() . ').');
+            return 0;
+        }
+        $updater->Apply($check['release'], $out);
+        $out('Now run: php bin/xepress build   (the database updates itself on the next visit)');
+        return 0;
+    }
 
     private function Build(callable $out): int
     {

@@ -57,6 +57,25 @@ final class Config
         return (bool)($this->installation['plugin_code'] ?? true);
     }
 
+    /**
+     * Whether the owner can update xepress from the admin (Admin → Tools → Updates; only signed releases). On unless
+     * storage/config.php says 'updates' => false (or XEPRESS_UPDATES=0). Not an admin setting either.
+     */
+    public function Updates(): bool
+    {
+        $env = getenv('XEPRESS_UPDATES');
+        if ($env !== false && $env !== '')
+            return !in_array(strtolower($env), ['0', 'false', 'off', 'no'], true);
+        return (bool)($this->installation['updates'] ?? true);
+    }
+
+    /** Where updates are looked for: a GitHub "latest release" API address ('update_source' in storage/config.php). */
+    public function UpdateSource(): string
+    {
+        $source = (string)($this->installation['update_source'] ?? '');
+        return str_starts_with($source, 'https://') ? $source : \Xepress\Update\Updater::SOURCE;
+    }
+
     /** True when no plugin loads at all: XEPRESS_SAFE_MODE=1 or 'safe_mode' => true in storage/config.php. */
     public function SafeMode(): bool
     {

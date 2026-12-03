@@ -147,6 +147,31 @@ final class RolesTest extends TestCase
         $this->assertNotNull($this->Database()->Value('SELECT id FROM media WHERE id = ?', [$avas]), 'authors can\'t empty the bin');
     }
 
+    public function testOnlyTheOwnerUpdatesXepress(): void
+    {
+        \Xepress\Plugin\Http::$transport = fn() => ['status' => 404, 'body' => '{}'];
+        try
+        {
+            $this->SignInAsOwner();
+            $this->assertStringContainsString('Updates…', self::Text($this->Get('/admin/tools')));
+            $page = self::Text($this->Get('/admin/tools/updates'));
+            $this->assertStringContainsString('This site runs xepress ' . \Xepress\Config::VERSION, $page);
+            $this->assertStringContainsString('No release has been published yet.', $page);
+            // This test runs from a git checkout, which updates with git.
+            $this->assertStringContainsString('git checkout', $page);
+
+            $this->Person('Adi Admin', Roles::ADMIN);
+            $this->SignInAs('Adi Admin');
+            $this->assertStringNotContainsString('Updates…', self::Text($this->Get('/admin/tools')));
+            $this->assertSame(403, $this->Get('/admin/tools/updates')->status);
+            $this->assertSame(403, $this->Post('/admin/tools/updates/apply', ['version' => '9.9.9'])->status);
+        }
+        finally
+        {
+            \Xepress\Plugin\Http::$transport = null;
+        }
+    }
+
     public function testPeopleAdmin(): void
     {
         $member = $this->Person('Mel Member', Roles::MEMBER);

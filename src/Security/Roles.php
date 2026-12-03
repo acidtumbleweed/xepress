@@ -58,6 +58,7 @@ final class Roles
         'messages' => self::ADMIN,               // contact-form messages, answering them
         'mail.templates' => self::ADMIN,         // how the site's emails look and what they say
         'mail.server' => self::OWNER,            // the mail server and sender addresses (storage/config.php)
+        'updates' => self::OWNER,                // update xepress itself (signed releases)
     ];
 
     /**
@@ -76,6 +77,7 @@ final class Roles
         '/admin/confirm' => 'appearance',
         '/admin/plugins' => 'plugins',
         '/admin/tools' => 'tools',
+        '/admin/tools/updates' => 'updates',
         '/admin/settings' => 'site',
         '/admin/users' => 'users',
         '/admin/messages' => 'messages',

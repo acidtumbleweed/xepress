@@ -1,0 +1,64 @@
+<admin-layout title="Updates">
+    <div class="page-head">
+        <bulma-title size="3">Updates</bulma-title>
+        <a class="button is-small" href="{toolsUrl}">← Tools</a>
+    </div>
+    <p class="mb-5 xp-muted-text">New versions of xepress come as signed releases. Updating replaces xepress's own files; your database, settings, media, and the themes and plugins you added stay as they are.</p>
+
+    <div class="columns">
+        <div class="column is-7">
+            <bulma-box>
+                <div class="page-head mb-3">
+                    <bulma-subtitle size="5">This site runs xepress {current}</bulma-subtitle>
+                    <form method="post" action="{checkAction}">
+                        <csrf-field />
+                        <button type="submit" class="button is-small" data-busy="Checking…">Check now</button>
+                    </form>
+                </div>
+                <if cond="{error}">
+                    <p class="has-text-danger">{error}</p>
+                <elseif cond="{newer}" />
+                    <p class="mb-2"><strong>{release[name]}</strong> is out<if cond="{release[published_at]}"> ({release[published_at]})</if>.</p>
+                    <if cond="{release[notes]}"><div class="update-notes mb-3">{release[notes]}</div></if>
+                    <if cond="{release[url]}"><p class="is-size-7 mb-3"><a href="{release[url]}" target="_blank" rel="noopener">The release on GitHub ↗</a></p></if>
+                <else />
+                    <p>You're up to date.</p>
+                </if>
+                <p class="is-size-7 xp-muted-text mt-3">Last checked {checkedAt}.</p>
+            </bulma-box>
+        </div>
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">Update</bulma-subtitle>
+                <if cond="{canApply}">
+                    <if cond="{newer}">
+                        <form method="post" action="{applyAction}" data-confirm="Update xepress to {release[version]} now? Visitors may see an error for a few seconds while the files change.">
+                            <csrf-field />
+                            <input type="hidden" name="version" value="{release[version]}">
+                            <if cond="{confirmed}"><else />
+                                <bulma-field label="Your password" help="Updating changes the site's code, so it needs your password."><bulma-input type="password" name="password" autocomplete="current-password" required /></bulma-field>
+                            </if>
+                            <button type="submit" class="button is-primary" data-busy="Updating… (a minute or so)">Update to {release[version]}</button>
+                        </form>
+                        <p class="help mt-3">The release's signature is checked before anything changes, and the files it replaces are saved in <code>storage/backups/</code> first. Back up the site (hPanel's backups, or <code>storage/</code> and <code>public/uploads/</code>) before big updates.</p>
+                    <else />
+                        <p class="xp-muted-text">Nothing to install.</p>
+                    </if>
+                <else />
+                    <p class="mb-2">This site can't update itself from here:</p>
+                    <p class="xp-muted-text">{blocker}</p>
+                </if>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="6">Earlier updates</bulma-subtitle>
+                <foreach collection="{log}" as="entry">
+                    <p class="is-size-7 mb-2"><strong>{entry[when]}</strong> · {entry[who]}<br><span class="xp-muted-text">{entry[detail]}</span></p>
+                <else />
+                    <p class="is-size-7 xp-muted-text">None yet.</p>
+                </foreach>
+            </bulma-box>
+        </div>
+    </div>
+
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

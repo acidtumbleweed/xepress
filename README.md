@@ -230,6 +230,8 @@ since the last deploy. Uncommitted changes never go up.
 4. **Updates** are the same command after a `git pull` (or your own commits). Only changed files go up, each one
    uploaded under a temporary name and then swapped in, so visitors never get half a file; files that left xepress are
    deleted. The database updates itself on the next visit (after a backup to `storage/backups/`).
+   Once xepress publishes signed releases, a site can also update itself: Admin → Tools → **Updates** (see
+   [Updating](#updating)); both ways keep the same list of files, so you can mix them.
 
 What was uploaded is listed on the server in `storage/deploy-manifest.json` (refused to visitors, like all of
 `storage/`). A deploy only ever deletes files from that list, and never touches `storage/` (database, `config.php`,
@@ -259,6 +261,24 @@ PHP's default upload limit is 2 MB, too small for most photos. xepress raises it
 and `post_max_size` in your `php.ini` (on Ubuntu: `/etc/php/8.3/apache2/php.ini`) and restart the web server.
 
 ### Updating
+
+There are three ways, depending on how the site was put on the server.
+
+**From the admin** (sites installed from a release, a .zip or `bin/deploy`, where PHP may write the code: shared
+hosting like Hostinger). The owner opens Admin → Tools → **Updates**: it shows the version the site runs and the
+latest release, with its notes, and **Update to …** installs it after your password. The site downloads the release,
+checks its signature (only releases signed with a key listed in `src/Update/ReleaseKeys.php` are installed, so a
+tampered download, or someone else's, is refused), saves the files it replaces in `storage/backups/`, replaces
+xepress's own files and removes the ones that left it, then rebuilds. Your database (it updates itself), settings,
+media, and the themes and plugins you added are never touched. When a newer release is out, the owner sees
+*Tools (update)* in the admin menu (the site asks at most twice a day, when the owner opens Updates). From a shell:
+`php bin/xepress update check` / `update apply`. To switch updating off, add `'updates' => false,` to
+`storage/config.php`. A site that's a git checkout, or whose code PHP can't write (a server set up as above, where
+your account owns the code), says so and points here instead.
+
+**With bin/deploy** from your computer (see *Without SSH: deploy over FTP*): `git pull`, then `php bin/deploy <target>`.
+
+**With git** on the server:
 
 ```bash
 cd /var/www/html/xepress
@@ -343,6 +363,7 @@ plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, asse
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
 plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Deploy/               bin/deploy: the package of a commit, the FTP/folder targets, the incremental upload
+src/Update/               updating a site from the admin: release signatures (Ed25519), the release feed, installing
 src/Plugin/               the plugin system: loading, the API plugins get, packages, the HTTP client
 storage/                  created by the installer: database, config, backups/, themes/ (never web-readable)
 public/uploads/           media library files, by year/month (PHP is disabled here)
@@ -401,6 +422,31 @@ HTML sanitizing, uploads (including disguised and SVG files being refused), the 
 themes (customizing, layouts, editing, broken templates, copies, previews, assets), theme `.zip` submissions
 (including PHP and other files being refused), Tools, and the database schema (fresh installs, adopting 0.1
 databases, catching up through the archive, cutting a baseline).
+
+### Making a release
+
+Releases are what sites install from Admin → Tools → Updates. Once, make the signing key:
+
+```bash
+php bin/deploy release-key
+```
+
+It keeps the secret half in `~/.xepress/release-signing.key` (or `XEPRESS_RELEASE_KEY_FILE`) and adds the public half
+to `src/Update/ReleaseKeys.php`: commit that. Back the key file up privately: sites only accept releases signed with a
+key they already list, so losing it means sites must be updated by hand once (to a version listing a new key), and
+anyone who has it can sign releases. Then, for each release: set `Config::VERSION` (`src/Config.php`), commit, tag
+`v<version>`, push, and build the signed package:
+
+```bash
+php bin/deploy release 0.2.0
+```
+
+```bash
+gh release create v0.2.0 dist/xepress-0.2.0.zip dist/xepress-0.2.0.zip.sig --title "xepress 0.2.0" --notes-file NOTES.md
+```
+
+The notes are shown to owners on the Updates page (as plain text). Sites follow GitHub's *latest* release, so mark
+test builds as pre-releases.
 
 ### Changing the database
 

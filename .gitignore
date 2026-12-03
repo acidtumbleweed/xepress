@@ -11,3 +11,4 @@
 /composer.local.json
 /composer.local.lock
 /deploy.json
+/dist/

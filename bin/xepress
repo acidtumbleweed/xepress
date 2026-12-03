@@ -14,6 +14,8 @@
  *   php bin/xepress schema cut             Fold the patches into a new baseline (right before merging to main)
  *   php bin/xepress content import <file>  Import a content file (.json, .zip, a folder, or a pack in content/); --dry-run first
  *   php bin/xepress content export [file]  Write the site's content to a .zip (or .json)
+ *   php bin/xepress update check           Is a newer xepress release out
+ *   php bin/xepress update apply           Install it (signed releases only; not on a git checkout)
  *
  * On a server, run them as the web server's user so the files they write stay writable by it:
  *   sudo -u www-data php bin/xepress schema upgrade
@@ -35,9 +37,9 @@ umask(0002);
 $args = array_slice($argv, 1);
 $name = $args[0] ?? 'help';
 $rest = array_slice($args, 1);
-if ($name === 'schema' || $name === 'content')
+if ($name === 'schema' || $name === 'content' || $name === 'update')
 {
-    $name = $name . ' ' . ($args[1] ?? ($name === 'schema' ? 'status' : 'help'));
+    $name = $name . ' ' . ($args[1] ?? match ($name) { 'schema' => 'status', 'update' => 'check', default => 'help' });
     $rest = array_slice($args, 2);
 }
 

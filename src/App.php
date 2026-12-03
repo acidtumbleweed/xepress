@@ -23,6 +23,8 @@ use Xepress\Controller\PluginController;
 use Xepress\Controller\PluginsController;
 use Xepress\Controller\SiteController;
 use Xepress\Controller\ToolsController;
+use Xepress\Controller\UpdatesController;
+use Xepress\Update\Updater;
 use Xepress\Controller\UsersController;
 use Xepress\Database\Database;
 use Xepress\Database\Schema;
@@ -162,6 +164,12 @@ final class App
                 if ($item['can'] === 'messages')
                     $item['text'] .= " ($new)";
         unset($item);
+        // The owner sees when a newer release is out (from the last check: this never calls out).
+        if ($auth->Can('updates') && Updater::For($this->config)->Available())
+            foreach ($menu as &$item)
+                if ($item['can'] === 'tools')
+                    $item['text'] .= ' (update)';
+        unset($item);
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
             ->Share('accountUrl', $request->Url('/account'));
         // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
@@ -197,6 +205,8 @@ final class App
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
         $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
+        $updater = Updater::For($this->config);
+        $updates = new UpdatesController($this->config, $updater, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
         $pluginDirectory = new PluginRepository($db);
@@ -323,6 +333,9 @@ final class App
             ->Post('/admin/plugins/{slug}/{page}', fn(array $p) => $pluginAdmin->Page($request, $p['slug'], $p['page']))
             ->Get('/admin/tools', fn() => $tools->Index($request))
             ->Post('/admin/tools', fn() => $tools->Run($request))
+            ->Get('/admin/tools/updates', fn() => $updates->Index($request))
+            ->Post('/admin/tools/updates/check', fn() => $updates->Check($request))
+            ->Post('/admin/tools/updates/apply', fn() => $updates->Apply($request))
             ->Get('/admin/tools/content', fn() => $content->Index($request))
             ->Post('/admin/tools/content/check', fn() => $content->Check($request))
             ->Post('/admin/tools/content/import', fn() => $content->Import($request))

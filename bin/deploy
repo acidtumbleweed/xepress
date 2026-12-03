@@ -10,6 +10,10 @@
  *   php bin/deploy <target>              Deploy: build a clean copy of a commit, upload what changed
  *   php bin/deploy zip [file.zip]        The same clean copy as one .zip (for a host's File Manager)
  *
+ * Releases (what sites install from Admin → Tools → Updates):
+ *   php bin/deploy release-key           Make the release signing key (once; its public half goes in src/Update/ReleaseKeys.php)
+ *   php bin/deploy release 1.2.0         Build and sign xepress-1.2.0.zip from the tag v1.2.0, into dist/
+ *
  * Options: --ref=<branch|tag|hash> (default HEAD: uncommitted changes are never deployed), --fresh (upload every file
  * again), --force (deploy into a folder that already holds other files), --rebuild (make the package again).
  * The FTP password comes from the environment variable XEPRESS_FTP_PASSWORD (or the target's "password_env"), else
@@ -23,6 +27,7 @@ use Xepress\Deploy\Deployer;
 use Xepress\Deploy\FolderRemote;
 use Xepress\Deploy\FtpRemote;
 use Xepress\Deploy\Package;
+use Xepress\Update\Release;
 
 if (PHP_SAPI !== 'cli')
     exit("Command line only.\n");
@@ -66,6 +71,12 @@ $package = function (string $ref, bool $rebuild) use ($root, $say, $options): ar
     $composer = getenv('XEPRESS_COMPOSER') ?: (is_string($options['composer'] ?? null) ? $options['composer'] : 'composer');
     $dir = sys_get_temp_dir() . '/xepress-deploy-' . substr($commit, 0, 12);
     return [$builder->Build($commit, $dir, $composer, $rebuild), $commit];
+};
+
+$releaseKeyFile = function (): string
+{
+    $home = getenv('HOME') ?: (getenv('USERPROFILE') ?: '.');
+    return getenv('XEPRESS_RELEASE_KEY_FILE') ?: "$home/.xepress/release-signing.key";
 };
 
 $password = function (array $target) use ($fail): string
@@ -131,6 +142,56 @@ try
             $file = $args[1] ?? getcwd() . '/xepress-' . substr($commit, 0, 10) . '.zip';
             $count = Package::Zip($dir, $file);
             $say("Wrote $file ($count files). Upload it to your web folder and extract it there (README: Without SSH).");
+            break;
+
+        case 'release-key':
+            $keyFile = $releaseKeyFile();
+            if (is_file($keyFile))
+                $fail("There's already a release key in $keyFile. Releases need the same key every time: keep using it.");
+            [$secret, $public] = Release::KeyPair();
+            @mkdir(dirname($keyFile), 0700, true);
+            file_put_contents($keyFile, $secret . "\n");
+            chmod($keyFile, 0600);
+            $keysFile = "$root/src/Update/ReleaseKeys.php";
+            $source = (string)file_get_contents($keysFile);
+            $source = preg_replace('/(public const KEYS = \[\n)/', "$1        '$public',\n", $source, 1, $count);
+            if ($count !== 1)
+                $fail("Couldn't add the key to $keysFile: add '$public' to KEYS by hand.");
+            file_put_contents($keysFile, $source);
+            $say("Wrote the secret key to $keyFile (only you can read it) and its public half to src/Update/ReleaseKeys.php.");
+            $say('Commit ReleaseKeys.php: sites trust releases signed with this key from the version that has it on.');
+            $say('Back the key file up somewhere safe and private. Without it you can\'t sign releases those sites accept;');
+            $say('anyone who has it can. Never commit it or put it on a server.');
+            break;
+
+        case 'release':
+            $version = ltrim((string)($args[1] ?? ''), 'v');
+            if (!preg_match(Release::VERSION_PATTERN, $version))
+                $fail('Usage: php bin/deploy release 1.2.0   (from the git tag v1.2.0)');
+            $keyFile = $releaseKeyFile();
+            if (!is_file($keyFile))
+                $fail("No release key in $keyFile: php bin/deploy release-key (once), or set XEPRESS_RELEASE_KEY_FILE.");
+            [$dir, $commit] = $package("v$version", isset($options['rebuild']));
+            if (!preg_match("/const VERSION = '" . preg_quote($version, '/') . "'/", (string)file_get_contents("$dir/src/Config.php")))
+                $fail("Config::VERSION at v$version isn't '$version': set it, commit, and tag that commit.");
+            $keys = (function (string $file): array {
+                preg_match_all("/'([A-Za-z0-9+\/=]{40,})'/", (string)file_get_contents($file), $m);
+                return $m[1];
+            })("$dir/src/Update/ReleaseKeys.php");
+            $secret = trim((string)file_get_contents($keyFile));
+            $public = base64_encode(sodium_crypto_sign_publickey_from_secretkey((string)base64_decode($secret, true)));
+            if (!in_array($public, $keys, true))
+                $fail("v$version's src/Update/ReleaseKeys.php doesn't list your key, so sites on it couldn't check later releases. Commit the key, then tag.");
+            @mkdir("$root/dist", 0775, true);
+            $zip = "$root/dist/xepress-$version.zip";
+            $count = Package::Zip($dir, $zip);
+            file_put_contents("$zip.sig", Release::Sign($zip, $version, $secret));
+            if ($problem = Release::Verify($zip, (string)file_get_contents("$zip.sig"), $version, $keys))
+                $fail("The signature doesn't check out: $problem");
+            Package::RemoveTree($dir);
+            $say("Wrote dist/xepress-$version.zip ($count files) and dist/xepress-$version.zip.sig.");
+            $say('Publish them as a GitHub release (sites look at the latest one), for example:');
+            $say("  gh release create v$version dist/xepress-$version.zip dist/xepress-$version.zip.sig --title \"xepress $version\" --notes-file NOTES.md");
             break;
 
         case 'help':
