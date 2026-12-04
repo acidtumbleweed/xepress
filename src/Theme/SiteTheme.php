@@ -73,7 +73,7 @@ final class SiteTheme
         $files = array_merge(glob($theme->directory . '/components/*.html') ?: [], glob($theme->directory . '/overrides/*.html') ?: [],
             glob($theme->directory . '/overrides/*/*.html') ?: []);
         foreach ($files as $file)
-            if (preg_match('/\{comments\}/', (string)file_get_contents($file)))
+            if (preg_match('/\{comments\??\}/', (string)file_get_contents($file)))
             {
                 $found = true;
                 break;
