@@ -132,7 +132,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key
   `"comments": "closed"`). The section is HTML drawn by `CommentsController::Html` (no JS: replies and delete
   confirmations are `<details>`), placed by a theme with `{comments}` in article.html, else appended to the body
-  (`SiteTheme::DrawsComments`; every site page gets `comments` = '' for themes whose article.html draws pages).
+  (`SiteTheme::DrawsComments`; pages drawn by article.html get `comments` = '' from `Themes::DEFAULTS`).
   Posting: POST /article/{slug}/comments (signed in, confirmed email while mail is on, `RateLimit` comment:<id>,
   visibility checked); `Moderates()` = `comments.all`, or `articles.publish` on your own article (never held back);
   Admin → Comments (route `/admin/comments` = articles.publish; authors see their articles' only); POST
