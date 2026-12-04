@@ -21,7 +21,7 @@ final class PageRepository
     public const DRAFT = 'draft';
 
     /** Addresses that belong to xepress itself, so no page can take them. */
-    public const RESERVED = ['admin', 'article', 'articles', 'category', 'categories', 'install', 'theme', 'themes', 'assets', 'uploads', 'plugins', 'index-php', 'index', 'build', 'storage', 'vendor', 'feed', 'rss', 'sitemap', 'robots-txt', 'favicon-ico', 'signin', 'signout', 'join', 'account', 'author', 'authors', 'p', 'forgot', 'reset', 'verify'];
+    public const RESERVED = ['admin', 'article', 'articles', 'category', 'categories', 'install', 'theme', 'themes', 'assets', 'uploads', 'plugins', 'index-php', 'index', 'build', 'storage', 'vendor', 'feed', 'rss', 'sitemap', 'robots-txt', 'favicon-ico', 'signin', 'signout', 'join', 'account', 'author', 'authors', 'p', 'forgot', 'reset', 'verify', 'report'];
 
     public function __construct(
         private readonly Database $db,

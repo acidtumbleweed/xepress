@@ -1,0 +1,67 @@
+<admin-layout title="Reports">
+    <div class="page-head">
+        <bulma-title size="3">Reports</bulma-title>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <if cond="{closed}">
+        <foreach collection="{history}" as="r">
+            <is_first><div class="box p-0"><table class="table is-fullwidth articles reports-history"><thead><tr><th>Reported</th><th>Why</th><th>Outcome</th><th>Closed</th></tr></thead><tbody></is_first>
+            <tr>
+                <td><span class="tag">{r[kind]}</span> <if cond="{r[url]}"><a href="{r[url]}" target="_blank" rel="noopener">{r[title]}</a><else />{r[title]}</if>
+                    <p class="is-size-7 xp-muted">by {r[who]}</p></td>
+                <td class="is-size-7">{r[reason]}<if cond="{r[note]}"><p class="xp-muted">“{r[note]}”</p></if></td>
+                <td class="is-size-7"><if cond="{r[resolved]}"><strong>Resolved</strong><else />Dismissed</if><if cond="{r[outcome]}">: {r[outcome]}</if></td>
+                <td class="is-size-7">{r[when]}<p class="xp-muted">{r[closer]}</p></td>
+            </tr>
+            <is_last></tbody></table></div></is_last>
+        <else />
+            <div class="box has-text-centered py-6"><p class="xp-muted">Nothing closed yet.</p></div>
+        </foreach>
+    <else />
+        <p class="mb-4 xp-muted">What people reported: comments, people, articles, pages, and anything a plugin lets them report. Each
+            thing's reports are dealt with together: <strong>resolve</strong> them (you did something; say what) or <strong>dismiss</strong>
+            them (nothing needed doing). People who report aren't told who dealt with it.</p>
+        <foreach collection="{groups}" as="g">
+            <div class="box report-group">
+                <div class="is-flex is-justify-content-space-between is-flex-wrap-wrap" style="gap: .5rem">
+                    <div>
+                        <span class="tag">{g[kind]}</span>
+                        <if cond="{g[url]}"><a class="has-text-weight-semibold" href="{g[url]}" target="_blank" rel="noopener">{g[title]}</a><else /><strong>{g[title]}</strong></if>
+                        <if cond="{g[gone]}"> <span class="tag">gone</span></if>
+                        <p class="is-size-7 xp-muted">
+                            {g[count]} report<if cond="{g[count]}" eq="1"><else />s</if>, the last {g[last]}<if cond="{g[owner]}"> · belongs to <if cond="{g[ownerUrl]}"><a href="{g[ownerUrl]}">{g[owner]}</a><else />{g[owner]}</if></if>
+                            <if cond="{g[adminUrl]}"> · <a href="{g[adminUrl]}">open it in the admin</a></if>
+                        </p>
+                    </div>
+                </div>
+                <ul class="report-list mt-3">
+                    <foreach collection="{g[reports]}" as="r">
+                        <li><strong>{r[reason]}</strong> <span class="is-size-7 xp-muted">· {r[who]}, {r[when]}</span><if cond="{r[note]}"><p class="is-size-7">“{r[note]}”</p></if></li>
+                    </foreach>
+                </ul>
+                <if cond="{canClose}">
+                    <form method="post" action="{closeAction}" class="mt-3 report-close" novalidate>
+                        <csrf-field />
+                        <input type="hidden" name="kind" value="{g[key]}">
+                        <input type="hidden" name="id" value="{g[id]}">
+                        <div class="is-flex is-flex-wrap-wrap is-align-items-center" style="gap: .5rem">
+                            <input class="input is-small" name="outcome" maxlength="200" placeholder="What you did, or why (optional)" aria-label="Outcome" style="max-width: 22rem">
+                            <foreach collection="{g[actions]}" as="a">
+                                <if cond="{a[danger]}"><button class="button is-small is-danger is-outlined" type="submit" name="action" value="{a[key]}" data-confirm="{a[label]}? This can't be undone.">{a[label]}</button>
+                                <else /><button class="button is-small" type="submit" name="action" value="{a[key]}">{a[label]}</button></if>
+                            </foreach>
+                            <button class="button is-small is-primary" type="submit" name="status" value="resolved">Resolve</button>
+                            <button class="button is-small" type="submit" name="status" value="dismissed">Dismiss</button>
+                        </div>
+                    </form>
+                </if>
+            </div>
+        <else />
+            <div class="box has-text-centered py-6"><p class="xp-muted">Nothing reported. 🎉</p></div>
+        </foreach>
+    </if>
+    <if cond="{newer}"><a class="button is-small mr-2" href="{newer}">← Newer</a></if>
+    <if cond="{older}"><a class="button is-small" href="{older}">Older →</a></if>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

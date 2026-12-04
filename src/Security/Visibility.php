@@ -52,20 +52,29 @@ final class Visibility
         return self::Clean($this->site) ?? self::PUBLIC;
     }
 
-    /** How far up the list a level or a role is: public 0, member 1 … admin 5, owner 6. */
+    /** Where each level sits, on the same scale as role ranks (Roles::DEFAULTS): a role sees levels up to its rank. */
+    private const LEVEL_RANKS = [
+        Roles::MEMBER => 10, Roles::CONTRIBUTOR => 20, Roles::AUTHOR => 30, Roles::EDITOR => 40, Roles::ADMIN => 50,
+    ];
+
+    /** How far up a level is: public 0, member 10 … admin 50; an unknown level: nobody but the owner. */
     public static function Rank(?string $level): int
     {
         if ($level === null || $level === self::PUBLIC)
             return 0;
-        $order = array_reverse(Roles::ALL);   // member … owner
-        $at = array_search($level, $order, true);
-        return $at === false ? PHP_INT_MAX : $at + 1;
+        return self::LEVEL_RANKS[$level] ?? 99;
+    }
+
+    /** How far up a viewer's role is (Roles::Rank: member 10 … owner 100); visitors 0. */
+    private function RoleRank(): int
+    {
+        return $this->role === null ? 0 : Roles::Rank($this->role);
     }
 
     /** True when the viewer may see something with $level (null = the site's level). */
     public function Sees(?string $level): bool
     {
-        return self::Rank($this->role) >= self::Rank($level ?? $this->Site());
+        return $this->RoleRank() >= self::Rank($level ?? $this->Site());
     }
 
     /** The levels the viewer may see (for SQL). @return string[] */

@@ -1,9 +1,0 @@
-{
-    "name": "Magic: The Gathering",
-    "version": "1.0.0",
-    "author": "xepress",
-    "homepage": "https://github.com/acidtumbleweed/xepress",
-    "description": "Magic cards from Scryfall in your articles: card links that show the whole card when visitors hover them (the editor's card button, or [[Card name]] in the text), a card component with its picture, text and price, and decklists.",
-    "main": "Xepress\\Plugins\\MagicCards\\MagicCards",
-    "autoload": { "Xepress\\Plugins\\MagicCards\\": "src/" }
-}

@@ -43,12 +43,15 @@ final class AdminController
     // region Articles
 
     /** The articles, optionally only one category's (?category=<id>, or "none"). */
+    /** Views per article for the list (set by App; shown to people who may see analytics). */
+    public ?\Xepress\Analytics\Analytics $analytics = null;
+
     public function Dashboard(Request $request): Response
     {
         if ($guard = $this->Guard($request))
             return $guard;
         $filter = $request->Query('category');
-        $all = $this->auth->Can('articles.all');
+        $all = Roles::Scope($this->auth->User()['role'] ?? null, 'articles.read') === Roles::EVERY;
         $me = (int)$this->auth->User()['id'];
         $rows = $this->articles->All();
         if (!$all)
@@ -71,9 +74,10 @@ final class AdminController
         if (count($filters) > 1)
             $filters[] = ['value' => 'none', 'label' => 'No category', 'selected' => $filter === 'none'];
         return $this->view->Render('admin/dashboard', [
-            'articles' => Present::Articles($rows, $request),
+            'articles' => $this->WithViews(Present::Articles($rows, $request)),
             'counts' => $this->articles->Counts($all ? null : $me),
             'mineOnly' => !$all,
+            'canWrite' => $this->auth->Can('articles.create'),
             'waiting' => $waiting,
             'pendingUrl' => $request->Url('/admin') . '?status=pending',
             'filters' => count($filters) > 1 ? $filters : [],
@@ -133,6 +137,8 @@ final class AdminController
             return $this->NotFound($request);
         if ($row !== null && !$this->CanEdit($row))
             return $this->NotYours($request, $row);
+        if ($row === null && !$this->auth->Can('articles.create'))
+            return Response::Text('Your role can\'t write articles.', 403);
 
         $form = [
             'title' => $request->Input('title'),
@@ -200,19 +206,27 @@ final class AdminController
         return (int)$row['author_id'] === (int)$this->auth->User()['id'];
     }
 
-    /** Editors: any article. Authors: their own. Contributors: their own until it's published. */
-    private function CanEdit(array $row): bool
+    /** The role's scope for an article: everyone's, or their own (Roles::MATRIX articles). */
+    private function May(string $action, array $row): bool
     {
-        if ($this->auth->Can('articles.all'))
-            return true;
-        if (!$this->Mine($row))
-            return false;
-        return $this->auth->Can('articles.publish') || $row['status'] !== ArticleRepository::PUBLISHED;
+        return Roles::Allows($this->auth->User(), 'articles', $action, $row['author_id'] === null ? null : (int)$row['author_id']);
     }
 
+    /**
+     * Whether this person may change an article: within their `update` scope, and a published one only if they may
+     * also publish it (a contributor's own article is theirs until it's published).
+     */
+    private function CanEdit(array $row): bool
+    {
+        if (!$this->May('update', $row))
+            return false;
+        return $row['status'] !== ArticleRepository::PUBLISHED || $this->May('publish', $row);
+    }
+
+    /** Within their `delete` scope; a published or waiting one only if they may publish it (else drafts only). */
     private function CanDelete(array $row): bool
     {
-        return $this->CanEdit($row) && ($this->auth->Can('articles.publish') || $row['status'] === ArticleRepository::DRAFT);
+        return $this->May('delete', $row) && ($row['status'] === ArticleRepository::DRAFT || $this->May('publish', $row));
     }
 
     /**
@@ -221,7 +235,7 @@ final class AdminController
      */
     private function NewStatus(string $action, ?array $row): string
     {
-        $canPublish = $this->auth->Can('articles.publish');
+        $canPublish = $this->May('publish', $row ?? ['author_id' => $this->auth->User()['id']]);
         $current = $row['status'] ?? ArticleRepository::DRAFT;
         return match ($action)
         {
@@ -255,8 +269,8 @@ final class AdminController
             'errors' => $errors,
             'action' => $request->Url($row === null ? '/admin/articles' : '/admin/articles/' . $row['id']),
             'deleteAction' => $row === null || !$this->CanDelete($row) ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
-            'canPublish' => $this->auth->Can('articles.publish'),
-            'reviewing' => $row !== null && $row['status'] === ArticleRepository::PENDING && $this->auth->Can('articles.all') && !$this->Mine($row),
+            'canPublish' => $this->May('publish', $row ?? ['author_id' => $this->auth->User()['id']]),
+            'reviewing' => $row !== null && $row['status'] === ArticleRepository::PENDING && $this->May('publish', $row) && !$this->Mine($row),
             'writer' => $row === null || $this->Mine($row) ? null : ($row['author_name'] ?? 'someone whose account was deleted'),
             'canCategories' => $this->auth->Can('categories'),
             'categories' => PagesController::CategoryChoices($this->categories, (int)($form['category_id'] ?? 0), 'None'),
@@ -368,5 +382,15 @@ final class AdminController
     {
         $this->session->Flash('warning', 'That article doesn\'t exist anymore.');
         return Response::Redirect($request->Url('/admin'));
+    }
+
+    /** Adds `views` (the last 30 days, '' = not shown) to listed articles for people who may see analytics. */
+    private function WithViews(array $articles): array
+    {
+        $views = $this->analytics !== null && $this->auth->Can('analytics')
+            ? $this->analytics->ViewsByTarget('article', \Xepress\Analytics\Analytics::Since(30)) : null;
+        foreach ($articles as &$a)
+            $a['views'] = $views === null ? '' : number_format($views[(int)$a['id']] ?? 0) . ' ' . (($views[(int)$a['id']] ?? 0) === 1 ? 'view' : 'views') . ' in 30 days';
+        return $articles;
     }
 }

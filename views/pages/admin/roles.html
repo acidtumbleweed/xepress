@@ -1,0 +1,39 @@
+<admin-layout title="Roles">
+    <div class="page-head">
+        <bulma-title size="3">People</bulma-title>
+        <bulma-button href="{newUrl}" color="primary">+ New role</bulma-button>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+    <p class="mb-4 xp-muted">What each role may do. The site comes with these roles; change what they can do, add roles of your own
+        (a role between two others, say), and remove the ones you don't need. A role's <strong>rank</strong> says who manages whom:
+        people change, ban and delete only people whose role ranks below theirs, and give only roles below their own. It also
+        sets what they see when something is shown to "Authors and up" and the like. The owner can do everything, always.</p>
+
+    <div class="box p-0">
+        <table class="table is-fullwidth is-hoverable articles roles-table">
+            <thead><tr><th>Role</th><th>Rank</th><th>People</th><th></th></tr></thead>
+            <tbody>
+                <foreach collection="{roles}" as="role">
+                    <tr>
+                        <td>
+                            <if cond="{role[url]}"><a class="has-text-weight-semibold" href="{role[url]}">{role[name]}</a><else /><strong>{role[name]}</strong></if>
+                            <if cond="{role[builtin]}" not> <span class="tag">your own</span></if>
+                            <if cond="{role[changed]}"> <span class="tag">changed</span></if>
+                            <p class="is-size-7 xp-muted">{role[summary]}</p>
+                        </td>
+                        <td class="is-size-7">{role[rank]}</td>
+                        <td class="is-size-7">{role[people]}</td>
+                        <td class="has-text-right"><if cond="{role[url]}"><bulma-button href="{role[url]}" size="small">Edit</bulma-button></if></td>
+                    </tr>
+                </foreach>
+            </tbody>
+        </table>
+    </div>
+
+    <foreach collection="{removed}" as="r">
+        <is_first><div class="box"><p class="has-text-weight-semibold mb-2">Built-in roles you removed</p></is_first>
+        <form method="post" action="{r[action]}" class="is-inline-block mr-2 mb-2"><csrf-field /><bulma-button type="submit" size="small">Bring back {r[name]}</bulma-button></form>
+        <is_last></div></is_last>
+    </foreach>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

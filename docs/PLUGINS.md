@@ -7,8 +7,12 @@ provider, Scryfall...) and do real work.
 
 Two plugins ship with xepress as worked examples; switch them on in Admin → Plugins:
 - `plugins/world-clock`: a component, settings, an admin page, a script that keeps the clocks ticking.
-- `plugins/magic-cards`: Magic: The Gathering from Scryfall: an API with caching, two components (a card, a
-  decklist), public routes, an editor toolbar button, a content filter (`[[Card name]]`), hover pictures on the site.
+- `plugins/ads`: its own database, a component, content and head filters, a public address (counted clicks), admin
+  pages with forms and the media picker, and owner-entered code through `$api->CheckCode`.
+- [acidtumbleweed/xepress-mtg](https://github.com/acidtumbleweed/xepress-mtg) (installed separately): Magic: The
+  Gathering from Scryfall: an API with caching, two components (a card, a decklist), public routes, an editor toolbar
+  button, a content filter (`[[Card name]]`), hover pictures on the site. A plugin in a repository of its own, with its
+  tests run inside an xepress checkout.
 
 ## A plugin
 
@@ -179,9 +183,12 @@ editor, author, contributor, or none (a *member*). A plugin can build on those a
 - `$api->Users([3, 7, 12])`: public profiles by id (`id => profile`); deleted accounts are simply missing (show "a
   former member").
 - `$api->UserBySlug('ada-lark')`: one profile by its address name, or null.
-- `$api->Can($what)`: whether the signed-in person's role allows `$what` (`site`, `articles.all`, `media.upload`,
-  `comments.all` ...; the full list is `CAN` in `src/Security/Roles.php`). Anyone can sign up, so check before doing
-  anything only staff should; for your own "moderator" idea, keep a list of user ids in your database or settings.
+- `$api->Can($what)`: whether the signed-in person's role allows `$what`: a section (`site`, `plugins` …), a
+  `kind.action` from the roles grid (`comments.update`, `people.ban`, `reports.update`, `pages.delete` …) or an older
+  name (`articles.all`, `media.upload`, `comments.all`); the lists are `MATRIX`, `POWERS` and `CAN` in
+  `src/Security/Roles.php`. Roles are the owner's to change (People → Roles), so ask about the power you need (a forum
+  plugin's moderators: `comments.update` or `reports.update`) rather than a role's name. Anyone can sign up, so check
+  before doing anything only staff should.
 
 A profile is `id`, `name`, `slug`, `role` and `roleLabel`, `staff` (has any role), `banned`, `bio`, `website`,
 `avatar` (a URL or null), `initials` (for a placeholder), `joined` (UTC) and `authorPage` (a URL for authors and up,
@@ -218,6 +225,43 @@ what people typed. It can't `ATTACH` other database files or change `PRAGMA` set
 | `user.joined` | `int $userId` | a welcome, a default profile row |
 
 A listener that throws is logged and skipped: it never stops the deletion or the ban.
+
+**Letting people report your things.** A forum's posts can be reported like comments, without a system of your own:
+
+```php
+$api->Reportable('post', 'Forum post',
+    // What one post is: title (a line), url (where it is), owner (whose: a user id or null). null = it's gone.
+    function (string $id, Api $api) {
+        $post = $api->Database()->One('SELECT * FROM posts WHERE id = ? AND hidden = 0', [(int)$id]);
+        return $post === null ? null : ['title' => 'Post: ' . mb_substr($post['body'], 0, 60), 'url' => $api->Url("/p/forum/posts/$id"), 'owner' => (int)$post['user_id']];
+    },
+    // Buttons for moderators in Admin → Reports: key => [label, fn(string $id, Api $api)].
+    ['hide' => ['Hide the post', fn(string $id, Api $api) => $api->Database()->Run('UPDATE posts SET hidden = 1 WHERE id = ?', [(int)$id])]]);
+
+$link = $api->ReportUrl('post', (string)$id);           // the site's report form for it (asks visitors to sign in)
+$sent = $api->Report('post', (string)$id, 'spam', '');  // or file one from your own form: false = not signed in,
+                                                        // gone, their own, or too many reports lately
+```
+
+Reports are grouped by the thing in **Admin → Reports**, for people whose role has *reports* (moderators, editors);
+they resolve (optionally with one of your actions) or dismiss them all at once. Reasons: `spam`, `abuse`, `hate`,
+`sexual`, `illegal`, `false`, `other`. Events `report.created` (`int $reportId, string $kind, string $target`, kind =
+"<plugin>/<type>" for yours) and `report.closed` (`string $kind, string $target, string $status, string $outcome`: resolved|dismissed, what they did).
+
+### Images, code from owners, robots
+
+- `$api->Media($id)`: an image from the media library by id (what an `image` field holds): `url`, `alt`, `width`,
+  `height`, `thumb`, `medium`, `srcset`. Null when it isn't an image or was deleted. Admin pages can offer the media
+  picker: a `<setting-field>` with an image field in a form carrying `data-library`, `data-upload` and `data-token`,
+  plus `<media-picker />` and the admin's `appearance.js` (see plugins/ads/admin/edit.html).
+- `$api->CheckCode($what)`: before saving HTML or JavaScript an owner typed that visitors' browsers will run (an ad
+  network's code, an embed): the door theme code goes through. Null = go ahead; otherwise a message to show (the server
+  forbids it with `'theme_code' => false`, or the password wasn't confirmed in the last 15 minutes: a `password` field
+  in the same POST confirms it). `$api->CodeNeedsPassword()` says whether to put that field in the form.
+- `$api->AdminLog($detail)`: a line in the admin log (Tools), as your plugin and the signed-in person. Log every
+  change an owner makes.
+- `$api->Robot()`: the request comes from a robot, a link preview or a prefetch, not a person; `$api->Previewing()`:
+  the admin is drawing a preview. Don't count views then.
 
 ### The rest
 

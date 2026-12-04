@@ -22,6 +22,8 @@ final class Registry
     public array $filters = [];
     /** @var array<string, array<int, callable>> event name => listeners (Api::On) */
     public array $events = [];
+    /** @var array<string, array{slug: string, type: string, label: string, describe: callable, actions: array}> "slug/type" => what can be reported (Api::Reportable) */
+    public array $reportables = [];
     /** @var array<string, PluginInfo> the plugins that registered */
     public array $plugins = [];
 

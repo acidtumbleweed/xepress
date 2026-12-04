@@ -50,6 +50,7 @@ final class PagesController
         ], $this->pages->All());
 
         return $this->view->Render('admin/pages', [
+            'canCreate' => $this->auth->Can('pages.create'),
             'pages' => $rows,
             'counts' => $this->pages->Counts(),
             'frontIsFeed' => $front === 0,
@@ -85,6 +86,8 @@ final class PagesController
     {
         if ($guard = $this->Guard($request, true))
             return $guard;
+        if (!$this->auth->Can($id === null ? 'pages.create' : 'pages.update'))
+            return Response::Text('Your role can\'t do that.', 403);
         $row = $id === null ? null : $this->pages->Find($id);
         if ($id !== null && $row === null)
             return $this->Missing($request);
@@ -138,6 +141,8 @@ final class PagesController
     {
         if ($guard = $this->Guard($request, true))
             return $guard;
+        if (!$this->auth->Can('pages.delete'))
+            return Response::Text('Your role can\'t do that.', 403);
         $row = $this->pages->Find($id);
         if ($row !== null)
         {
@@ -229,7 +234,7 @@ final class PagesController
             'kinds' => $kinds,
             'errors' => $errors,
             'action' => $request->Url($id === null ? '/admin/pages' : "/admin/pages/$id"),
-            'deleteAction' => $id === null ? null : $request->Url("/admin/pages/$id/delete"),
+            'deleteAction' => $id === null || !$this->auth->Can('pages.delete') ? null : $request->Url("/admin/pages/$id/delete"),
             'libraryUrl' => $request->Url('/admin/media') . '?format=json',
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'menuUrl' => $request->Url('/admin/pages/menu'),
@@ -255,10 +260,10 @@ final class PagesController
 
     private function Tabs(Request $request): array
     {
-        return [
+        return array_values(array_filter([
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
-            ['text' => 'Menu', 'url' => $request->Url('/admin/pages/menu')],
-        ];
+            $this->auth->Can('menu.update') ? ['text' => 'Menu', 'url' => $request->Url('/admin/pages/menu')] : null,
+        ]));
     }
 
     private function Missing(Request $request): Response

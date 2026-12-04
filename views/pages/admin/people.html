@@ -3,6 +3,7 @@
         <bulma-title size="3">People</bulma-title>
         <if cond="{newUrl}"><bulma-button href="{newUrl}" color="primary"><if cond="{subSite}">+ Give someone a role<else />+ Add a person</if></bulma-button></if>
     </div>
+    <if cond="{tabs}"><bulma-tabs items="{tabs}" current="{tabCurrent}" /></if>
     <if cond="{subSite}">
         <p class="mb-4 xp-muted-text">This is a sub-site: accounts are <a href="{mainUrl}">the main site's</a>, where people sign in, join and change their details. Roles are this site's own:
             everyone is a <strong>member</strong> here until you give them a role. Listed: everyone with a role here, and members who've been here signed in.</p>
@@ -47,6 +48,7 @@
         <dl class="role-list mt-3">
             <foreach collection="{roles}" as="r"><dt>{r[label]}</dt><dd>{r[summary]}</dd></foreach>
         </dl>
+        <if cond="{rolesUrl}"><p class="mt-3"><a href="{rolesUrl}">Change what roles can do, or add your own →</a></p></if>
     </details>
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
 </admin-layout>

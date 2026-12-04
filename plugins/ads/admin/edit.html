@@ -1,0 +1,75 @@
+<admin-layout title="{title}">
+    <div class="page-head">
+        <div>
+            <p class="is-size-7 xp-muted mb-1"><a href="{backUrl}">Ads</a></p>
+            <bulma-title size="3"><if cond="{adding}">New ad<else />{form[name]}</if></bulma-title>
+        </div>
+    </div>
+    <foreach collection="{errors}" as="message">
+        <is_first><div class="notification is-danger"><ul></is_first><li>{message}</li><is_last></ul></div></is_last>
+    </foreach>
+    <form method="post" action="{action}" class="ads-form" data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
+        <csrf-field />
+        <div class="columns">
+            <div class="column is-7">
+                <div class="box">
+                    <div class="field"><label class="label" for="ad-name">Name</label>
+                        <input class="input" id="ad-name" name="name" value="{form[name]}" maxlength="80" required>
+                        <p class="help">Only you see it.</p></div>
+                    <div class="field"><label class="label">Kind</label>
+                        <foreach collection="{kinds}" as="k">
+                            <label class="radio mr-4"><if cond="{k[checked]}"><input type="radio" name="kind" value="{k[value]}" checked data-ad-kind><else /><input type="radio" name="kind" value="{k[value]}" data-ad-kind></if> {k[text]}</label>
+                        </foreach>
+                    </div>
+                    <div data-ad-for="image"><setting-field field="{image}" /></div>
+                    <div data-ad-for="image text">
+                        <div class="field"><label class="label" for="ad-title">Headline</label>
+                            <input class="input" id="ad-title" name="title" value="{form[title]}" maxlength="120">
+                            <p class="help">For a picture, what it shows (for people who can't see it).</p></div>
+                    </div>
+                    <div data-ad-for="text">
+                        <div class="field"><label class="label" for="ad-body">Text</label>
+                            <textarea class="textarea" id="ad-body" name="body" rows="3" maxlength="300">{form[body]}</textarea></div>
+                    </div>
+                    <div data-ad-for="image text">
+                        <div class="field"><label class="label" for="ad-url">Leads to</label>
+                            <input class="input" id="ad-url" name="url" type="url" value="{form[url]}" maxlength="500">
+                            <p class="help">Clicks go through the site first, so they're counted.</p></div>
+                    </div>
+                    <div data-ad-for="code">
+                        <div class="field"><label class="label" for="ad-code">The network's code</label>
+                            <textarea class="textarea is-family-code is-size-7" id="ad-code" name="code" rows="8" spellcheck="false">{form[code]}</textarea>
+                            <p class="help">Shown as it is, so it runs in visitors' browsers: like theme code, saving it needs your password, and the
+                                server can forbid it. Views are counted here; clicks are counted by the network.</p></div>
+                        <if cond="{askPassword}">
+                            <div class="field"><label class="label is-small" for="ad-password">Your password (to save code)</label>
+                                <input class="input is-small" id="ad-password" type="password" name="password" autocomplete="current-password" style="max-width: 20rem"></div>
+                        </if>
+                    </div>
+                </div>
+            </div>
+            <div class="column is-5">
+                <div class="box">
+                    <div class="field"><label class="label" for="ad-slot">Spot</label>
+                        <input class="input" id="ad-slot" name="slot" value="{form[slot]}" maxlength="40" required pattern="[a-z0-9][a-z0-9\-]*">
+                        <p class="help">Lower-case letters, digits and dashes.<if cond="{slots}"> Spots so far: {slots}.</if></p></div>
+                    <div class="field"><label class="label" for="ad-weight">Weight</label>
+                        <input class="input" id="ad-weight" name="weight" type="number" min="1" max="100" value="{form[weight]}" style="max-width: 8rem">
+                        <p class="help">With several ads in a spot, one weighing 3 is shown three times as often as one weighing 1.</p></div>
+                    <div class="field is-grouped">
+                        <div class="control"><label class="label" for="ad-starts">From</label><input class="input" id="ad-starts" name="starts" type="date" value="{form[starts]}"></div>
+                        <div class="control"><label class="label" for="ad-ends">Until</label><input class="input" id="ad-ends" name="ends" type="date" value="{form[ends]}"></div>
+                    </div>
+                    <p class="help mb-3">Optional, days included.</p>
+                    <label class="checkbox"><input type="hidden" name="active" value="0"><if cond="{form[active]}"><input type="checkbox" name="active" value="1" checked><else /><input type="checkbox" name="active" value="1"></if> Show it</label>
+                </div>
+                <div class="buttons">
+                    <button type="submit" class="button is-primary">Save the ad</button>
+                    <a class="button" href="{backUrl}">Cancel</a>
+                </div>
+            </div>
+        </div>
+    </form>
+    <media-picker />
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script><script src="{assets}/assets/appearance.js"></script><script src="{plugin[assets]}/ads-admin.js"></script></slot>
+</admin-layout>

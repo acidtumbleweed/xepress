@@ -1,0 +1,9 @@
+{
+    "name": "Ads",
+    "version": "1.0.0",
+    "author": "xepress",
+    "homepage": "https://github.com/acidtumbleweed/xepress",
+    "description": "Ads in your theme's regions, in articles and pages: your own (a picture or a few words with a link) with their views and clicks counted, or an ad network's code. Rotate several in one spot, schedule them, and keep them away from signed-in people if you like.",
+    "main": "Xepress\\Plugins\\Ads\\Ads",
+    "autoload": { "Xepress\\Plugins\\Ads\\": "src/" }
+}

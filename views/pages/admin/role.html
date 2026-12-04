@@ -1,0 +1,90 @@
+<admin-layout title="Role">
+    <div class="page-head">
+        <bulma-title size="3"><if cond="{adding}">New role<else />{form[name]}</if></bulma-title>
+        <bulma-button href="{backUrl}">← Roles</bulma-button>
+    </div>
+    <form-errors errors="{errors}" />
+
+    <form method="post" action="{action}" novalidate>
+        <csrf-field />
+        <div class="box">
+            <div class="columns is-multiline is-variable is-3">
+                <div class="column is-6"><bulma-field label="Name"><bulma-input name="name" value="{form[name]}" maxlength="60" required /></bulma-field></div>
+                <if cond="{adding}">
+                    <div class="column is-3"><bulma-field label="Short name" help="Stored on each person: a-z, 0-9, dashes. Empty = from the name."><bulma-input name="slug" value="{form[slug]}" maxlength="20" pattern="[a-z][a-z0-9\-]*" /></bulma-field></div>
+                </if>
+                <div class="column is-3">
+                    <if cond="{rankFixed}">
+                        <bulma-field label="Rank" help="Built-in roles keep their place."><bulma-input value="{form[rank]}" disabled /></bulma-field>
+                    <else />
+                        <bulma-field label="Rank" help="1–99: who it manages and who manages it."><bulma-input type="number" name="rank" value="{form[rank]}" min="1" max="99" required /></bulma-field>
+                    </if>
+                </div>
+                <div class="column is-12"><bulma-field label="Summary" help="One line about what this role is for, shown when giving it."><bulma-input name="summary" value="{form[summary]}" maxlength="255" /></bulma-field></div>
+            </div>
+            <details class="is-size-7 xp-muted">
+                <summary>Where the other roles rank</summary>
+                <ul class="mt-2"><foreach collection="{others}" as="o"><li>{o[name]}: {o[rank]}</li></foreach></ul>
+            </details>
+        </div>
+
+        <div class="box">
+            <p class="has-text-weight-semibold mb-1">What it can do</p>
+            <p class="help mb-3"><strong>Own</strong> = only their own (what that means is under each name); <strong>All</strong> = everyone's.
+                Anyone with something here beyond commenting and an author page can open the admin.</p>
+            <div class="table-container">
+                <table class="table is-fullwidth role-grid">
+                    <thead><tr><th></th><th>Create</th><th>See</th><th>Change</th><th>Delete</th><th>Publish</th><th>Ban</th></tr></thead>
+                    <tbody>
+                        <foreach collection="{kinds}" as="kind">
+                            <tr>
+                                <th>{kind[label]}<if cond="{kind[own]}"><p class="is-size-7 xp-muted has-text-weight-normal">{kind[own]}</p></if></th>
+                                <foreach collection="{kind[cells]}" as="cell">
+                                    <td>
+                                        <if cond="{cell[none]}"><span class="xp-muted" aria-hidden="true">—</span><else />
+                                            <div class="select is-small"><select name="{cell[name]}" aria-label="{cell[label]}" title="{cell[hint]}">
+                                                <foreach collection="{cell[choices]}" as="c"><if cond="{c[selected]}"><option value="{c[value]}" selected>{c[text]}</option><else /><option value="{c[value]}">{c[text]}</option></if></foreach>
+                                            </select></div>
+                                        </if>
+                                    </td>
+                                </foreach>
+                            </tr>
+                        </foreach>
+                    </tbody>
+                </table>
+            </div>
+            <p class="has-text-weight-semibold mt-4 mb-2">Sections</p>
+            <foreach collection="{powers}" as="p">
+                <label class="checkbox is-block mb-1">
+                    <input type="hidden" name="{p[name]}" value="0">
+                    <if cond="{p[checked]}"><input type="checkbox" name="{p[name]}" value="1" checked><else /><input type="checkbox" name="{p[name]}" value="1"></if>
+                    {p[label]}
+                </label>
+            </foreach>
+            <p class="help mt-3">Only the owner, always: {ownerOnly}.</p>
+        </div>
+        <bulma-button type="submit" color="primary"><if cond="{adding}">Make the role<else />Save</if></bulma-button>
+    </form>
+
+    <if cond="{restoreAction}">
+        <form method="post" action="{restoreAction}" class="mt-4" data-confirm="Put {form[name]} back as the site came with it?">
+            <csrf-field /><bulma-button type="submit" size="small">↺ Back as it came</bulma-button>
+        </form>
+    </if>
+
+    <if cond="{removeAction}">
+        <details class="box mt-5">
+            <summary class="has-text-weight-semibold has-text-danger">Remove this role</summary>
+            <form method="post" action="{removeAction}" class="mt-3" novalidate data-confirm="Remove the role {form[name]}?">
+                <csrf-field />
+                <div class="field"><label class="label">Its people (<if cond="{people}">{people}<else />nobody</if>) become</label>
+                    <div class="control"><div class="select"><select name="move_to">
+                        <foreach collection="{moveTo}" as="m"><if cond="{m[selected]}"><option value="{m[value]}" selected>{m[text]}</option><else /><option value="{m[value]}">{m[text]}</option></if></foreach>
+                    </select></div></div>
+                </div>
+                <bulma-button type="submit" color="danger" outlined>Remove {form[name]}</bulma-button>
+            </form>
+        </details>
+    </if>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

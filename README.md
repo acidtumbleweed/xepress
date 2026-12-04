@@ -26,9 +26,10 @@ serves them as a clean, responsive blog.
 - A **site menu** you arrange: Home, pages, categories and links, dragged into order, with one level of sub-menus
   (themes show them as drop-downs).
 - **People**: anyone can make an account (when sign-up is open; Admin → Settings), and admins give them a role:
-  *owner* · *admin* · *editor* (every article, page, file, the menu, categories) · *author* (publishes and uploads,
-  manages their own) · *contributor* (writes drafts and sends them for review) · none (a *member*: their own profile,
-  and comments). Admins can also make accounts for people, set passwords, hand the site over, and **ban** someone
+  *owner* · *admin* · *editor* (every article, page, file, the menu, categories) · *moderator* (comments, reports,
+  bans) · *author* (publishes and uploads, manages their own) · *contributor* (writes drafts and sends them for review)
+  · none (a *member*: their own profile, and comments). The owner changes what each role may do (create/see/change/
+  delete per kind of thing: none, their own or everyone's) and adds roles of their own in People → Roles. Admins can also make accounts for people, set passwords, hand the site over, and **ban** someone
   for a day, a week, 30 days, a year or for good, with a reason they're shown (their email stays taken, so they can't
   just join again). Every admin route is checked against the role (`src/Security/Roles.php`), and sign-in and sign-up
   are rate-limited.
@@ -46,6 +47,12 @@ serves them as a clean, responsive blog.
   addresses only: *no-reply* (links and notices) and *contact* (answers people can reply to). Admins design the
   emails in **Settings → Email designs**: colours, logo, type, footer, and each email's subject and words (Markdown
   with placeholders like `{{name}}` and `{{link}}`), with a live preview and test sends. See [Email](#email).
+- **Reports**: people signed in report a comment, an article, a page or a person (and plugins' things, like forum
+  posts); Admin → **Reports** groups them by the thing for moderators and editors, who resolve them (hide or delete the
+  comment, unpublish the article, a plugin's own action) or dismiss them. Every decision is logged.
+- **Analytics**, without cookies or keeping addresses: views by visitors and by signed-in people, different visitors
+  a day, the most viewed articles and pages, where visitors came from and the links to other sites they clicked
+  (Admin → **Analytics**, for admins and editors). Robots and browsers asking not to be tracked aren't counted.
 - **Comments** (off until you turn them on in Settings): people signed in comment on articles, with one level of
   replies, as plain text (no links or markup). Nothing waits, a person's first comment waits, or every comment waits
   for approval; people who can approve are never held back. Each article can close its own. Admin → **Comments**:
@@ -83,9 +90,9 @@ serves them as a clean, responsive blog.
     theme regions), admin pages, settings, public addresses and editor tools, and can talk to other services. Install
     a `.zip`, switch plugins on and off; a plugin that fails is switched off instead of taking the site down.
     Components show in the editor as they will on the site; click one to place it (its own line, centred, left or
-    right with text around it, side by side) and size it. Two plugins ship as examples: *World Clock*, and
-    *Magic: The Gathering* (cards from Scryfall: card links that show the card on hover, `[[Card name]]`, a card and
-    a decklist component). Themes live here too: submit a theme `.zip` (checked file by file and built before
+    right with text around it, side by side) and size it. Two plugins ship with it: *World Clock*, and
+    *Ads* (your own ads in spots, views and clicks counted, or an ad network's code behind the code door);
+    *Magic: The Gathering* lives in [its own repository](https://github.com/acidtumbleweed/xepress-mtg). Themes live here too: submit a theme `.zip` (checked file by file and built before
     it's added) or download any theme to share it. [docs/PLUGINS.md](docs/PLUGINS.md) is the guide to making plugins;
   - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
     changes to theme code;
@@ -447,8 +454,8 @@ themes/default/           the default theme; its README is the guide to making t
 themes/broadsheet/        a newspaper-style theme
 themes/reference/         a documentation theme (contents tree, outline, notes)
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
+plugins/ads/              ads: spots, own ads with counts, network code (its own database, admin forms)
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
-plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Sites/                sub-sites: making them (sub/<name>/), the accounts they share with the main site
 src/Deploy/               bin/deploy: the package of a commit, the FTP/folder targets, the incremental upload
 src/Update/               updating a site from the admin: release signatures (Ed25519), the release feed, installing

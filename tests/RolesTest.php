@@ -254,6 +254,104 @@ final class RolesTest extends TestCase
         $this->assertNotNull($admin);
     }
 
+    private function RoleOf(int $id): string
+    {
+        return (string)$this->Database()->Value('SELECT role FROM users WHERE id = ?', [$id]);
+    }
+
+    public function testModeratorsKeepTheConversationCivil(): void
+    {
+        $member = $this->Person('Mel Member', Roles::MEMBER);
+        $author = $this->Person('Ari Author', Roles::AUTHOR);
+        $editor = $this->Person('Eda Editor', Roles::EDITOR);
+        $this->Person('Mo Moderator', Roles::MODERATOR);
+        $this->SignInAs('Mo Moderator');
+
+        // The admin's front door takes them to the comments; articles, pages and settings stay closed.
+        $home = $this->Get('/admin');
+        $this->assertSame(303, $home->status);
+        $this->assertStringEndsWith('/admin/comments', $home->headers['Location']);
+        $this->assertSame(200, $this->Get('/admin/comments')->status);
+        $this->assertSame(403, $this->Get('/admin/pages')->status);
+        $this->assertSame(403, $this->Get('/admin/settings')->status);
+        $this->assertSame(200, $this->Get('/admin/users')->status);
+
+        // They ban people ranked below them (members, authors), but not editors, and change nobody's role.
+        $this->Post("/admin/users/$member/ban", ['length' => 'week', 'reason' => 'Rude']);
+        $this->assertSame('banned', $this->Database()->Value('SELECT status FROM users WHERE id = ?', [$member]));
+        $this->Post("/admin/users/$author/ban", ['length' => 'day']);
+        $this->assertSame('banned', $this->Database()->Value('SELECT status FROM users WHERE id = ?', [$author]));
+        $this->Post("/admin/users/$editor/ban", ['length' => 'day']);
+        $this->assertSame('active', $this->Database()->Value('SELECT status FROM users WHERE id = ?', [$editor]));
+        $this->Post("/admin/users/$member/unban");
+        $this->assertSame('active', $this->Database()->Value('SELECT status FROM users WHERE id = ?', [$member]));
+        $this->Post("/admin/users/$member", ['name' => 'Mel Member', 'email' => 'mel.member@example.com', 'role' => Roles::CONTRIBUTOR]);
+        $this->assertSame(Roles::MEMBER, $this->RoleOf($member));
+        $this->Post("/admin/users/$member/delete");
+        $this->assertSame(Roles::MEMBER, $this->RoleOf($member), 'still there');
+        $page = self::Text($this->Get("/admin/users/$member"));
+        $this->assertStringContainsString('Ban Mel Member', $page);
+        $this->assertStringNotContainsString('Delete this account', $page);
+    }
+
+    public function testTheOwnerChangesWhatRolesCanDo(): void
+    {
+        $editor = $this->Person('Eda Editor', Roles::EDITOR);
+        $this->Person('Adi Admin', Roles::ADMIN);
+        // Only the owner changes roles.
+        $this->SignInAs('Adi Admin');
+        $this->assertSame(403, $this->Get('/admin/users/roles')->status);
+
+        $this->SignInAsOwner();
+        $this->assertStringContainsString('Moderator', self::Text($this->Get('/admin/users/roles')));
+        $this->Post('/admin/pages', ['title' => 'About', 'kind' => 'content', 'body' => 'Hello', 'action' => 'publish', 'status' => 'draft']);
+        $pageId = (int)$this->Database()->Value('SELECT id FROM pages WHERE slug = ?', ['about']);
+
+        // Editors stop deleting pages.
+        $grants = Roles::Grants(Roles::EDITOR);
+        unset($grants['pages.delete']);
+        $form = ['name' => 'Editor', 'summary' => 'Edits.', 'grant' => array_map(fn($v) => $v === true ? '1' : $v, $grants)];
+        $this->assertSame(303, $this->Post('/admin/users/roles/editor', $form)->status);
+        $this->SignInAs('Eda Editor');
+        $this->assertSame(403, $this->Post("/admin/pages/$pageId/delete")->status);
+        $this->assertSame(1, (int)$this->Database()->Value('SELECT COUNT(*) FROM pages WHERE id = ?', [$pageId]));
+
+        // A role of their own: proofreaders see and change pages, nothing else; they rank between author and editor.
+        $this->SignInAsOwner();
+        $this->Post('/admin/users/roles/editor/restore');
+        $made = $this->Post('/admin/users/roles', ['name' => 'Proofreader', 'summary' => 'Fixes typos.', 'rank' => '33',
+            'grant' => ['pages.read' => 'all', 'pages.update' => 'all', 'comments.create' => 'all', 'appearance' => '0']]);
+        $this->assertSame(303, $made->status, self::Text($made));
+        $proof = $this->Person('Pia Proof', 'proofreader');
+        $this->assertSame('proofreader', $this->RoleOf($proof));
+        $this->SignInAs('Pia Proof');
+        $this->assertSame(200, $this->Get("/admin/pages/$pageId/edit")->status);
+        $this->assertSame(403, $this->Get('/admin/pages/new')->status);
+        $this->assertSame(403, $this->Post("/admin/pages/$pageId/delete")->status);
+        $this->assertSame(403, $this->Get('/admin/appearance')->status);
+        $this->assertStringEndsWith('/admin/pages', $this->Get('/admin')->headers['Location'] ?? '');
+        // Their rank says what they see: author-level yes, editor-level no.
+        $this->assertTrue((new \Xepress\Security\Visibility('proofreader'))->Sees(Roles::AUTHOR));
+        $this->assertFalse((new \Xepress\Security\Visibility('proofreader'))->Sees(Roles::EDITOR));
+
+        // Editors (40) manage proofreaders (33); the admin role can give it.
+        $this->assertTrue(Roles::CanManage(['id' => 1, 'role' => Roles::ADMIN, 'status' => 'active'], ['id' => 2, 'role' => 'proofreader'], 'proofreader'));
+
+        // Removing a role moves its people; a built-in one can come back.
+        $this->SignInAsOwner();
+        $this->Post('/admin/users/roles/proofreader/delete', ['move_to' => Roles::AUTHOR]);
+        $this->assertSame(Roles::AUTHOR, $this->RoleOf($proof));
+        $this->Post('/admin/users/roles/editor/delete', ['move_to' => Roles::AUTHOR]);
+        $this->assertSame(Roles::AUTHOR, $this->RoleOf($editor));
+        $this->assertFalse(Roles::Valid(Roles::EDITOR));
+        $this->Post('/admin/users/roles/editor/restore');
+        $this->assertTrue(Roles::Valid(Roles::EDITOR));
+        // The core roles stay.
+        $this->Post('/admin/users/roles/member/delete', ['move_to' => Roles::AUTHOR]);
+        $this->assertTrue(Roles::Valid(Roles::MEMBER));
+        $this->assertSame(6, (int)$this->Database()->Value('SELECT COUNT(*) FROM admin_log WHERE action LIKE ?', ['role.%']));
+    }
+
     public function testRolesMap(): void
     {
         $as = fn(string $role) => ['id' => 1, 'role' => $role, 'status' => 'active'];
@@ -267,6 +365,16 @@ final class RolesTest extends TestCase
         $this->assertTrue(Roles::Can($as(Roles::ADMIN), 'plugins'));
         $this->assertFalse(Roles::Can(['id' => 1, 'role' => Roles::OWNER, 'status' => 'banned'], 'admin'));
         $this->assertSame('site', Roles::ForRoute('/admin/something-new'), 'unlisted admin routes need the highest everyday power');
-        $this->assertSame('categories', Roles::ForRoute('/admin/articles/categories/3'));
+        $this->assertSame('categories.read', Roles::ForRoute('/admin/articles/categories/3'));
+        // The roles the site comes with behave as before.
+        $this->assertTrue(Roles::Can($as(Roles::AUTHOR), 'articles.publish'));
+        $this->assertTrue(Roles::Allows($as(Roles::AUTHOR), 'articles', 'update', 1));
+        $this->assertFalse(Roles::Allows($as(Roles::AUTHOR), 'articles', 'update', 2));
+        $this->assertTrue(Roles::Allows($as(Roles::EDITOR), 'articles', 'update', 2));
+        $this->assertFalse(Roles::Can($as(Roles::CONTRIBUTOR), 'articles.publish'));
+        $this->assertFalse(Roles::Can($as(Roles::MODERATOR), 'admin') === false);
+        $this->assertFalse(Roles::Can($as(Roles::ADMIN), 'updates'), 'owner-only things stay the owner\'s');
+        $this->assertTrue(Roles::Can($as(Roles::OWNER), 'updates'));
+        $this->assertTrue(Roles::Can($as(Roles::MEMBER), 'comments.create'));
     }
 }

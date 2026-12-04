@@ -246,13 +246,18 @@ final class CommentsTest extends TestCase
         $this->assertSame(0, (int)$this->Database()->Value('SELECT COUNT(*) FROM comments'));
     }
 
-    public function testTheArticlesAuthorHearsAboutComments(): void
+    private function MailOn(): void
     {
         $config = require "$this->storage/config.php";
         $config['url'] = 'https://example.test';
         $config['mail'] = ['transport' => 'smtp', 'host' => 'smtp.example.test', 'port' => 465, 'encryption' => 'ssl', 'username' => 'n@example.test', 'password' => 'x',
             'noreply' => ['address' => 'noreply@example.test', 'name' => ''], 'contact' => ['address' => 'contact@example.test', 'name' => '']];
         file_put_contents("$this->storage/config.php", "<?php\n\nreturn " . var_export($config, true) . ";\n");
+    }
+
+    public function testTheArticlesAuthorHearsAboutComments(): void
+    {
+        $this->MailOn();
         $this->Comments('on', 'first');
         (new UserRepository($this->Database()))->Verified($this->Person('Ari Author', 'author'));
         $this->SignInAs('Ari Author');
@@ -272,6 +277,70 @@ final class CommentsTest extends TestCase
         $this->assertSame('ari.author@example.com', $mail->getTo()[0]->getAddress());
         $this->assertStringContainsString('waiting for your approval', (string)$mail->getTextBody());
         $this->assertStringContainsString('https://example.test/site/admin/comments', (string)$mail->getTextBody());
+    }
+
+    /** @return list<string> who got a reply email since the outbox was emptied */
+    private static function RepliedTo(): array
+    {
+        return array_values(array_map(fn($m) => $m->getTo()[0]->getAddress(),
+            array_filter(Mailer::$outbox, fn($m) => str_contains((string)$m->getSubject(), 'replied to your comment'))));
+    }
+
+    public function testPeopleHearWhenSomeoneRepliesToTheirComment(): void
+    {
+        $this->MailOn();
+        $this->Comments('on', 'none');
+        $users = new UserRepository($this->Database());
+        foreach (['Mo Member', 'Rae Reader', 'Cy Commenter'] as $name)
+            $users->Verified($this->Person($name));
+        $this->SignInAsOwner();
+        $this->Write('Talk');
+
+        $this->SignInAs('Mo Member');
+        $top = self::IdFrom($this->Comment('talk', 'First!'));
+        $this->SignInAs('Rae Reader');
+        Mailer::$outbox = [];
+        $reply = self::IdFrom($this->Comment('talk', 'Welcome', ['parent' => (string)$top]));
+        $this->assertSame(['mo.member@example.com'], self::RepliedTo());
+        $mail = end(Mailer::$outbox);
+        $this->assertStringContainsString('Rae Reader', (string)$mail->getSubject());
+        $this->assertStringContainsString('Welcome', (string)$mail->getTextBody());
+        $this->assertStringContainsString("https://example.test/site/article/talk#comment-", (string)$mail->getTextBody());
+        $this->assertStringContainsString('https://example.test/site/account', (string)$mail->getTextBody());
+
+        // A reply to a reply: both the reply's writer and the top comment's hear; nobody hears about their own.
+        $this->SignInAs('Cy Commenter');
+        Mailer::$outbox = [];
+        $this->Comment('talk', 'Agreed', ['parent' => (string)$reply]);
+        $replied = self::RepliedTo();
+        sort($replied);
+        $this->assertSame(['mo.member@example.com', 'rae.reader@example.com'], $replied);
+        $this->SignInAs('Mo Member');
+        Mailer::$outbox = [];
+        $this->Comment('talk', 'Thanks all', ['parent' => (string)$top]);
+        $this->assertSame([], self::RepliedTo());
+
+        // Switched off on the account page.
+        $this->SignInAs('Rae Reader');
+        $this->assertStringContainsString('Email me when someone replies', self::Text($this->Get('/account')));
+        $this->Post('/account', ['name' => 'Rae Reader', 'email' => 'rae.reader@example.com', 'email_choices' => '1']);
+        $this->assertSame(0, (int)$this->Database()->Value('SELECT reply_emails FROM users WHERE email = ?', ['rae.reader@example.com']));
+        $this->SignInAs('Cy Commenter');
+        Mailer::$outbox = [];
+        $this->Comment('talk', 'Me again', ['parent' => (string)$reply]);
+        $this->assertSame(['mo.member@example.com'], self::RepliedTo());
+
+        // A reply that waits for approval is sent once it's approved.
+        $this->Comments('on', 'all');
+        $this->SignInAs('Cy Commenter');
+        Mailer::$outbox = [];
+        $waiting = self::IdFrom($this->Comment('talk', 'Held back', ['parent' => (string)$top]));
+        $this->assertSame('pending', $this->StatusOf($waiting));
+        $this->assertSame([], self::RepliedTo());
+        $this->SignInAsOwner();
+        $this->Post("/admin/comments/$waiting/status", ['status' => 'visible']);
+        $this->assertSame('visible', $this->StatusOf($waiting));
+        $this->assertSame(['mo.member@example.com'], self::RepliedTo());
     }
 
     public function testAuthorPagesListTheirArticles(): void

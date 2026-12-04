@@ -354,7 +354,22 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .tag.message-status.is-new { background: var(--bulma-primary); color: var(--bulma-primary-invert); }
 .tag.message-status.is-answered { background: var(--bulma-success); color: var(--bulma-success-invert); }
 .columns form > .box { margin-bottom: 1.5rem; }
-/* Ten menu items: tighter on narrower desktops so the bar never runs off the screen. */
+/* The bar's groups (Content, Community, Analytics, Site): dropdowns on hover, and on keyboard focus or a tap too. */
+@media (min-width: 1024px) {
+    .admin-nav .admin-group:focus-within > .navbar-dropdown { display: block; }
+    .admin-nav .admin-group > .navbar-dropdown { min-width: 11rem; }
+    /* The group holding this page (not Bulma's is-active, which would keep the dropdown open). */
+    .admin-nav .admin-here > .navbar-link { background-color: rgba(255, 255, 255, .1); }
+}
+/* Phones and tablets: the group's name as a small heading over its items. */
+@media (max-width: 1023px) {
+    .admin-nav .admin-group > .navbar-link { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; opacity: .75; padding-bottom: .1rem; }
+    .admin-nav .admin-group > .navbar-link::after { display: none; }
+    .admin-nav .admin-group > .navbar-dropdown { padding-top: 0; }
+    .admin-nav .admin-group > .navbar-dropdown .navbar-item { padding-left: 1.5rem; color: inherit; background-color: transparent; }
+    .admin-nav .admin-group > .navbar-dropdown .navbar-item:hover, .admin-nav .admin-group > .navbar-dropdown .navbar-item.is-active { background-color: rgba(255, 255, 255, .1); }
+}
+/* Tighter on narrower desktops so the bar never runs off the screen. */
 @media (min-width: 1024px) and (max-width: 1340px) {
     .admin-nav .navbar-start .navbar-item { padding-left: .5rem; padding-right: .5rem; }
     .admin-nav .navbar-end .navbar-item { padding-left: .4rem; padding-right: .4rem; }
@@ -386,3 +401,16 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .comment-body p { margin-bottom: .5em; }
 .comment-row .buttons form { display: inline; }
 .comment-hidden-tag { border: 1px solid var(--bulma-border); background: transparent; color: var(--xp-muted); }
+
+/* Admin → Analytics */
+.xp-chart { display: block; width: 100%; height: auto; }
+.xp-chart-hit { fill: transparent; }
+.xp-chart g:hover .xp-chart-hit { fill: color-mix(in srgb, var(--bulma-text) 6%, transparent); }
+.xp-chart-public { fill: var(--bulma-link); }
+.xp-chart-members { fill: color-mix(in srgb, var(--bulma-success) 80%, var(--bulma-scheme-main)); }
+.xp-chart-label { fill: var(--xp-muted); font-size: 11px; }
+.xp-key { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; vertical-align: -1px; margin-right: .2rem; }
+.xp-key-public { background: var(--bulma-link); }
+.xp-key-members { background: color-mix(in srgb, var(--bulma-success) 80%, var(--bulma-scheme-main)); }
+.analytics-tiles .box { height: 100%; }
+.analytics-url { word-break: break-all; }

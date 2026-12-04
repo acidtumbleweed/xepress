@@ -163,6 +163,8 @@ final class App
         }
 
         $db = $this->Database();
+        // This site's roles (the defaults with the owner's changes): Roles answers who may do what from them.
+        (new \Xepress\Repository\RoleRepository($db))->Load();
         $users = new UserRepository($db);
         $articles = new ArticleRepository($db);
         $settings = new SettingsRepository($db);
@@ -171,43 +173,54 @@ final class App
         $auth = new Auth($this->session, $users, $shared);
         $sites = $this->config->IsSub() ? null : new Sites($this->config);
 
-        // The admin menu: only what the signed-in person's role can open.
+        // The admin menu: only what the signed-in person's role can open, in groups (MenuGroups).
+        $menuItem = fn(string $group, string $text, string $route, string $key = '') => ['group' => $group, 'text' => $text,
+            'url' => $request->Url($route), 'can' => Roles::ForRoute($route), 'key' => $key, 'count' => 0, 'note' => ''];
         $menu = array_values(array_filter(array_filter([
-            ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
-            ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
-            ['text' => 'Comments', 'url' => $request->Url('/admin/comments'), 'can' => Roles::ForRoute('/admin/comments'), 'key' => 'comments'],
-            ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
-            ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
-            ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
-            ['text' => 'People', 'url' => $request->Url('/admin/users'), 'can' => Roles::ForRoute('/admin/users')],
-            ['text' => 'Messages', 'url' => $request->Url('/admin/messages'), 'can' => Roles::ForRoute('/admin/messages')],
-            ['text' => 'Tools', 'url' => $request->Url('/admin/tools'), 'can' => Roles::ForRoute('/admin/tools')],
-            ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
-            $sites === null ? null : ['text' => 'Sites', 'url' => $request->Url('/admin/sites'), 'can' => Roles::ForRoute('/admin/sites')],
+            $menuItem('Content', 'Articles', '/admin'),
+            $menuItem('Content', 'Pages', '/admin/pages'),
+            $menuItem('Content', 'Media', '/admin/media'),
+            $menuItem('Community', 'Comments', '/admin/comments', 'comments'),
+            $menuItem('Community', 'Reports', '/admin/reports', 'reports'),
+            $menuItem('Community', 'Messages', '/admin/messages', 'messages'),
+            $menuItem('Community', 'People', '/admin/users'),
+            $menuItem('Analytics', 'Analytics', '/admin/analytics'),
+            $menuItem('Site', 'Appearance', '/admin/appearance'),
+            $menuItem('Site', 'Plugins', '/admin/plugins'),
+            $menuItem('Site', 'Settings', '/admin/settings'),
+            $menuItem('Site', 'Tools', '/admin/tools', 'tools'),
+            $sites === null ? null : $menuItem('Site', 'Sites', '/admin/sites'),
         ]), fn(array $item) => $auth->Can($item['can'])));
+        $counts = [];
         // Comments: shown while comments are on or some exist; with how many wait for this person's approval.
         if ($auth->Can(Roles::ForRoute('/admin/comments')))
         {
-            $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts($auth->Can('comments.all') ? null : (int)$auth->User()['id']);
-            $keep = $settings->Get('comments') === 'on' || array_sum($commentCounts) > 0;
-            $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'comments' || $keep));
-            foreach ($menu as &$item)
-                if (($item['key'] ?? '') === 'comments' && $commentCounts['pending'] > 0)
-                    $item['text'] .= " ({$commentCounts['pending']})";
-            unset($item);
+            $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts(Roles::Scope($auth->User()['role'], 'comments.read') === Roles::EVERY ? null : (int)$auth->User()['id']);
+            if ($settings->Get('comments') !== 'on' && array_sum($commentCounts) === 0)
+                $menu = array_values(array_filter($menu, fn(array $item) => $item['key'] !== 'comments'));
+            $counts['comments'] = $commentCounts['pending'];
         }
-        if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
-            foreach ($menu as &$item)
-                if ($item['can'] === 'messages')
-                    $item['text'] .= " ($new)";
-        unset($item);
+        // Reports: shown with how many things wait (and hidden while nothing was ever reported).
+        if ($auth->Can(Roles::ForRoute('/admin/reports')))
+        {
+            $counts['reports'] = (new \Xepress\Repository\ReportRepository($db))->OpenCount();
+            if ($counts['reports'] === 0 && $db->Value('SELECT 1 FROM reports LIMIT 1') === null)
+                $menu = array_values(array_filter($menu, fn(array $item) => $item['key'] !== 'reports'));
+        }
+        if ($auth->Can('messages'))
+            $counts['messages'] = (new ContactRepository($db))->Counts()['new'];
+        foreach ($menu as &$entry)
+            $entry['count'] = (int)($counts[$entry['key']] ?? 0);
+        unset($entry);
         // The owner sees when a newer release is out (from the last check: this never calls out).
         if ($sites !== null && $auth->Can('updates') && Updater::For($this->config)->Available())
-            foreach ($menu as &$item)
-                if ($item['can'] === 'tools')
-                    $item['text'] .= ' (update)';
-        unset($item);
-        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
+            foreach ($menu as &$entry)
+                if ($entry['key'] === 'tools')
+                    $entry['note'] = 'update';
+        unset($entry);
+        $menu = array_map(fn(array $m) => ['text' => $m['text'] . ($m['count'] > 0 ? " ({$m['count']})" : '') . ($m['note'] !== '' ? " ({$m['note']})" : '')] + $m, $menu);
+        $menuSection = self::MenuSection($menu, $request->Url($request->route));
+        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', self::MenuGroups($menu, $menuSection))
             ->Share('accountUrl', $request->Url('/account'))->Share('subSite', $shared !== null)
             ->Share('mainUrl', $shared?->MainUrl() ?? '')
             ->Share('account', \Xepress\Theme\AccountLinks::For($auth, $request,
@@ -217,15 +230,22 @@ final class App
         if ($auth->Can('admin') && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
             $settings->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
         if (str_starts_with($request->route, '/admin'))
-            $view->Share('path', self::MenuSection($menu, $request->Url($request->route)));
+            $view->Share('path', $menuSection);
 
         $media = new MediaRepository($db);
         $themes = new Themes($this->config);
         // Plugins: every enabled one registers what it adds, on every request (docs/PLUGINS.md).
         $pluginManager = new Plugins($this->config);
         $registry = new Registry();
-        $pluginManager->Boot($registry, fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
-            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users));
+        // Plugins file reports through the same controller as the site's form (made further down).
+        $reportsController = null;
+        $fileReport = function (string $kind, string $id, string $reason, string $note) use (&$reportsController): ?int {
+            return $reportsController?->File($kind, $id, $reason, $note);
+        };
+        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
+        $makePluginApi = fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport), $media, $gate);
+        $pluginManager->Boot($registry, $makePluginApi);
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
             '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
@@ -255,7 +275,6 @@ final class App
             $auth, $csrf, $this->session, $view, is_array($optimise = json_decode((string)$settings->Get('media.optimise'), true)) ? \Xepress\Content\Images::Options($optimise) : null);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
-        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $updater = Updater::For($this->config);
         $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -276,11 +295,19 @@ final class App
             $auth, $csrf, $this->session, $view, new RateLimit($db), $viewer, $mailer, $shared?->MainUrl() ?? '',
             $shared?->JoinOpen() ?? AccountController::RegistrationOpen($settings));
         $site->comments = $commentsController;
+        $reportsController = new \Xepress\Controller\ReportsController(new \Xepress\Repository\ReportRepository($db),
+            new \Xepress\Content\ReportTargets($articles, new \Xepress\Repository\CommentRepository($db), $pages, $users, $viewer, $registry),
+            new \Xepress\Repository\CommentRepository($db), $articles, $auth, $csrf, $this->session, $view, new RateLimit($db), new AdminLog($db), $registry);
         $site->users = $users;
+        $analytics = new \Xepress\Analytics\Analytics($db, $this->config->storage);
+        $admin->analytics = $analytics;
+        $analyticsAdmin = new \Xepress\Controller\AnalyticsController($analytics, $db, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
+        $rolesAdmin = new \Xepress\Controller\RolesController(new \Xepress\Repository\RoleRepository($db), $auth, $csrf, $this->session, $view, new AdminLog($db));
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
+        $pluginAdmin->makeApi = \Closure::fromCallable($makePluginApi);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -291,6 +318,18 @@ final class App
             ->Post('/comments/{id}/delete', fn(array $p) => ctype_digit($p['id']) ? $commentsController->Delete($request, (int)$p['id']) : $site->NotFound($request))
             ->Get('/admin/comments', fn() => $commentsController->Index($request))
             ->Post('/admin/comments/{id}/status', fn(array $p) => $commentsController->Status($request, (int)$p['id']))
+            ->Get('/report', fn() => $reportsController->Form($request))
+            ->Post('/report', fn() => $reportsController->Send($request))
+            ->Get('/admin/reports', fn() => $reportsController->Index($request))
+            ->Post('/admin/reports/close', fn() => $reportsController->Close($request))
+            // The beacon from public/assets/analytics.js: always "no content", counted or not.
+            ->Post('/analytics/click', function () use ($settings, $analytics, $request) {
+                if ($settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
+                    $analytics->Click($request, $request->Input('url'));
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            })
+            ->Get('/admin/analytics', fn() => $analyticsAdmin->Index($request))
+            ->Post('/admin/analytics', fn() => $analyticsAdmin->Save($request))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')));
         if ($shared === null)
             $router
@@ -333,6 +372,13 @@ final class App
             ->Get('/admin/login', fn() => Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode('/admin')))
             ->Post('/admin/login', fn() => $account->SignIn($request))
             ->Post('/admin/logout', fn() => $account->SignOut($request))
+            ->Get('/admin/users/roles', fn() => $rolesAdmin->Index($request))
+            ->Get('/admin/users/roles/new', fn() => $rolesAdmin->Edit($request, null))
+            ->Post('/admin/users/roles', fn() => $rolesAdmin->Save($request, null))
+            ->Get('/admin/users/roles/{slug}', fn(array $p) => $rolesAdmin->Edit($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}', fn(array $p) => $rolesAdmin->Save($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}/delete', fn(array $p) => $rolesAdmin->Delete($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}/restore', fn(array $p) => $rolesAdmin->Restore($request, $p['slug']))
             ->Get('/admin/users', fn() => $people->Index($request))
             ->Get('/admin/users/new', fn() => $people->New($request))
             ->Post('/admin/users', fn() => $people->Create($request))
@@ -439,7 +485,14 @@ final class App
         if ($match !== null && ($refused = $this->AdminGate($request, $auth, $view)) !== null)
             return $refused;
         if ($match !== null)
-            return $match[0]($match[1]);
+        {
+            $response = $match[0]($match[1]);
+            // A site page someone looked at: counted for Admin → Analytics (no cookies, no addresses kept).
+            if ($request->method === 'GET' && $response->status === 200 && !str_starts_with($request->route, '/admin')
+                && str_starts_with($response->headers['Content-Type'] ?? 'text/html', 'text/html') && $settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
+                $analytics->Record($request, $auth->User());
+            return $response;
+        }
 
         return $router->Exists($request->route) ? Response::Text('Method not allowed', 405) : $site->NotFound($request);
     }
@@ -462,9 +515,12 @@ final class App
         $need = Roles::ForRoute($request->route);
         if ($auth->Can($need))
             return null;
+        // The admin's front door for someone who can't see the articles (a moderator): their first section.
+        if ((rtrim($request->route, '/') ?: '/') === '/admin' && $request->method === 'GET' && ($home = Roles::Home($user)) !== null)
+            return Response::Redirect($request->Url($home));
         if ($request->WantsJson())
             return Response::Json(['ok' => false, 'error' => 'Your role can\'t do that.'], 403);
-        return $view->Render('admin/forbidden', ['role' => Roles::LABELS[$user['role']] ?? $user['role']], 403);
+        return $view->Render('admin/forbidden', ['role' => Roles::Label($user['role'])], 403);
     }
 
     /** A sub-site's account pages: each sends people to the same page on the main site, and back here afterwards. */
@@ -561,6 +617,36 @@ final class App
                 fclose($lock);
             }
         }
+    }
+
+    /**
+     * The admin bar: the menu's items in their groups (Content, Community, Analytics, Site), each a dropdown named
+     * after the group with the sum of what waits inside ("Community (3)"), or a plain link when the person's role
+     * leaves the group with one item. The group holding the current page and that page's item are marked active.
+     */
+    private static function MenuGroups(array $menu, string $active): array
+    {
+        $groups = [];
+        foreach ($menu as $item)
+            $groups[$item['group']][] = $item;
+        $bar = [];
+        foreach ($groups as $name => $items)
+        {
+            $here = in_array($active, array_column($items, 'url'), true);
+            if (count($items) === 1)
+            {
+                $bar[] = ['single' => true, 'text' => $items[0]['text'], 'url' => $items[0]['url'], 'items' => [],
+                    'class' => 'navbar-item' . ($here ? ' is-active' : '')];
+                continue;
+            }
+            $waiting = array_sum(array_column($items, 'count'));
+            $note = array_filter(array_column($items, 'note'));
+            $bar[] = ['single' => false, 'text' => $name . ($waiting > 0 ? " ($waiting)" : '') . ($note !== [] ? ' (' . reset($note) . ')' : ''),
+                'url' => $items[0]['url'], 'class' => 'navbar-item has-dropdown is-hoverable admin-group' . ($here ? ' admin-here' : ''),
+                'items' => array_map(fn(array $i) => ['text' => $i['text'], 'url' => $i['url'],
+                    'class' => 'navbar-item' . ($i['url'] === $active ? ' is-active' : '')], $items)];
+        }
+        return $bar;
     }
 
     /** The admin menu item a page belongs to: the longest menu URL the page's URL starts with. */

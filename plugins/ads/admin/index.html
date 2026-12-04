@@ -1,0 +1,61 @@
+<admin-layout title="Ads">
+    <div class="page-head">
+        <bulma-title size="3">📣 Ads</bulma-title>
+        <div class="buttons">
+            <a class="button is-small" href="{plugin[settingsUrl]}">Settings</a>
+            <a class="button is-primary is-small" href="{newUrl}">New ad</a>
+        </div>
+    </div>
+    <p class="mb-4 xp-muted">Each ad belongs to a <strong>spot</strong>, a name you choose (sidebar, footer, in-articles…). Put a spot on the site
+        with an <strong>Ad spot</strong> component: in your theme's regions (Appearance → Layout) or in an article or page (the editor's
+        Component button)<if cond="{articleSlot}">; every article also gets one from <strong>{articleSlot}</strong> (Settings)</if>. A spot
+        with several ads shows a different one each time, more often the heavier ones.</p>
+
+    <foreach collection="{ads}" as="ad">
+        <is_first><div class="box p-0"><table class="table is-fullwidth is-hoverable ads-table"><thead><tr><th>Ad</th><th>Spot</th><th>Status</th>
+            <th class="has-text-right" title="The last 30 days">Views</th><th class="has-text-right" title="The last 30 days">Clicks</th><th class="has-text-right" title="Clicks per view, the last 30 days">Rate</th>
+            <th class="has-text-right">Ever</th><th></th></tr></thead><tbody></is_first>
+        <tr id="ad-{ad[id]}">
+            <td><a class="has-text-weight-semibold" href="{ad[editUrl]}">{ad[name]}</a><p class="is-size-7 xp-muted">{ad[kind]}</p></td>
+            <td><span class="tag">{ad[slot]}</span></td>
+            <td class="is-size-7"><if cond="{ad[showing]}"><strong>{ad[status]}</strong><else /><span class="xp-muted">{ad[status]}</span></if></td>
+            <td class="has-text-right">{ad[views]}</td>
+            <td class="has-text-right">{ad[clicks]}</td>
+            <td class="has-text-right">{ad[rate]}</td>
+            <td class="has-text-right is-size-7 xp-muted">{ad[everViews]} · {ad[everClicks]}</td>
+            <td class="has-text-right">
+                <form method="post" action="{action}" class="buttons is-right is-flex-wrap-nowrap">
+                    <csrf-field /><input type="hidden" name="id" value="{ad[id]}">
+                    <if cond="{ad[active]}"><button class="button is-small" name="do" value="off">Switch off</button><else /><button class="button is-small" name="do" value="on">Switch on</button></if>
+                    <button class="button is-small is-danger is-outlined" name="do" value="delete" data-confirm="Delete this ad and its counts?">Delete</button>
+                </form>
+            </td>
+        </tr>
+        <is_last></tbody></table></div></is_last>
+    <else />
+        <div class="box has-text-centered py-6">
+            <p class="mb-3">No ads yet.</p>
+            <a class="button is-primary" href="{newUrl}">Make the first one</a>
+        </div>
+    </foreach>
+
+    <div class="columns mt-4">
+        <div class="column is-8">
+            <form method="post" action="{action}" class="box">
+                <csrf-field /><input type="hidden" name="do" value="head">
+                <bulma-subtitle size="5">Code for every page's head</bulma-subtitle>
+                <p class="is-size-7 xp-muted mb-3">Some ad networks give you a script for every page as well as the code for each ad. Paste
+                    it here; it goes into every page of the site. Like theme code, changing it needs your password, and the server can
+                    forbid it. Every change is in the log (Tools).</p>
+                <if cond="{error}"><bulma-notification color="danger">{error}</bulma-notification></if>
+                <div class="field"><textarea class="textarea is-family-code is-size-7" name="head_code" rows="4" spellcheck="false" placeholder="&lt;script async src=&quot;https://…&quot;&gt;&lt;/script&gt;">{headCode}</textarea></div>
+                <if cond="{askPassword}">
+                    <div class="field"><label class="label is-small" for="ads-head-password">Your password (to change code)</label>
+                        <input class="input is-small" id="ads-head-password" type="password" name="password" autocomplete="current-password" style="max-width: 20rem"></div>
+                </if>
+                <button type="submit" class="button is-small">Save the head code</button>
+            </form>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

@@ -45,6 +45,8 @@ Editors, admins and the owner moderate every comment. Authors moderate the comme
 
 When the site sends email, an article's author hears about each new comment on it (never about their own): either "it is on the article", with a link to it, or "it is waiting for your approval", with a link to the waiting list. The email's words are yours to change in **Settings → Email designs → New comment**.
 
+People also hear when someone replies to their comment: an email with the reply and a link to it, sent once the reply is on the article (a reply waiting for approval is sent when it's approved). A reply to a reply reaches both the person answered and whoever wrote the top comment. Nobody hears about their own replies, and the article's author already gets the "New comment" email instead. Anyone can switch these off on their account page (**Email me when someone replies to my comments**). The words are in **Settings → Email designs → Reply to your comment**.
+
 ## Author pages
 
 Every writer has a page at `/author/<their-name>`, such as `/author/ada-lark`. It shows their picture, their bio and their website (all from their account at `/account`), then their published articles, newest first, with pages like the home page.

@@ -45,8 +45,8 @@ final class UsersController
         $banned = $counts['banned'];
         unset($counts['banned']);
         $filters = [['value' => '', 'text' => 'Everyone (' . array_sum($counts) . ')'], ['value' => 'staff', 'text' => 'Everyone with a role (' . (array_sum($counts) - $counts[Roles::MEMBER]) . ')']];
-        foreach (Roles::ALL as $r)
-            $filters[] = ['value' => $r, 'text' => Roles::LABELS[$r] . 's (' . $counts[$r] . ')'];
+        foreach (Roles::Slugs() as $r)
+            $filters[] = ['value' => $r, 'text' => Roles::Label($r) . 's (' . $counts[$r] . ')'];
         if ($banned > 0)
             $filters[] = ['value' => 'banned', 'text' => "Banned ($banned)"];
         foreach ($filters as &$f)
@@ -59,10 +59,13 @@ final class UsersController
             'filters' => $filters,
             'search' => $search,
             'filtered' => $role !== '' || $search !== '',
-            'newUrl' => Roles::Choices($me) === [] ? null : $request->Url('/admin/users/new'),
+            'newUrl' => Roles::Choices($me, $this->shared === null ? 'people.create' : 'people.update') === [] ? null : $request->Url('/admin/users/new'),
             'registration' => AccountController::RegistrationOpen($this->settings),
             'settingsUrl' => $request->Url('/admin/settings'),
-            'roles' => array_map(fn(string $r) => ['label' => Roles::LABELS[$r], 'summary' => Roles::SUMMARIES[$r]], Roles::ALL),
+            'roles' => array_map(fn(string $r) => ['label' => Roles::Label($r), 'summary' => Roles::Summary($r)], Roles::Slugs()),
+            'tabs' => self::Tabs($request, $me),
+            'tabCurrent' => $request->Url('/admin/users'),
+            'rolesUrl' => Roles::Can($me, 'roles') ? $request->Url('/admin/users/roles') : null,
         ]);
     }
 
@@ -74,7 +77,7 @@ final class UsersController
             'adding' => true,
             'form' => $form,
             'errors' => $errors,
-            'roles' => $this->RoleChoices($me, $form['role']),
+            'roles' => $this->RoleChoices($me, $form['role'], $this->shared === null ? 'people.create' : 'people.update'),
             'action' => $request->Url('/admin/users'),
             'backUrl' => $request->Url('/admin/users'),
             'minimum' => AccountController::PASSWORD_MIN,
@@ -100,7 +103,7 @@ final class UsersController
 
         $id = $this->users->Create($form['name'], $form['email'], $password, $form['role']);
         $this->registry?->Fire('user.joined', $id);
-        $this->log->Add('user.create', $form['email'], "Made an account for {$form['name']} as " . Roles::LABELS[$form['role']] . '.', $me['id'], $request->ip);
+        $this->log->Add('user.create', $form['email'], "Made an account for {$form['name']} as " . Roles::Label($form['role']) . '.', $me['id'], $request->ip);
         $this->session->Flash('success', "Made an account for {$form['name']}. Give them their email and password; they can change the password in their account.");
         return Response::Redirect($request->Url("/admin/users/$id"));
     }
@@ -115,6 +118,8 @@ final class UsersController
             return Response::Redirect($request->Url('/account'));
         $form ??= ['name' => $person['name'], 'email' => $person['email'], 'role' => $person['role']];
         $canManage = Roles::CanManage($me, $person);
+        $canBan = Roles::CanBan($me, $person);
+        $canDelete = Roles::CanManage($me, $person, null, 'people.delete');
         $heirs = array_values(array_filter($this->users->All('staff'), fn(array $u) => $u['id'] !== $person['id'] && Roles::Can($u, 'articles.write')));
         return $this->view->Render('admin/person', [
             'person' => $this->Present($person, $request, $me),
@@ -122,6 +127,9 @@ final class UsersController
             'form' => $form,
             'errors' => $errors,
             'canManage' => $canManage,
+            'canBan' => $canBan && $this->shared === null,
+            'canDelete' => $canDelete && $this->shared === null,
+            'canAny' => $canManage || (($canBan || $canDelete) && $this->shared === null),
             'roles' => $this->RoleChoices($me, $form['role']),
             'action' => $request->Url("/admin/users/$id"),
             'banAction' => $request->Url("/admin/users/$id/ban"),
@@ -130,7 +138,7 @@ final class UsersController
             'deleteAction' => $request->Url("/admin/users/$id/delete"),
             'ownerAction' => $this->shared === null && Roles::Can($me, 'users.admins') && $person['status'] === 'active' ? $request->Url("/admin/users/$id/owner") : null,
             'backUrl' => $request->Url('/admin/users'),
-            'heirs' => array_map(fn(array $u) => ['value' => (string)$u['id'], 'text' => $u['name'] . ' (' . Roles::LABELS[$u['role']] . ')', 'selected' => $u['id'] === $me['id']], $heirs),
+            'heirs' => array_map(fn(array $u) => ['value' => (string)$u['id'], 'text' => $u['name'] . ' (' . Roles::Label($u['role']) . ')', 'selected' => $u['id'] === $me['id']], $heirs),
             'minimum' => AccountController::PASSWORD_MIN,
         ], $status);
     }
@@ -165,7 +173,7 @@ final class UsersController
         $this->users->Update($id, $form);
         $changes = [];
         if ($form['role'] !== $person['role'])
-            $changes[] = 'role ' . Roles::LABELS[$person['role']] . ' → ' . Roles::LABELS[$form['role']];
+            $changes[] = 'role ' . Roles::Label($person['role']) . ' → ' . Roles::Label($form['role']);
         if (strtolower($form['email']) !== $person['email'])
             $changes[] = "email {$person['email']} → " . strtolower($form['email']);
         if ($form['name'] !== $person['name'])
@@ -190,14 +198,14 @@ final class UsersController
         $person = $this->users->Find($id);
         if ($person === null)
             return $this->Gone($request);
-        if (!Roles::CanManage($me, $person))
+        if (!Roles::CanManage($me, $person, null, 'people.delete'))
             return $this->Refuse($request, $person);
         $heir = ctype_digit($request->Input('heir')) ? $this->users->Find((int)$request->Input('heir')) : null;
         if ($heir !== null && ($heir['id'] === $person['id'] || !Roles::Can($heir, 'articles.write')))
             $heir = null;
         $this->users->Delete($id, $heir['id'] ?? null);
         $this->registry?->Fire('user.deleted', $id, $heir['id'] ?? null);
-        $this->log->Add('user.delete', $person['email'], "Deleted the account of {$person['name']} (" . Roles::LABELS[$person['role']] . ')'
+        $this->log->Add('user.delete', $person['email'], "Deleted the account of {$person['name']} (" . Roles::Label($person['role']) . ')'
             . ($heir === null ? '.' : "; their articles now belong to {$heir['name']}."), $me['id'], $request->ip);
         $this->session->Flash('success', "Deleted {$person['name']}'s account.");
         return Response::Redirect($request->Url('/admin/users'));
@@ -215,7 +223,7 @@ final class UsersController
         $person = $this->users->Find($id);
         if ($person === null)
             return $this->Gone($request);
-        if (!Roles::CanManage($me, $person) || $person['id'] === $me['id'])
+        if (!Roles::CanBan($me, $person))
             return $this->Refuse($request, $person);
         $length = UserRepository::BAN_LENGTHS[$request->Input('length')] ?? null;
         if ($length === null)
@@ -238,7 +246,7 @@ final class UsersController
         $person = $this->users->Find($id);
         if ($person === null)
             return $this->Gone($request);
-        if (!Roles::CanManage($me, $person))
+        if (!Roles::CanBan($me, $person))
             return $this->Refuse($request, $person);
         if ($person['status'] === UserRepository::BANNED)
         {
@@ -278,7 +286,7 @@ final class UsersController
         $errors = [];
         if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL))
             $errors[] = 'Enter the email address of their account.';
-        if (!Roles::Valid($form['role']) || $form['role'] === Roles::OWNER || !Roles::CanManage($me, null, $form['role']))
+        if (!Roles::Valid($form['role']) || $form['role'] === Roles::OWNER || !Roles::CanManage($me, null, $form['role'], 'people.update'))
             $errors[] = 'You can\'t give that role.';
         $existing = $errors === [] ? $this->shared->Main()->FindByEmail($form['email']) : null;
         if ($errors === [] && $existing === null)
@@ -290,8 +298,8 @@ final class UsersController
             return $this->New($request, $errors, $form, 422);
 
         $person = $this->shared->Give($form['email'], $form['role']);
-        $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::LABELS[$here['role'] ?? Roles::MEMBER] . ' → ' . Roles::LABELS[$form['role']] . ' on this site.', $me['id'], $request->ip);
-        $this->session->Flash('success', "{$person['name']} is now " . (in_array($form['role'], [Roles::ADMIN, Roles::EDITOR, Roles::AUTHOR], true) ? 'an ' : 'a ') . strtolower(Roles::LABELS[$form['role']]) . ' here.');
+        $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::Label($here['role'] ?? Roles::MEMBER) . ' → ' . Roles::Label($form['role']) . ' on this site.', $me['id'], $request->ip);
+        $this->session->Flash('success', "{$person['name']} is now " . (preg_match('/^[aeiou]/i', Roles::Label($form['role'])) ? 'an ' : 'a ') . strtolower(Roles::Label($form['role'])) . ' here.');
         return Response::Redirect($request->Url('/admin/users/' . $person['id']));
     }
 
@@ -304,9 +312,9 @@ final class UsersController
         if ($role !== $person['role'])
         {
             $this->users->Update($person['id'], ['role' => $role]);
-            $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::LABELS[$person['role']] . ' → ' . Roles::LABELS[$role] . ' on this site.', $me['id'], $request->ip);
+            $this->log->Add('user.change', $person['email'], "{$person['name']}: role " . Roles::Label($person['role']) . ' → ' . Roles::Label($role) . ' on this site.', $me['id'], $request->ip);
         }
-        $this->session->Flash('success', $role === $person['role'] ? 'Nothing changed.' : "{$person['name']} is now " . strtolower(Roles::LABELS[$role]) . ' here.');
+        $this->session->Flash('success', $role === $person['role'] ? 'Nothing changed.' : "{$person['name']} is now " . strtolower(Roles::Label($role)) . ' here.');
         return Response::Redirect($request->Url("/admin/users/{$person['id']}"));
     }
 
@@ -320,7 +328,7 @@ final class UsersController
             'id' => $u['id'],
             'name' => $u['name'],
             'email' => $u['email'],
-            'role' => Roles::LABELS[$u['role']] ?? $u['role'],
+            'role' => Roles::Label($u['role']),
             'roleKey' => $u['role'],
             'banned' => $u['status'] === UserRepository::BANNED,
             'banUntil' => $u['status'] === UserRepository::BANNED ? ($u['banned_until'] === null ? 'for good' : 'until ' . Clock::Human($u['banned_until'])) : '',
@@ -337,11 +345,22 @@ final class UsersController
         ];
     }
 
-    private function RoleChoices(array $me, string $current): array
+    /** People | Roles (the owner's). */
+    public static function Tabs(Request $request, ?array $me): array
     {
-        $choices = Roles::Choices($me);
+        if (!Roles::Can($me, 'roles'))
+            return [];
+        return [
+            ['text' => 'People', 'url' => $request->Url('/admin/users')],
+            ['text' => 'Roles', 'url' => $request->Url('/admin/users/roles')],
+        ];
+    }
+
+    private function RoleChoices(array $me, string $current, string $power = 'people.update'): array
+    {
+        $choices = Roles::Choices($me, $power);
         if (!in_array($current, array_column($choices, 'value'), true) && Roles::Valid($current))
-            array_unshift($choices, ['value' => $current, 'text' => Roles::LABELS[$current], 'summary' => Roles::SUMMARIES[$current]]);
+            array_unshift($choices, ['value' => $current, 'text' => Roles::Label($current), 'summary' => Roles::Summary($current)]);
         foreach ($choices as &$c)
             $c['selected'] = $c['value'] === $current;
         return $choices;

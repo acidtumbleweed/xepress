@@ -1,0 +1,23 @@
+<auth-layout title="Report" width="5" brand="{site[title]}">
+    <form-errors errors="{errors}" />
+    <p class="mb-4">You're reporting this {target[kind]}:
+        <if cond="{target[url]}"><a href="{target[url]}">{target[title]}</a><else /><strong>{target[title]}</strong></if></p>
+    <form method="post" action="{action}" novalidate>
+        <csrf-field />
+        <input type="hidden" name="kind" value="{kind}">
+        <input type="hidden" name="id" value="{id}">
+        <div class="field">
+            <label class="label">What's wrong?</label>
+            <div class="control">
+                <foreach collection="{reasons}" as="r">
+                    <label class="radio is-block mb-1"><if cond="{r[selected]}"><input type="radio" name="reason" value="{r[value]}" checked required><else /><input type="radio" name="reason" value="{r[value]}" required></if> {r[text]}</label>
+                </foreach>
+            </div>
+        </div>
+        <bulma-field label="Anything else they should know?" help="Optional. Only the people who deal with reports see it.">
+            <textarea class="textarea" name="note" rows="3" maxlength="{noteMax}">{note}</textarea>
+        </bulma-field>
+        <bulma-button type="submit" color="primary" fullwidth>Send the report</bulma-button>
+    </form>
+    <p class="mt-4 is-size-7 xp-muted-text">The person you report isn't told who sent it.</p>
+</auth-layout>

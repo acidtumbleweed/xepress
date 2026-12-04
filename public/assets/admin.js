@@ -41,6 +41,13 @@
 
     // region Confirmations
 
+    // A button of its own may ask too (data-confirm on the button that was pressed).
+    document.querySelectorAll('button[data-confirm]').forEach(function (button) {
+        button.addEventListener('click', function (event) {
+            if (!confirm(button.dataset.confirm)) { event.preventDefault(); }
+        });
+    });
+
     document.querySelectorAll('form[data-confirm]').forEach(function (form) {
         form.addEventListener('submit', function (event) {
             if (form.dataset.confirm && !confirm(form.dataset.confirm)) { event.preventDefault(); return; }

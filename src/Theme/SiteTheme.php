@@ -302,6 +302,10 @@ final class SiteTheme
         // Placed components and the account menu: on every site page, with or without plugins.
         $components = $request->assetBase . \Xepress\Content\Embeds::STYLESHEET . '?v=' . @filemtime(dirname(__DIR__, 2) . '/public' . \Xepress\Content\Embeds::STYLESHEET);
         $link = "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($components, ENT_QUOTES) . '">';
+        // Clicks on links to other sites, for Admin → Analytics (unless it's off).
+        if ($this->settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
+            $link .= "\n" . '<script src="' . htmlspecialchars($request->assetBase . '/assets/analytics.js?v=' . @filemtime(dirname(__DIR__, 2) . '/public/assets/analytics.js'), ENT_QUOTES)
+                . '" data-endpoint="' . htmlspecialchars($request->Url('/analytics/click'), ENT_QUOTES) . '" defer></script>';
         if ($this->plugins === null)
             return $link;
         return $link . $this->plugins->AssetTags('site') . (string)$this->plugins->Filter('head', '');

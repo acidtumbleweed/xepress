@@ -41,7 +41,7 @@
                 </div>
             </form>
         <else />
-            <div class="box"><p>You can't change this person's role: <if cond="{person[roleKey]}" eq="owner">they own the main site, and so this one.<else />only the owner manages admins.</if></p></div>
+            <div class="box"><p>You can't change this person's role: <if cond="{person[roleKey]}" eq="owner">they own the main site, and so this one.<else />your role can't, or theirs ranks as high as yours.</if></p></div>
         </if>
     <elseif cond="{adding}" />
         <form method="post" action="{action}" novalidate data-password-form>
@@ -55,7 +55,8 @@
                 <bulma-button type="submit" color="primary">Make the account</bulma-button>
             </div>
         </form>
-    <elseif cond="{canManage}" />
+    <elseif cond="{canAny}" />
+        <if cond="{canManage}">
         <form method="post" action="{action}" novalidate data-password-form>
             <csrf-field />
             <div class="box">
@@ -70,7 +71,9 @@
                 <bulma-button type="submit" color="primary">Save</bulma-button>
             </div>
         </form>
+        </if>
 
+        <if cond="{canBan}">
         <if cond="{person[banned]}">
             <div class="box ban-box">
                 <p class="has-text-weight-semibold mb-1">🚫 Banned {person[banUntil]}</p>
@@ -96,6 +99,7 @@
                 </form>
             </details>
         </if>
+        </if>
 
         <if cond="{ownerAction}">
             <details class="box">
@@ -109,6 +113,7 @@
             </details>
         </if>
 
+        <if cond="{canDelete}">
         <details class="box">
             <summary class="has-text-weight-semibold has-text-danger">Delete this account</summary>
             <form method="post" action="{deleteAction}" class="mt-3" novalidate data-confirm="Delete {person[name]}'s account for good?">
@@ -123,8 +128,9 @@
                 <bulma-button type="submit" color="danger" outlined>Delete the account</bulma-button>
             </form>
         </details>
+        </if>
     <else />
-        <div class="box"><p>You can't change this account: <if cond="{person[roleKey]}" eq="owner">it belongs to the site's owner.<else />only the owner manages admins.</if></p></div>
+        <div class="box"><p>You can't change this account: <if cond="{person[roleKey]}" eq="owner">it belongs to the site's owner.<else />your role can't, or theirs ranks as high as yours.</if></p></div>
     </if>
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
 </admin-layout>

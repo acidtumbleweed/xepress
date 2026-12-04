@@ -1,0 +1,12 @@
+/* Ads: a quiet frame that takes the theme's colours. */
+.xp-ad-spot:empty { display: none; }
+.xp-ad { margin: 1.5em 0; text-align: center; }
+.xp-ad-label { display: block; margin-bottom: .35em; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; opacity: .65; }
+.xp-ad-link { display: inline-block; max-width: 100%; text-decoration: none; color: inherit; }
+.xp-ad-image img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 4px; }
+.xp-ad-text .xp-ad-link { display: block; padding: .9em 1.1em; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); border-radius: 6px; text-align: left; }
+.xp-ad-text .xp-ad-link:hover { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+.xp-ad-title { display: block; font-size: 1.05em; }
+.xp-ad-body { display: block; margin-top: .25em; opacity: .85; }
+.xp-ad-host { display: block; margin-top: .4em; font-size: .8em; opacity: .65; }
+.xp-ad-code { overflow: hidden; }

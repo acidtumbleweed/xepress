@@ -43,6 +43,16 @@
         <bulma-field label="Current password" help="Only needed to change your email.">
             <bulma-input type="password" name="current_password" autocomplete="current-password" />
         </bulma-field>
+        <if cond="{mail}">
+            <input type="hidden" name="email_choices" value="1">
+            <div class="field">
+                <label class="checkbox">
+                    <if cond="{form[reply_emails]}"><input type="checkbox" name="reply_emails" value="1" checked>
+                    <else /><input type="checkbox" name="reply_emails" value="1"></if>
+                    Email me when someone replies to my comments
+                </label>
+            </div>
+        </if>
         <bulma-button type="submit" color="primary">Save</bulma-button>
     </form>
 

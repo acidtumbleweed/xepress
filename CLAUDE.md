@@ -64,7 +64,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   compiled into build/plugins/<slug>. An embed is an EMPTY `<figure class="xp-embed xp-place-* xp-width-*">` in the
   stored HTML (`Html::Clean` → `Embeds::Strip`); the editor draws it live from POST /admin/components/preview and
   strips the drawing in Jodit's `afterGetValueFromEditor`; placement CSS is public/assets/components.css (site + editor).
-  Bundled examples: plugins/world-clock, plugins/magic-cards (Scryfall; tests fake it with `Http::$transport`). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
+  Bundled (the only ones that ship): plugins/world-clock, plugins/ads (own ads + network code via `Api::CheckCode`; AdsTest). Magic: The Gathering lives in acidtumbleweed/xepress-mtg (installed as a .zip; its tests run inside an xepress checkout). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
 - **Content as data** (docs/CONTENT.md): `Content\ContentPackage` (a .json, .zip or folder; files read by clean
   relative path only), `ContentImport` (`Plan()` changes nothing, `Apply()` does exactly that; errors block, warnings
   don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:`/`category:` references), `ContentExport`
@@ -73,11 +73,19 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `bin/xepress content import|export`. A new kind of content or setting = read it in `ContentImport`, write it in
   `ContentExport`, document it in docs/CONTENT.md, and keep the round trip test (ContentTest) passing. Theme image
   settings/blocks travel as `media:<key>` (`MapImages`).
-- **People & roles** (`Security\Roles`: fixed `CAN` map by lowest role, `ROUTES` = admin route prefix → capability,
+- **People & roles** (`Security\Roles`: roles = `DEFAULTS` (owner > admin > editor > moderator > author > contributor >
+  member, `rank` 100/50/40/35/30/20/10) + the owner's changes and own roles in table `roles` (`RoleRepository`, loaded by
+  `Roles::Define` once a request in App; People → Roles = `RolesController`, capability `roles` = owner, logged role.*).
+  Grants = `MATRIX` (kind × action → '' | own | all: articles c/r/u/publish/d, pages, menu, categories, media, comments
+  (own = on their articles), reports, people (+ban, always only people ranked below)) + `POWERS`; `OWNER_ONLY` never
+  grantable. Ask with `Roles::Can($user, 'articles.all' | 'pages.delete' | power)` (old names in `CAN` map onto the
+  matrix), `Allows($user, $kind, $action, $ownerId)` for one thing, `Scope()`; `admin` = any grant beyond comments.create
+  and author.page; `Home()` = where /admin sends someone who can't see articles. A new admin power = a `POWERS` entry
+  (or a `MATRIX` action) + its `ROUTES` entry + the guide's roles article. `CORE` roles (owner, admin, member) always exist;
+  built-ins keep their rank; an unknown role counts as a member. `ROUTES` = admin route prefix → capability,
   longest wins, unlisted /admin routes need `site`; `App::AdminGate` checks every /admin request before its controller:
-  no role = redirect to /account, missing capability = views/pages/admin/forbidden.html 403). Roles: owner > admin >
-  editor > author > contributor > member. `UserRepository` never returns password hashes; `Roles::CanManage` = who
-  may change whom (only the owner manages admins; nobody changes the owner). Accounts: `AccountController` (/signin,
+  no role = redirect to /account, missing capability = views/pages/admin/forbidden.html 403). `UserRepository` never returns password hashes; `Roles::CanManage`/`CanBan` = who
+  may change/ban whom (rank below yours; nobody changes the owner). Accounts: `AccountController` (/signin,
   /join (setting `registration`), /account), `UsersController` (Admin → People). **Bans** (`status` banned,
   `ban_reason`, `banned_until` (NULL = for good), lifted by `UserRepository::Prepare` when the time's up; Auth signs
   banned people out); logged `user.ban`/`user.unban`. Contributors' "publish" = `pending` (waiting for review);
@@ -127,6 +135,24 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   (views/site-components/account-menu.html, `<details>` menu, base CSS in public/assets/components.css inside
   `@layer xp-account` so themes win; components.css is linked on every site page) and the `account` block. Built-in
   themes: setting `account` (menu|links|off). Themes never show admin links on `{user?}` alone.
+- **Reports** (`ReportRepository`, table `reports`: kind + target (an id as text), title/url/owner copied when sent,
+  reason from `REASONS`, note, status open|resolved|dismissed, outcome): one open report per reporter per thing;
+  `Content\ReportTargets` = what a kind/id is (`Find`, visibility checked; null = gone) for comment/user/article/page
+  and plugins' "<slug>/<type>" (`Api::Reportable($type, $label, $describe, $actions)`, `ReportUrl`, `Report`; in
+  `Registry::reportables`). Site: GET/POST /report (?kind&id or ?on=<route>; signed in, never your own, `RateLimit`
+  report:<id> 10/h 40/day), the comment's Report fold, "Report this page" in `{account}`. Admin → Reports
+  (`ReportsController`, `reports.read`; closing = `reports.update`, all of one thing's reports at once, with an action:
+  comment hide/delete, article unpublish, a plugin's), logged `report.close`, events `report.created`/`report.closed`.
+  A new reportable kind = a `KINDS` entry + a `Find` branch (+ actions in `Close`). Keep ReportsTest green.
+- **Analytics** (`Analytics\Analytics`, tables `analytics_days`/`_views`/`_visitors`/`_referrers`/`_clicks`, counts per
+  UTC day): `App` records every GET site page answered 200 HTML outside /admin (`Record`: home/article/page/category/
+  author by `target_id`; public vs member views; robots, DNT/GPC and prefetches skipped). No cookies, no IPs: visitors
+  = today's 16-hex hash of a daily salt (storage/analytics-salt.json, overwritten daily) + host + IP + user agent, old
+  days' hashes deleted. Referrers = host only. Outbound clicks = public/assets/analytics.js (added to `{theme[style]}`
+  by `SiteTheme::PluginHead`) beacons POST /analytics/click (own pages only). Admin → Analytics (`AnalyticsController`,
+  power `analytics`: admin, editor), setting `analytics` on|off, clear; logged `analytics.*`. Request headers =
+  `Request::Header()` (only the few in `Request::Headers`). Never store an address or anything per person. Keep
+  AnalyticsTest green.
 - **Comments** (`CommentRepository`, table `comments`: plain text, `parent_id` = one level of replies (a reply to a reply
   answers the top comment), status visible|pending|hidden; `CommentsController`): settings `comments` on|off and
   `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key
@@ -136,7 +162,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Posting: POST /article/{slug}/comments (signed in, confirmed email while mail is on, `RateLimit` comment:<id>,
   visibility checked); `Moderates()` = `comments.all`, or `articles.publish` on your own article (never held back);
   Admin → Comments (route `/admin/comments` = articles.publish; authors see their articles' only); POST
-  /comments/{id}/delete = the writer or a moderator. Email `comment_notify` to the article's author. Deleting
+  /comments/{id}/delete = the writer or a moderator. Email `comment_notify` to the article's author; `comment_reply` (`NotifyReply`) to the people a reply answers once it's visible (also on approval), unless `users.reply_emails` = 0 (account page). Deleting
   comments/articles removes replies in code (MySQL ignores the added column's REFERENCES). Comments are never
   exported. Lists carry `comment_count` via `ArticleRepository::CountComments`. Keep CommentsTest green.
 - **Author pages** = `/author/{slug}` (`SiteController::Author`, `Present::Author`, drawn with the theme's `page` as a
@@ -145,7 +171,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 - **A git checkout rebuilds itself after a pull**: build writes build/source (`Commands::SourceStamp` = VERSION + the
   commit, read from .git without git); `App::BuildAfterPull` (web requests only, not CLI/tests) rebuilds once when it differs.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
-  `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
+  `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components; the admin bar = `App` `$menu` items in groups (Content, Community, Analytics, Site; `MenuGroups`: dropdowns, a group of one = a link, waiting counts summed on the group): a new screen goes into a group there; every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.
 - In phpxe templates a literal `{name}` is written `\{name}` (or `&#123;name}`); `<?php` is refused. A `class` on a
   component joins its root element's class (`<bulma-box class="mt-4">` = `class="box mt-4"`).

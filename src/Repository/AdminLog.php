@@ -20,6 +20,10 @@ final class AdminLog
         'plugin.delete' => 'Deleted a plugin', 'plugin.settings' => 'Changed a plugin\'s settings',
         'content.import' => 'Imported content', 'site.update' => 'Updated xepress',
         'site.create' => 'Made a sub-site', 'site.remove' => 'Removed a sub-site',
+        'role.create' => 'Made a role', 'role.change' => 'Changed a role', 'role.remove' => 'Removed a role', 'role.restore' => 'Put a role back as it came',
+        'report.close' => 'Dealt with reports',
+        'analytics.setting' => 'Switched analytics on or off',
+        'analytics.clear' => 'Cleared analytics',
     ];
 
     public function __construct(private readonly Database $db) {}

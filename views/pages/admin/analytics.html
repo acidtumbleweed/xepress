@@ -1,0 +1,107 @@
+<admin-layout title="Analytics">
+    <div class="page-head">
+        <bulma-title size="3">Analytics</bulma-title>
+        <div class="buttons has-addons">
+            <foreach collection="{periods}" as="p">
+                <a class="{p[class]}" href="{p[url]}">{p[text]}</a>
+            </foreach>
+        </div>
+    </div>
+    <if cond="{on}">
+    <else />
+        <bulma-notification color="warning">Visits aren't being counted (switched off below). What was counted before stays here.</bulma-notification>
+    </if>
+
+    <div class="columns is-multiline analytics-tiles">
+        <div class="column is-3-desktop is-6-tablet"><bulma-box><p class="heading xp-muted">Views</p><p class="title is-4">{totals[views]}</p></bulma-box></div>
+        <div class="column is-3-desktop is-6-tablet"><bulma-box><p class="heading xp-muted">Visitors</p><p class="title is-4">{totals[visitors]}</p><p class="is-size-7 xp-muted">different each day, added up</p></bulma-box></div>
+        <div class="column is-3-desktop is-6-tablet"><bulma-box><p class="heading xp-muted">By visitors</p><p class="title is-4">{totals[public]}</p><p class="is-size-7 xp-muted">not signed in</p></bulma-box></div>
+        <div class="column is-3-desktop is-6-tablet"><bulma-box><p class="heading xp-muted">By signed-in people</p><p class="title is-4">{totals[members]}</p><p class="is-size-7 xp-muted">{memberShare}% of views</p></bulma-box></div>
+    </div>
+
+    <bulma-box>
+        <div class="page-head mb-2">
+            <bulma-subtitle size="5">Views by day</bulma-subtitle>
+            <p class="is-size-7"><span class="xp-key xp-key-public"></span> visitors <span class="xp-key xp-key-members ml-3"></span> signed in</p>
+        </div>
+        {chart}
+    </bulma-box>
+
+    <div class="columns">
+        <div class="column is-7">
+            <bulma-box>
+                <bulma-subtitle size="5">Most viewed articles</bulma-subtitle>
+                <foreach collection="{articles}" as="r">
+                    <is_first><table class="table is-fullwidth is-narrow analytics-top"><thead><tr><th>Article</th><th class="has-text-right">Views</th><th class="has-text-right" title="By visitors · by signed-in people">Visitors · signed in</th></tr></thead><tbody></is_first>
+                    <tr><td><a href="{r[url]}" target="_blank" rel="noopener">{r[name]}</a><if cond="{r[gone]}"> <span class="tag">deleted</span></if><if cond="{r[adminUrl]}"> <a class="is-size-7 ml-1" href="{r[adminUrl]}">edit</a></if></td>
+                        <td class="has-text-right has-text-weight-semibold">{r[views]}</td><td class="has-text-right is-size-7 xp-muted">{r[public]} · {r[members]}</td></tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted">No article views yet in this period.</p>
+                </foreach>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">Most viewed pages</bulma-subtitle>
+                <foreach collection="{pages}" as="r">
+                    <is_first><table class="table is-fullwidth is-narrow analytics-top"><thead><tr><th>Page</th><th class="has-text-right">Views</th><th class="has-text-right" title="By visitors · by signed-in people">Visitors · signed in</th></tr></thead><tbody></is_first>
+                    <tr><td><a href="{r[url]}" target="_blank" rel="noopener">{r[name]}</a><if cond="{r[gone]}"> <span class="tag">deleted</span></if><if cond="{r[adminUrl]}"> <a class="is-size-7 ml-1" href="{r[adminUrl]}">edit</a></if></td>
+                        <td class="has-text-right has-text-weight-semibold">{r[views]}</td><td class="has-text-right is-size-7 xp-muted">{r[public]} · {r[members]}</td></tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted">No page views yet in this period.</p>
+                </foreach>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">Home, categories and author pages</bulma-subtitle>
+                <foreach collection="{others}" as="r">
+                    <is_first><table class="table is-fullwidth is-narrow analytics-top"><tbody></is_first>
+                    <tr><td><span class="tag mr-1">{r[kind]}</span> <a href="{r[url]}" target="_blank" rel="noopener">{r[name]}</a><if cond="{r[gone]}"> <span class="tag">deleted</span></if></td>
+                        <td class="has-text-right has-text-weight-semibold">{r[views]}</td><td class="has-text-right is-size-7 xp-muted">{r[public]} · {r[members]}</td></tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted">Nothing yet in this period.</p>
+                </foreach>
+            </bulma-box>
+        </div>
+        <div class="column is-5">
+            <bulma-box>
+                <bulma-subtitle size="5">Where visitors came from</bulma-subtitle>
+                <foreach collection="{referrers}" as="r">
+                    <is_first><table class="table is-fullwidth is-narrow"><tbody></is_first>
+                    <tr><td>{r[host]}</td><td class="has-text-right">{r[views]}</td></tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted">Nobody came from another site in this period (or their browser didn't say).</p>
+                </foreach>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">Links to other sites clicked</bulma-subtitle>
+                <foreach collection="{clicks}" as="c">
+                    <is_first><table class="table is-fullwidth is-narrow"><tbody></is_first>
+                    <tr><td class="analytics-url"><a href="{c[url]}" target="_blank" rel="noopener noreferrer" title="{c[url]}">{c[short]}</a></td><td class="has-text-right">{c[clicks]}</td></tr>
+                    <is_last></tbody></table></is_last>
+                <else />
+                    <p class="xp-muted">No links to other sites clicked in this period.</p>
+                </foreach>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="5">How it counts</bulma-subtitle>
+                <div class="content is-size-7">
+                    <p>No cookies, and no IP addresses kept. To count each visitor once a day, the site keeps a scrambled
+                        code made from their address and browser with a secret that changes every day; the codes are
+                        deleted when the day ends, so nobody can be followed from one day to the next. Robots, link
+                        previews and browsers that ask not to be tracked aren't counted.</p>
+                </div>
+                <form method="post" action="{action}" class="buttons">
+                    <csrf-field />
+                    <if cond="{on}">
+                        <button class="button is-small" name="do" value="off">Stop counting</button>
+                    <else />
+                        <button class="button is-small is-link" name="do" value="on">Count visits</button>
+                    </if>
+                    <button class="button is-small is-danger is-outlined" name="do" value="clear" data-confirm="Clear every count? This can't be undone.">Clear every count</button>
+                </form>
+            </bulma-box>
+        </div>
+    </div>
+</admin-layout>

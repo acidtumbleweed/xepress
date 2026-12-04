@@ -41,6 +41,7 @@ final class CategoriesController
         $form ??= ['name' => '', 'slug' => '', 'description' => '', 'parent_id' => 0, 'sort' => 'newest', 'position' => 0, 'visibility' => ''];
         return $this->view->Render('admin/categories', [
             'categories' => $rows,
+            'canWrite' => $this->auth->Can('articles.create'),
             'form' => $form,
             'parents' => $this->Parents(null, (int)$form['parent_id']),
             'sorts' => self::Sorts($form['sort']),
@@ -56,6 +57,8 @@ final class CategoriesController
     {
         if ($guard = $this->Guard($request, true))
             return $guard;
+        if (!$this->auth->Can($id === null ? 'categories.create' : 'categories.update'))
+            return Response::Text('Your role can\'t do that.', 403);
         $form = [
             'name' => $request->Input('name'),
             'slug' => $request->Input('slug'),
@@ -84,6 +87,8 @@ final class CategoriesController
     {
         if ($guard = $this->Guard($request, true))
             return $guard;
+        if (!$this->auth->Can('categories.delete'))
+            return Response::Text('Your role can\'t do that.', 403);
         $category = $this->categories->Find($id);
         if ($category !== null && $this->categories->Delete($id))
             $this->session->Flash('success', "Deleted “{$category['name']}”.");

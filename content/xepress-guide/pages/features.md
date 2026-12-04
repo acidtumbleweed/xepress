@@ -29,7 +29,7 @@ Everything xepress offers, in one place, with a link to the chapter that explain
 
 - **Components** that you place in articles, pages and theme regions, drawn live in the editor, arranged beside your text (on their own line, floated, side by side) at a width you choose. [Placing components in articles and pages](article:components-in-your-writing)
 - **Settings, admin pages, public addresses, editor buttons, filters, scripts and styles**, plus an HTTP client with caching for other services. [What plugins are and what they can do](article:what-plugins-do)
-- **Two bundled plugins**: a world clock and *Magic: The Gathering* cards. [World Clock and Magic: The Gathering](article:the-bundled-plugins)
+- **Two bundled plugins**: a world clock, and ads (your own, counted, or an ad network's). [World Clock and Ads](article:the-bundled-plugins)
 - **A plugin API that keeps secrets out**: no database, sessions, passwords or configuration. Safe mode, automatic switch-off on failure, and change detection. [Writing a plugin](article:writing-a-plugin)
 
 ## Content as data

@@ -20,7 +20,16 @@
             </div>
             <div class="navbar-menu is-active">
                 <div class="navbar-start">
-                    <foreach collection="{adminMenu}" as="item"><a class="navbar-item" class:is-active="{item[url]} eq {path}" href="{item[url]}">{item[text]}</a></foreach>
+                    <foreach collection="{adminMenu}" as="group">
+                        <if cond="{group[single]}">
+                            <a class="{group[class]}" href="{group[url]}">{group[text]}</a>
+                        <else />
+                            <div class="{group[class]}">
+                                <a class="navbar-link" href="{group[url]}">{group[text]}</a>
+                                <div class="navbar-dropdown"><foreach collection="{group[items]}" as="item"><a class="{item[class]}" href="{item[url]}">{item[text]}</a></foreach></div>
+                            </div>
+                        </if>
+                    </foreach>
                 </div>
                 <div class="navbar-end"><div class="navbar-item">
                     <bulma-buttons>

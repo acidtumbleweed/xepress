@@ -1,4 +1,4 @@
-A **component** is a small piece of live content that a plugin provides: a clock showing the time in Tokyo, a Magic card with its picture and price, and in the future perhaps a product, a map or a booking form. You place components in your articles and pages as you would a picture, set them up in a short form, and arrange them beside your text. The same components can go into your theme's regions as blocks. This article covers using them, and what happens behind the scenes so they stay fast and safe.
+A **component** is a small piece of live content that a plugin provides: a clock showing the time in Tokyo, an ad, a Magic card with its picture and price (from a plugin you install), and in the future perhaps a product, a map or a booking form. You place components in your articles and pages as you would a picture, set them up in a short form, and arrange them beside your text. The same components can go into your theme's regions as blocks. This article covers using them, and what happens behind the scenes so they stay fast and safe.
 
 ## Inserting a component
 
@@ -62,6 +62,6 @@ Components are templates compiled by [phpxe: the compiler underneath](article:ph
 
 ## Other ways plugins add to writing
 
-Components aren't the only way. A plugin can add **toolbar buttons** to the editor (Magic cards adds one that links a card by name), or **filter** your text when it's shown (Magic cards turns `[[Lightning Bolt]]` into a link with a hover picture). See [World Clock and Magic: The Gathering](article:the-bundled-plugins).
+Components aren't the only way. A plugin can add **toolbar buttons** to the editor (the separately installed Magic: The Gathering plugin adds one that links a card by name), or **filter** your text when it's shown (*Ads* puts an ad after a paragraph of every article). See [World Clock and Ads](article:the-bundled-plugins).
 
-Next: [World Clock and Magic: The Gathering](article:the-bundled-plugins).
+Next: [World Clock and Ads](article:the-bundled-plugins).

@@ -27,6 +27,8 @@ final class Api
         'user.banned' => 'int $userId, ?string $until (UTC "Y-m-d H:i:s", null = for good)',
         'user.unbanned' => 'int $userId',
         'user.joined' => 'int $userId',
+        'report.created' => 'int $reportId, string $kind ("comment", "user", "article", "page" or "<plugin>/<type>"), string $id',
+        'report.closed' => 'string $kind, string $id, string $status ("resolved" or "dismissed"), string $outcome (what was done, in words)',
     ];
 
     public function __construct(
@@ -38,6 +40,10 @@ final class Api
         private readonly ?array $user,
         private readonly \Closure $rebuild,
         private readonly ?UserRepository $users = null,
+        /** fn(string $kind, string $id, string $reason, string $note): ?int (Controller\ReportsController::File) */
+        private readonly ?\Closure $reports = null,
+        private readonly ?\Xepress\Repository\MediaRepository $media = null,
+        private readonly ?\Xepress\Security\CodeGate $gate = null,
     ) {}
 
     // region About the plugin and the site
@@ -122,7 +128,7 @@ final class Api
             'name' => $row['name'],
             'slug' => $row['slug'] ?? '',
             'role' => $role,
-            'roleLabel' => Roles::LABELS[$role] ?? $role,
+            'roleLabel' => Roles::Label($role),
             'staff' => $role !== Roles::MEMBER,
             'banned' => ($row['status'] ?? 'active') === UserRepository::BANNED,
             'bio' => $row['bio'] ?? '',
@@ -153,6 +159,61 @@ final class Api
     public function Database(): Store
     {
         return $this->store ??= new Store(Store::FileFor($this->config->storage, $this->info->slug), $this->info->slug);
+    }
+
+    // endregion
+
+    // region Reports: people report things, moderators deal with them
+
+    /**
+     * Lets people report one kind of your plugin's things (forum posts, say) with the site's own reports: they're
+     * listed in Admin → Reports with everything else, for the people whose role deals with reports.
+     *
+     *  - $type: a short name (a-z, 0-9, dashes); the kind is "<your slug>/<type>".
+     *  - $describe(string $id, Api $api): what the thing is, for the person reporting and the moderators:
+     *    ['title' => 'Ada: “first line…” in General', 'url' => $api->Url('/p/forum/post/12'), 'owner' => $userId|null],
+     *    or null when there's no such thing, or the person reporting can't see it ($api->User() is them).
+     *  - $actions: what moderators can do to it from the report: key => [label, fn(string $id, Api $api): void], e.g.
+     *    ['hide' => ['Hide the post', fn($id) => ...]]. Running one closes the thing's reports as resolved.
+     *
+     * Send people to ReportUrl($type, $id) (a form), or call Report() from your own form. You hear about reports with
+     * On('report.created') and On('report.closed').
+     */
+    public function Reportable(string $type, string $label, callable $describe, array $actions = []): self
+    {
+        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,29}$/', $type))
+            throw new PluginException("{$this->info->slug}: report types are lower-case letters, digits and dashes (\"$type\").");
+        $clean = [];
+        foreach ($actions as $key => $action)
+        {
+            if (!is_string($key) || !preg_match('/^[a-z0-9-]{1,30}$/', $key) || !is_array($action) || !is_string($action[0] ?? null) || !is_callable($action[1] ?? null))
+                throw new PluginException("{$this->info->slug}: a report action is key => [label, callable] (\"$key\").");
+            $run = $action[1];
+            $clean[$key] = ['label' => mb_substr($action[0], 0, 60), 'run' => fn(string $id) => $run($id, $this)];
+        }
+        $this->registry->reportables["{$this->info->slug}/$type"] = [
+            'slug' => $this->info->slug, 'type' => $type, 'label' => mb_substr($label, 0, 40),
+            'describe' => fn(string $id) => $describe($id, $this), 'actions' => $clean,
+        ];
+        return $this;
+    }
+
+    /** The site's report form for one of your things (people who aren't signed in are asked to first). */
+    public function ReportUrl(string $type, string $id): string
+    {
+        return $this->request->Url('/report') . '?kind=' . rawurlencode("{$this->info->slug}/$type") . '&id=' . rawurlencode($id);
+    }
+
+    /**
+     * Files a report from the signed-in person (your own form): $reason one of Reports::REASONS' keys (spam, abuse,
+     * hate, sexual, illegal, false, other). Returns false when nobody's signed in, the thing doesn't exist (your
+     * describe says so), it's their own, or they've sent too many reports lately.
+     */
+    public function Report(string $type, string $id, string $reason, string $note = ''): bool
+    {
+        if ($this->reports === null)
+            return false;
+        return ($this->reports)("{$this->info->slug}/$type", $id, $reason, $note) !== null;
     }
 
     // endregion
@@ -326,6 +387,59 @@ final class Api
     public function Rebuild(): array
     {
         return ($this->rebuild)();
+    }
+
+    /**
+     * An image from the media library by id (what an `image` field holds): url, alt, width, height and the smaller
+     * copies (thumb, medium, srcset for <img srcset>). Null = not an image, or deleted.
+     */
+    public function Media(int $id): ?array
+    {
+        $row = $id > 0 ? $this->media?->Find($id) : null;
+        if ($row === null || ($row['deleted_at'] ?? null) !== null || !str_starts_with((string)($row['mime'] ?? $row['type'] ?? ''), 'image/'))
+            return null;
+        $sizes = \Xepress\View\Present::Sizes((string)$row['path'], $row['variants'] ?? null, isset($row['width']) ? (int)$row['width'] : null, $this->request);
+        return ['id' => (int)$row['id'], 'url' => \Xepress\View\Present::UploadUrl((string)$row['path'], $this->request), 'alt' => (string)($row['alt'] ?? ''),
+            'width' => isset($row['width']) ? (int)$row['width'] : null, 'height' => isset($row['height']) ? (int)$row['height'] : null,
+            'thumb' => $sizes['thumb'], 'medium' => $sizes['medium'], 'srcset' => $sizes['srcset']];
+    }
+
+    /**
+     * Before saving HTML or JavaScript an owner typed that visitors' browsers will run (an ad network's code, an
+     * embed): the same door as theme code. Null = go ahead (then log it with AdminLog); else why not, to show. The
+     * server may forbid it ('theme_code' => false), and the person must have confirmed their password in the last
+     * 15 minutes, or send it as a `password` field in the same POST.
+     */
+    public function CheckCode(string $what): ?string
+    {
+        if ($this->gate === null)
+            return 'Code can\'t be changed here.';
+        $refused = $this->gate->Check($this->request, "{$this->info->slug}: $what");
+        return $refused === null ? null : $refused['message'];
+    }
+
+    /** Whether code changes would need the password now (to ask for it in your form up front). */
+    public function CodeNeedsPassword(): bool
+    {
+        return $this->gate === null || !$this->gate->Ready();
+    }
+
+    /** A line in the admin log (Admin → Tools), as this plugin and the signed-in person: what was changed. */
+    public function AdminLog(string $detail): void
+    {
+        $this->gate?->Log($this->request, 'plugin.change', $this->info->slug, mb_substr($detail, 0, 500));
+    }
+
+    /** True when this request comes from a robot, a link preview or a prefetch, not a person (don't count it). */
+    public function Robot(): bool
+    {
+        return \Xepress\Analytics\Analytics::Robot($this->request);
+    }
+
+    /** True while the admin draws a preview (the editor's components): don't count views then. */
+    public function Previewing(): bool
+    {
+        return str_starts_with($this->request->route, '/admin');
     }
 
     /** Writes to the server's error log, marked with the plugin's name. */

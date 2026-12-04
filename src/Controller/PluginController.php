@@ -271,8 +271,13 @@ final class PluginController
 
     // endregion
 
+    /** fn(PluginInfo): Api, the same Api the plugin got in Register() (set by App). */
+    public ?\Closure $makeApi = null;
+
     private function ApiFor(PluginInfo $plugin, Request $request): Api
     {
+        if ($this->makeApi !== null)
+            return ($this->makeApi)($plugin);
         return new Api($plugin, $this->registry, $this->settings, $this->plugins->Config(), $request, $this->auth->User(), \Closure::fromCallable(fn() => $this->plugins->Rebuild($plugin)));
     }
 

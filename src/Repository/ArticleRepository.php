@@ -226,6 +226,12 @@ final class ArticleRepository
         return $id;
     }
 
+    /** Only the status (e.g. a moderator unpublishing a reported article: back to a draft). */
+    public function SetStatus(int $id, string $status): void
+    {
+        $this->db->Run('UPDATE articles SET status = ?, updated_at = ? WHERE id = ?', [$status, Clock::Now(), $id]);
+    }
+
     public function Delete(int $id): bool
     {
         // Its comments too (MySQL doesn't keep SQLite's ON DELETE CASCADE from an added column).

@@ -59,13 +59,14 @@ final class CommentsController
         return $this->On() && !(int)($article['comments_closed'] ?? 0);
     }
 
-    /** Who may approve, hide and delete comments on $article: editors, and its author when they may publish. */
-    public function Moderates(?array $user, array $article): bool
+    /**
+     * Who may approve, hide and show comments on $article (or, $action delete, delete them): the role's `comments`
+     * scope, everyone's or "on their own articles" (authors).
+     */
+    public function Moderates(?array $user, array $article, string $action = 'update'): bool
     {
-        if ($user === null)
-            return false;
-        return Roles::Can($user, 'comments.all')
-            || (Roles::Can($user, 'articles.publish') && (int)($article['author_id'] ?? $article['article_author'] ?? 0) === (int)$user['id']);
+        $author = (int)($article['author_id'] ?? $article['article_author'] ?? 0);
+        return Roles::Allows($user, 'comments', $action, $author === 0 ? null : $author);
     }
 
     // region The section under an article
@@ -124,13 +125,15 @@ final class CommentsController
                 ? ' or <a href="' . $e($base . '/join' . $next) . '">join</a>' : '';
             $html .= '<p class="xp-comments-signin"><a href="' . $e($base . '/signin' . $next) . '">Sign in</a>' . $join . ' to comment.</p>';
         }
+        elseif (!Roles::Can($me, 'comments.create'))
+            $html .= '';
         elseif (!$this->MayComment($me))
             $html .= '<p class="xp-comments-signin">Confirm your email address to comment: the link is in the email we sent you, or <a href="'
                 . $e($request->Url('/account')) . '">send it again</a>.</p>';
         else
             $html .= $this->FormHtml($request, $article, null, ($state['parent'] ?? null) === null ? $state : []);
 
-        if ($moderates && $this->comments->Counts(Roles::Can($me, 'comments.all') ? null : (int)$me['id'])[CommentRepository::PENDING] > 0)
+        if ($moderates && $this->comments->Counts(Roles::Scope($me['role'], 'comments.read') === Roles::EVERY ? null : (int)$me['id'])[CommentRepository::PENDING] > 0)
             $html .= '<p class="xp-comments-moderate"><a href="' . $e($request->Url('/admin/comments?status=pending')) . '">Comments waiting for approval</a></p>';
         return $html . '</section>';
     }
@@ -163,6 +166,8 @@ final class CommentsController
                 $mine ? 'Delete your comment' . ($replies === '' ? '' : ' and its replies') . '?' : 'Delete this comment' . ($replies === '' ? '' : ' and its replies') . '?');
         if ($moderates && !$mine)
             $actions[] = $this->ButtonForm($request->Url("/admin/comments/$id/status"), 'Hide', 'xp-comment-hide', null, ['status' => CommentRepository::HIDDEN, 'back' => 'article']);
+        if ($me !== null && !$mine && $c['status'] === CommentRepository::VISIBLE)
+            $actions[] = $this->ReportHtml($request, $id);
 
         return '<li class="xp-comment' . ($c['status'] === CommentRepository::PENDING ? ' is-pending' : '') . '" id="comment-' . $id . '">'
             . '<div class="xp-comment-head">' . $picture . '<span class="xp-comment-who">' . $who . $badge
@@ -196,6 +201,23 @@ final class CommentsController
             . '<p><button type="submit" class="xp-comment-send">' . ($parent === null ? 'Post comment' : 'Post reply') . '</button></p></form>';
     }
 
+    /** "Report" under someone else's comment: the reasons in a fold, no JavaScript (Admin → Reports gets it). */
+    private function ReportHtml(Request $request, int $id): string
+    {
+        $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
+        $reasons = '';
+        foreach (\Xepress\Repository\ReportRepository::REASONS as $key => $label)
+            $reasons .= '<label><input type="radio" name="reason" value="' . $e($key) . '" required> ' . $e($label) . '</label>';
+        return '<details class="xp-comment-report"><summary>Report</summary>'
+            . '<form method="post" action="' . $e($request->Url('/report')) . '">'
+            . '<input type="hidden" name="_token" value="' . $e($this->csrf->Token()) . '">'
+            . '<input type="hidden" name="kind" value="comment"><input type="hidden" name="id" value="' . $id . '">'
+            . '<fieldset class="xp-comment-reasons"><legend>What\'s wrong?</legend>' . $reasons . '</fieldset>'
+            . '<p class="xp-comment-field"><label for="xp-report-' . $id . '">Anything else? (optional)</label>'
+            . '<textarea id="xp-report-' . $id . '" name="note" rows="2" maxlength="' . \Xepress\Repository\ReportRepository::NOTE_MAX . '"></textarea></p>'
+            . '<p><button type="submit">Send the report</button></p></form></details>';
+    }
+
     private function ButtonForm(string $action, string $label, string $class, ?string $confirm, array $fields = []): string
     {
         $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
@@ -224,6 +246,8 @@ final class CommentsController
     /** People who may comment: signed in, and with a confirmed email address when the site sends email. */
     private function MayComment(array $user): bool
     {
+        if (!Roles::Can($user, 'comments.create'))
+            return false;
         return !($this->mailer?->Enabled() ?? false) || ($user['email_verified_at'] ?? null) !== null;
     }
 
@@ -272,6 +296,8 @@ final class CommentsController
         };
         $id = $this->comments->Add((int)$article['id'], (int)$me['id'], $body, $parentId, $status);
         $this->Notify($article, $me, $id, $body, $status);
+        if ($parentId !== null && $status === CommentRepository::VISIBLE)
+            $this->NotifyReply($article, $me, $id, $body, array_unique([(int)$parent['user_id'], $this->comments->Find($parentId)['user_id'] ?? 0]));
         $this->session->Set('_comment', ['article' => (int)$article['id'],
             'notice' => $status === CommentRepository::PENDING ? 'Thanks! Your comment is shown once it\'s approved.' : '']);
         return Response::Redirect($back . "#comment-$id");
@@ -297,6 +323,35 @@ final class CommentsController
         ]);
     }
 
+    /**
+     * Tells the people a reply answers (the comment clicked, and the top comment it joins) that someone replied: not
+     * the replier, not the article's author (they hear through comment_notify), not people who switched these emails
+     * off, aren't active, have no confirmed address or can't see the article any more. Only replies anyone can see:
+     * one that waits is sent when it's approved.
+     */
+    private function NotifyReply(array $article, array $me, int $id, string $body, array $to): void
+    {
+        if (!($this->mailer?->Enabled() ?? false))
+            return;
+        $level = $this->articles->Level($article);
+        $site = (string)($this->settings->Get(Visibility::SETTING) ?: Visibility::PUBLIC);
+        foreach ($to as $userId)
+        {
+            $userId = (int)$userId;
+            if ($userId === 0 || $userId === (int)$me['id'] || $userId === (int)($article['author_id'] ?? 0))
+                continue;
+            $person = $this->users->Find($userId);
+            if ($person === null || ($person['status'] ?? 'active') !== 'active' || (int)($person['reply_emails'] ?? 1) !== 1
+                || ($person['email_verified_at'] ?? null) === null || !(new Visibility($person['role'], $site))->Sees($level))
+                continue;
+            $this->mailer->Send('comment_reply', [$person['email'], $person['name']], [
+                'name' => $me['name'], 'article' => $article['title'], 'message' => $body,
+                'link' => $this->mailer->Link('/article/' . rawurlencode($article['slug']) . "#comment-$id"),
+                'account' => $this->mailer->Link('/account'),
+            ]);
+        }
+    }
+
     /** Deletes a comment (and its replies): its writer, or someone who moderates the article. */
     public function Delete(Request $request, int $id): Response
     {
@@ -307,7 +362,7 @@ final class CommentsController
         if (!$this->csrf->Valid($request))
             return Response::Text('Your session expired. Go back, reload the page and try again.', 419);
         $article = ['id' => $comment['article_id'], 'author_id' => $comment['article_author']];
-        if ((int)$comment['user_id'] !== (int)$me['id'] && !$this->Moderates($me, $article))
+        if ((int)$comment['user_id'] !== (int)$me['id'] && !$this->Moderates($me, $article, 'delete'))
             return Response::Text('Not found', 404);
         $this->comments->Delete($id);
         if ($request->Input('back') === 'admin')
@@ -326,7 +381,7 @@ final class CommentsController
     public function Index(Request $request): Response
     {
         $me = $this->auth->User();
-        $all = Roles::Can($me, 'comments.all');
+        $all = Roles::Scope($me['role'], 'comments.read') === Roles::EVERY;
         $author = $all ? null : (int)$me['id'];
         $status = in_array($request->Query('status'), CommentRepository::STATUSES, true) ? $request->Query('status') : null;
         $search = mb_substr(trim($request->Query('q')), 0, 100);
@@ -339,7 +394,7 @@ final class CommentsController
             'name' => $c['user_name'],
             'initials' => AccountController::Initials($c['user_name']),
             'avatar' => (string)(AccountController::AvatarUrl(['avatar_path' => $c['user_avatar']], $request) ?? ''),
-            'personUrl' => Roles::Can($me, 'users') ? $request->Url('/admin/users/' . $c['user_id']) : '',
+            'personUrl' => Roles::Can($me, 'people.read') ? $request->Url('/admin/users/' . $c['user_id']) : '',
             'body' => View::Html(self::BodyHtml($c['body'])),
             'status' => $c['status'],
             'pending' => $c['status'] === CommentRepository::PENDING,
@@ -388,6 +443,10 @@ final class CommentsController
             || !$this->Moderates($this->auth->User(), ['id' => $comment['article_id'], 'author_id' => $comment['article_author']]))
             return Response::Text('Not found', 404);
         $this->comments->SetStatus($id, $status);
+        // A reply approved now: its top comment's writer hears about it (its writer, not the moderator, replied).
+        if ($comment['status'] === CommentRepository::PENDING && $status === CommentRepository::VISIBLE && $comment['parent_id'] !== null
+            && ($article = $this->articles->Find((int)$comment['article_id'])) !== null && ($writer = $this->users->Find((int)$comment['user_id'])) !== null)
+            $this->NotifyReply($article, $writer, $id, (string)$comment['body'], [$this->comments->Find((int)$comment['parent_id'])['user_id'] ?? 0]);
         $said = match ($status) { CommentRepository::VISIBLE => 'Comment shown.', CommentRepository::HIDDEN => 'Comment hidden.', default => 'Comment set back to waiting.' };
         if ($request->Input('back') === 'article')
         {

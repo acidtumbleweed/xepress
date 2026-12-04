@@ -138,6 +138,12 @@
     .xp-comment-send:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
     .xp-comment-errors { padding: .5em .9em; border-radius: .5em; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); margin-bottom: .8em; }
     .xp-comment-errors ul { margin: 0; padding-left: 1.1em; }
+    .xp-comment-report form { margin-top: .6em; }
+    .xp-comment-reasons { border: 0; padding: 0; margin: 0 0 .6em; display: grid; gap: .2em; }
+    .xp-comment-reasons legend { font-weight: 600; margin-bottom: .3em; }
+    .xp-comment-report textarea { width: 100%; box-sizing: border-box; padding: .5em .7em; font: inherit; color: inherit; resize: vertical;
+        background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: .4em; }
+    .xp-comment-report button[type=submit] { border: 1px solid currentColor; border-radius: .4em; padding: .35em 1em; text-decoration: none; }
 
     .author-profile { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1em 1.4em; margin: 0 0 2em; }
     .author-avatar { width: 6em; height: 6em; border-radius: 50%; object-fit: cover; flex: none; }

@@ -4,14 +4,14 @@ Themes change how a site looks. **Plugins** change what it can do. A plugin can 
 
 - **Components**: small pieces of content with their own settings, placed **in articles and pages** with the editor's 🧩 button and **in theme regions** as blocks. The bundled *World clock* is a component. See [Placing components in articles and pages](article:components-in-your-writing).
 - **Settings**: a page of options under **Plugins → (the plugin) → Settings**, checked like theme settings.
-- **Admin pages**: whole screens in the admin, built with the same components as xepress's own. The *Magic cards* plugin has one for searching cards.
+- **Admin pages**: whole screens in the admin, built with the same components as xepress's own. The bundled *Ads* plugin has two: the list of ads with their numbers, and the form for one ad.
 - **Public addresses** under `/p/<plugin>/…`, which answer visitors, scripts or webhooks with JSON or HTML. Use them for a search box's suggestions, a payment provider's notifications, a small API.
 - **Scripts and styles** on every page of the site, or in the editor. An editor script can add toolbar buttons.
-- **Filters** that adjust what xepress shows, such as an article's HTML before it's displayed or extra tags in every page's `<head>`. *Magic cards* turns `[[Card name]]` in your text into a card link this way.
+- **Filters** that adjust what xepress shows, such as an article's HTML before it's displayed or extra tags in every page's `<head>`. *Ads* puts an ad inside every article this way.
 - **Things built on the site's accounts**, like a forum or a members' area: a plugin sees people's public profiles (never their email) and keeps its own data in a database of its own.
 - **Calls to other services** through a built-in HTTP client with caching, so a plugin can show live data without slowing every page.
 
-Plugins are written in PHP, so they can do real work. Two ship with xepress, described in [World Clock and Magic: The Gathering](article:the-bundled-plugins), and [Writing a plugin](article:writing-a-plugin) shows how to make your own.
+Plugins are written in PHP, so they can do real work. Two ship with xepress, described in [World Clock and Ads](article:the-bundled-plugins), and [Writing a plugin](article:writing-a-plugin) shows how to make your own.
 
 ## The Plugins page
 
