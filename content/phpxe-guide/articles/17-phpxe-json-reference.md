@@ -18,9 +18,18 @@
     "plugins": "auto",
     "pluginDirectories": { "themes/default": { "prefix": "theme-" } },
     "vendorDirectory": "vendor",
-    "publicDirectory": "public"
+    "publicDirectory": "public",
+    "defaults": { "comments": "", "sidebar": [] }
 }
 ```
+
+## Defaults
+
+| Key | Value | Meaning |
+|---|---|---|
+| `defaults` | variable name → plain value | The value a variable has on pages that don't set it. |
+
+`"defaults": { "comments": "" }` means a page that never sets `comments` prints nothing for `{comments}`, instead of stopping with "Undefined variable". Use it for variables your application sets on some pages and not others, so templates don't need a `?` and routes don't need to pass empty values. Every name not listed stays strict, so typos are still caught. Values must be plain: strings, numbers, booleans, null, or arrays of those. They are compiled into the templates, so they cost nothing when a page runs. In PHP: `$configuration->SetDefaults([...])`.
 
 ## Components
 

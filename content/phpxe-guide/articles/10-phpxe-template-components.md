@@ -45,7 +45,7 @@ Every attribute on the tag becomes a variable inside the component, with the sam
 </article>
 ```
 
-An attribute the component prints but the caller didn't give is an error (`Undefined variable {title}.`), just like a missing global. Make an attribute optional with `?`:
+An attribute the component prints but the caller didn't give is an error (`Undefined variable {title} (components/post-card.html:2:7). …`), just like a missing global. Make an attribute optional with `?`:
 
 ```html
 <section class="card {class?}">

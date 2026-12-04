@@ -7,7 +7,8 @@ Everything in phpxe on one page. Each line links to the chapter that explains it
 | `{name}` | a variable, escaped | [Variables](article:phpxe-variables-and-indexing) |
 | `{a[b][0]}` | an index: array key, `ArrayAccess`, or property | [Variables](article:phpxe-variables-and-indexing) |
 | `{name?}` | optional: nothing when missing | [Variables](article:phpxe-variables-and-indexing) |
-| `&#123;name}` | a literal `{name}` | [Variables](article:phpxe-variables-and-indexing) |
+| `"defaults"` (phpxe.json) | values for variables some pages don't set | [phpxe.json reference](article:phpxe-json-reference) |
+| `\{name}` (or `&#123;name}`) | a literal `{name}` | [Variables](article:phpxe-variables-and-indexing) |
 | `HtmlVariable` (PHP) | trusted markup, not escaped | [Escaping](article:phpxe-escaping-and-trusted-html) |
 
 ## Control

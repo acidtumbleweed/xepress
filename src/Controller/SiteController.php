@@ -100,8 +100,6 @@ final class SiteController
         foreach ($this->theme->Globals($theme, $kind ?? $page, $request) as $name => $value)
             $view->Share($name, $value);
         $view->Share('preview', $theme->slug !== $this->theme->Active()->slug ? $theme->name : null);
-        // Themes without page.html draw pages with their article template, which may place {comments}.
-        $variables += ['comments' => View::Html('')];
         return $view->Render($page, $variables, $status);
     }
 

@@ -142,6 +142,12 @@ final class Themes
     }
 
     /**
+     * Site variables some pages don't set, with the value they have there (compiled into every theme). Themes without
+     * page.html draw pages with article.html, which may place {comments}: pages have none.
+     */
+    public const DEFAULTS = ['comments' => ''];
+
+    /**
      * Compiles views/site/* with this theme into build/themes/<slug>. The new build replaces the old one only when
      * everything compiled.
      *
@@ -163,7 +169,8 @@ final class Themes
             if ($problems !== [])
                 throw new ThemeException(implode(' ', $problems));
 
-            $configuration = CompilerConfiguration::FromArray(['plugins' => false, 'componentDirectory' => 'views/site-components'], $root);
+            $configuration = CompilerConfiguration::FromArray(['plugins' => false, 'componentDirectory' => 'views/site-components',
+                'defaults' => self::DEFAULTS], $root);
             if (is_dir("$theme->directory/components"))
                 $configuration->DiscoverComponents("$theme->directory/components", false, 'theme-');
             if (is_dir("$theme->directory/overrides"))

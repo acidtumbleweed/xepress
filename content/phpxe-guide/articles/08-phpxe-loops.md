@@ -41,7 +41,7 @@ An `<else />` inside the loop marks what to show when there's nothing to loop ov
 </foreach>
 ```
 
-The collection must exist: a missing `collection` variable is an error (`Undefined variable {results}.`), and so is a value that isn't a list:
+The collection must exist: a missing `collection` variable is an error (`Undefined variable {results} (search.html:3:1). …`), and so is a value that isn't a list:
 
 ```
 <foreach> can only loop over an array or Traversable, got string.

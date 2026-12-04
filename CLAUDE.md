@@ -132,7 +132,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key
   `"comments": "closed"`). The section is HTML drawn by `CommentsController::Html` (no JS: replies and delete
   confirmations are `<details>`), placed by a theme with `{comments}` in article.html, else appended to the body
-  (`SiteTheme::DrawsComments`; every site page gets `comments` = '' for themes whose article.html draws pages).
+  (`SiteTheme::DrawsComments`; pages drawn by article.html get `comments` = '' from `Themes::DEFAULTS`).
   Posting: POST /article/{slug}/comments (signed in, confirmed email while mail is on, `RateLimit` comment:<id>,
   visibility checked); `Moderates()` = `comments.all`, or `articles.publish` on your own article (never held back);
   Admin → Comments (route `/admin/comments` = articles.publish; authors see their articles' only); POST
@@ -147,7 +147,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.
-- In phpxe templates a literal `{` that looks like a variable is written `&#123;`; `<?php` is refused. `<bulma-box>` drops a `class` attribute: write `<div class="box …">` when it needs one.
+- In phpxe templates a literal `{name}` is written `\{name}` (or `&#123;name}`); `<?php` is refused. A `class` on a
+  component joins its root element's class (`<bulma-box class="mt-4">` = `class="box mt-4"`).
+- A site variable some pages don't set gets its value in `Themes::DEFAULTS` (compiled into every theme build: `comments`
+  = '' for pages drawn by article.html), never a `+= [...]` in a route. Runtime errors name the template and line.
 - Tests (must stay green): `composer test` (PHPUnit, real app in-process). Browser checks with Playwright against
   `PHPXE_REWRITE=1 php -S 127.0.0.1:8120 -t public public/index.php`.
 - **Deploy** (`bin/deploy`, src/Deploy/, README "Without SSH: deploy over FTP"): a developer CLI, never in Commands or

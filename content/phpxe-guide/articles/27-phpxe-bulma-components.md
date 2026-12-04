@@ -37,6 +37,8 @@ Every other attribute (`type`, `id`, `name`, `data-*`, `aria-*`…) is passed th
 <a class="button is-link is-outlined" href="/new">New</a>
 ```
 
+Your own classes join Bulma's: `<bulma-box class="mt-4">` gives `<div class="box mt-4">`.
+
 ## Layout
 
 | Component | Renders | Attributes |
