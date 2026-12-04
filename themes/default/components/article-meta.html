@@ -1,6 +1,7 @@
 <p class="meta">
-    <if cond="{theme[show_author]}"><if cond="{article[author]}"><span>{article[author]}</span><span class="dot">·</span></if></if>
+    <if cond="{theme[show_author]}"><if cond="{article[author]}"><if cond="{article[authorUrl]}"><a class="meta-author" href="{article[authorUrl]}">{article[author]}</a><else /><span>{article[author]}</span></if><span class="dot">·</span></if></if>
     <if cond="{article[category]}"><a class="meta-category" href="{article[category][url]}">{article[category][name]}</a><span class="dot">·</span></if>
     <time datetime="{article[datetime]}">{article[date]}</time>
     <if cond="{theme[show_reading_time]}"><span class="dot">·</span><span>{article[minutes]} min read</span></if>
+    <if cond="{article[comments]}"><span class="dot">·</span><a class="meta-comments" href="{article[commentsUrl]}"><if cond="{article[comments]}" eq="1">1 comment<else />{article[comments]} comments</if></a></if>
 </p>

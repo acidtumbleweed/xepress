@@ -200,7 +200,7 @@ final class CategoriesTest extends TestCase
         $this->assertTrue($report['applied'], implode(' ', $report['errors']));
         $this->assertSame([], $report['warnings']);
         $db = $this->Database();
-        $this->assertSame(30, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
+        $this->assertSame(31, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
         $this->assertSame(9, (int)$db->Value('SELECT COUNT(*) FROM categories'));
         $this->assertSame(0, (int)$db->Value('SELECT COUNT(*) FROM pages'));
         $this->assertStringContainsString('href="/site/article/installing-xepress-locally"',
@@ -267,7 +267,7 @@ final class CategoriesTest extends TestCase
         $lines = [];
         $this->assertSame(0, $commands->Run('content import', $args, function (string $l) use (&$lines) { $lines[] = $l; }), implode("\n", $lines));
         $this->assertStringContainsString('Upgrading the database first', implode("\n", $lines));
-        $this->assertSame(30, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
+        $this->assertSame(31, (int)$this->Database()->Value('SELECT COUNT(*) FROM articles WHERE category_id IS NOT NULL'));
 
         // Links point to where the site lives (here /site, recorded at install), not to the web root.
         $this->assertStringContainsString('Links point to /site/', implode("\n", $lines));

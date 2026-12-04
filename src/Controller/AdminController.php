@@ -96,7 +96,7 @@ final class AdminController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '', 'cover_id' => '',
-            'category_id' => $request->Query('category'), 'visibility' => '',
+            'category_id' => $request->Query('category'), 'visibility' => '', 'comments_open' => true,
         ]);
     }
 
@@ -120,6 +120,7 @@ final class AdminController
             'published_at' => Clock::ToInput($row['published_at']),
             'category_id' => $row['category_id'] === null ? '' : (string)$row['category_id'],
             'visibility' => (string)($row['visibility'] ?? ''),
+            'comments_open' => !(int)($row['comments_closed'] ?? 0),
         ]);
     }
 
@@ -143,6 +144,8 @@ final class AdminController
             'cover_id' => $request->Input('cover_id'),
             'category_id' => $request->Input('category_id'),
             'visibility' => (string)(\Xepress\Security\Visibility::Clean($request->Input('visibility')) ?? ''),
+            // The editor always sends comments_shown; without it (an older form) the article keeps its setting.
+            'comments_open' => $request->Input('comments_shown') === '1' ? $request->Input('comments_open') === '1' : !(int)($row['comments_closed'] ?? 0),
         ];
 
         $errors = [];
@@ -165,7 +168,7 @@ final class AdminController
             return $this->Editor($request, $row, $form, $errors);
 
         $id = $this->articles->Save($id, ['published_at' => $publishedAt, 'cover_id' => $cover === null ? null : (int)$cover['id'],
-            'category_id' => $category === null ? null : $category['id']] + $form, (int)$this->auth->User()['id']);
+            'category_id' => $category === null ? null : $category['id'], 'comments_closed' => !$form['comments_open']] + $form, (int)$this->auth->User()['id']);
         $saved = $this->articles->Find($id);
 
         $this->session->Flash('success', match (true)
@@ -259,6 +262,7 @@ final class AdminController
             'categories' => PagesController::CategoryChoices($this->categories, (int)($form['category_id'] ?? 0), 'None'),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
             'visibilityChoices' => \Xepress\Security\Visibility::Choices($form['visibility'] ?? '', 'its category (or the site\'s setting)'),
+            'commentsOn' => $this->settings->Get('comments') === 'on',
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
         ], $errors === [] ? 200 : 422);
     }
@@ -281,6 +285,12 @@ final class AdminController
             'contactPages' => array_merge([['value' => '', 'text' => 'None: no contact form', 'selected' => ($form['contact_page'] ?? '') === '']],
                 array_map(fn(array $p) => ['value' => (string)$p['id'], 'text' => $p['title'], 'selected' => (string)$p['id'] === (string)($form['contact_page'] ?? '')], $this->pages?->Published() ?? [])),
             'messagesUrl' => $request->Url('/admin/messages'),
+            'commentsUrl' => $request->Url('/admin/comments'),
+            'moderationChoices' => array_map(fn(array $c) => $c + ['selected' => $c['value'] === ($form['comments_moderation'] ?? 'first')], [
+                ['value' => 'none', 'text' => 'Nothing', 'help' => 'comments are shown at once.'],
+                ['value' => 'first', 'text' => 'A person\'s first', 'help' => 'their first comment waits for approval; once one is shown, the rest are too.'],
+                ['value' => 'all', 'text' => 'Every one', 'help' => 'each comment waits for approval.'],
+            ]),
             'emailUrl' => $this->auth->Can('mail.templates') ? $request->Url('/admin/email') : null,
             'tabs' => EmailController::Tabs($request, $this->auth),
             'tabCurrent' => $request->Url('/admin/settings'),
@@ -321,6 +331,8 @@ final class AdminController
             'registration' => $request->Input('registration') === 'open' ? 'open' : 'closed',
             'contact_page' => ctype_digit($request->Input('contact_page')) ? $request->Input('contact_page') : '',
             'visibility' => \Xepress\Security\Visibility::Clean($request->Input('visibility')) ?? 'public',
+            'comments' => $request->Input('comments') === 'on' ? 'on' : 'off',
+            'comments_moderation' => in_array($request->Input('comments_moderation'), ['none', 'first', 'all'], true) ? $request->Input('comments_moderation') : 'first',
         ];
         $errors = [];
         if ($form['title'] === '')

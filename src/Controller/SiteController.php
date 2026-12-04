@@ -39,6 +39,12 @@ final class SiteController
     /** Draws the contact form (ContactController::FormHtml), put after the text of the page in setting `contact_page`. */
     public ?\Closure $contactForm = null;
 
+    /** Draws an article's comments (CommentsController::Html): where the theme puts {comments}, else after the text. */
+    public ?CommentsController $comments = null;
+
+    /** Finds people for author pages (null = no author pages). */
+    public ?\Xepress\Repository\UserRepository $users = null;
+
     /**
      * An article's or page's HTML ready to show: plugin components drawn in place of their placeholders, then the
      * plugins' "content" filters.
@@ -94,6 +100,8 @@ final class SiteController
         foreach ($this->theme->Globals($theme, $kind ?? $page, $request) as $name => $value)
             $view->Share($name, $value);
         $view->Share('preview', $theme->slug !== $this->theme->Active()->slug ? $theme->name : null);
+        // Themes without page.html draw pages with their article template, which may place {comments}.
+        $variables += ['comments' => View::Html('')];
         return $view->Render($page, $variables, $status);
     }
 
@@ -139,6 +147,13 @@ final class SiteController
             return $this->Restricted($request);
 
         $row['body_html'] = $this->Body($request, $row['body_html'], 'article', (int)$row['id'], $request->Url('/article/' . rawurlencode($row['slug'])));
+        $comments = $this->comments?->Html($request, $row) ?? '';
+        if ($comments !== '' && !$this->theme->DrawsComments($this->Theme($request)))
+        {
+            // A theme that doesn't place {comments} gets them after the article's text.
+            $row['body_html'] .= $comments;
+            $comments = '';
+        }
         $neighbours = $this->articles->Neighbours($row);
         $link = fn(?array $n) => $n === null ? null : ['title' => $n['title'], 'url' => $request->Url('/article/' . rawurlencode($n['slug']))];
 
@@ -147,7 +162,30 @@ final class SiteController
             'newer' => $link($neighbours['newer']),
             'older' => $link($neighbours['older']),
             'hasNeighbours' => $neighbours['newer'] !== null || $neighbours['older'] !== null,
+            'comments' => View::Html($comments),
         ]);
+    }
+
+    /**
+     * A person's page at /author/<slug>: their picture, bio and website, then their articles (what the viewer may
+     * see), drawn with the theme's page template like a category. Everyone whose role has `author.page`, and anyone
+     * else with a published article, has one; members without articles, and banned people, don't.
+     */
+    public function Author(Request $request, string $slug): Response
+    {
+        $user = $this->users?->FindBySlug($slug);
+        if ($user === null || ($user['status'] ?? 'active') !== 'active')
+            return $this->NotFound($request);
+        if (!$this->viewer->Sees(null))
+            return $this->Restricted($request);
+        $count = $this->articles->CountPublished(null, (int)$user['id']);
+        if ($count === 0 && !Roles::Can($user, 'author.page'))
+            return $this->NotFound($request);
+        $content = Present::Author($user, $count, $request);
+        $feed = $this->Feed($request, 0, $content['url'], null, 'newest', (int)$user['id']);
+        if ($feed === null)
+            return $this->NotFound($request);
+        return $this->Render($request, 'page', ['content' => $content, 'hasNeighbours' => false] + $feed, 200, 'page');
     }
 
     /** A page at /<slug>. The front page lives at / only. */
@@ -210,15 +248,15 @@ final class SiteController
      *
      * @param int[]|null $categories
      */
-    private function Feed(Request $request, int $perPage, string $url, ?array $categories, string $sort): ?array
+    private function Feed(Request $request, int $perPage, string $url, ?array $categories, string $sort, ?int $author = null): ?array
     {
         $perPage = $perPage ?: max(1, (int)$this->settings->Get('per_page'));
-        $total = $this->articles->CountPublished($categories);
+        $total = $this->articles->CountPublished($categories, $author);
         $number = max(1, (int)$request->Query('page', '1'));
         if ($number > 1 && ($number - 1) * $perPage >= $total)
             return null;
         return [
-            'articles' => Present::Articles($this->articles->Published($number, $perPage, $categories, $sort), $request),
+            'articles' => Present::Articles($this->articles->Published($number, $perPage, $categories, $sort, $author), $request),
             'pagination' => Present::Pagination($number, $total, $perPage, $url),
         ];
     }

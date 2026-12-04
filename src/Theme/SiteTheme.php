@@ -58,6 +58,29 @@ final class SiteTheme
         return $this->menuLinks ??= $this->menu->Links($request, $front > 0 ? $front : null);
     }
 
+    /** @var array<string, bool> */
+    private array $drawsComments = [];
+
+    /**
+     * Whether a theme places an article's comments itself ({comments} in a component or override). Themes that
+     * don't get them after the article's text.
+     */
+    public function DrawsComments(Theme $theme): bool
+    {
+        if (isset($this->drawsComments[$theme->slug]))
+            return $this->drawsComments[$theme->slug];
+        $found = false;
+        $files = array_merge(glob($theme->directory . '/components/*.html') ?: [], glob($theme->directory . '/overrides/*.html') ?: [],
+            glob($theme->directory . '/overrides/*/*.html') ?: []);
+        foreach ($files as $file)
+            if (preg_match('/\{comments\}/', (string)file_get_contents($file)))
+            {
+                $found = true;
+                break;
+            }
+        return $this->drawsComments[$theme->slug] = $found;
+    }
+
     public function Themes(): Themes
     {
         return $this->themes;

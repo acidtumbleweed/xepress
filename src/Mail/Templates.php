@@ -43,6 +43,14 @@ final class Templates
             'subject' => '[{{site}}] {{subject}}',
             'body' => "**{{name}}** ({{email}}) wrote through the contact form:\n\n> {{message}}\n\n[Answer in the admin]({{link}})",
         ],
+        'comment_notify' => [
+            'label' => 'New comment (to the article\'s author)',
+            'about' => 'Sent to an article\'s author when someone comments on it, or when a comment waits for their approval. Nobody hears about their own comments.',
+            'from' => 'noreply',
+            'placeholders' => ['name' => 'who commented', 'article' => 'the article\'s title', 'message' => 'the comment', 'status' => '"is on the article" or "is waiting for your approval"', 'link' => 'the comment (or the comments to approve)'],
+            'subject' => '[{{site}}] A comment on “{{article}}”',
+            'body' => "**{{name}}** commented on “{{article}}”. It {{status}}.\n\n> {{message}}\n\n[See it]({{link}})",
+        ],
         'contact_reply' => [
             'label' => 'Answer to a contact message',
             'about' => 'Sent when someone on your team answers a message in Admin → Messages.',
@@ -142,6 +150,7 @@ final class Templates
             'name' => 'Sam Example', 'email' => 'sam@example.com', 'link' => $siteUrl . '/example-link', 'hours' => '48', 'minutes' => '60',
             'subject' => 'A question about your site', 'message' => "Hello! I wanted to ask about your latest article.\nThanks!",
             'reply' => "Thanks for writing! Here's the answer to your question.", 'staff' => 'Ada',
+            'article' => 'Our first article', 'status' => 'is on the article',
         ];
         return array_intersect_key($samples, self::ALL[$key]['placeholders']) + ['site' => $site, 'site_url' => $siteUrl];
     }

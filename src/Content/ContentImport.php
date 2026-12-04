@@ -263,6 +263,18 @@ final class ContentImport
                     else
                         $clean[$key] = $value;
                     break;
+                case 'comments':
+                    if (!in_array($value, ['on', 'off'], true))
+                        $this->errors[] = 'site.comments: "on" or "off".';
+                    else
+                        $clean[$key] = $value;
+                    break;
+                case 'comments_moderation':
+                    if (!in_array($value, ['none', 'first', 'all'], true))
+                        $this->errors[] = 'site.comments_moderation: "none", "first" or "all".';
+                    else
+                        $clean[$key] = $value;
+                    break;
                 case 'front_page':
                 case 'contact_page':
                     if (!is_string($value))
@@ -469,6 +481,15 @@ final class ContentImport
                     $this->errors[] = "$where: \"published_at\" should be a date like \"2026-12-01\" or \"2026-12-01 09:30\" (UTC).";
             }
             $entry['category'] = $this->CategoryRef($raw, $where);
+            // "comments": "closed" = no new comments on it, "open" = it takes them; missing = it keeps what it has.
+            $entry['comments'] = null;
+            if (isset($raw['comments']))
+            {
+                if (!in_array($raw['comments'], ['open', 'closed'], true))
+                    $this->errors[] = "$where: \"comments\" is \"open\" or \"closed\".";
+                else
+                    $entry['comments'] = $raw['comments'];
+            }
             $entry['cover'] = null;
             if (isset($raw['cover']))
             {
@@ -500,7 +521,7 @@ final class ContentImport
             };
             $entry['front'] = ($raw['front'] ?? false) === true;
         }
-        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories', 'visibility']) as $key)
+        foreach (array_diff(array_keys($raw), ['slug', 'title', 'html', 'markdown', 'file', 'status', 'excerpt', 'published_at', 'cover', 'kind', 'description', 'per_page', 'menu', 'front', 'category', 'categories', 'visibility', ...($kind === 'article' ? ['comments'] : [])]) as $key)
             $this->warnings[] = "$where: “{$key}” isn't imported.";
         return $entry;
     }
@@ -954,7 +975,7 @@ final class ContentImport
         // Site settings, the front page, the menu, the theme's settings
         if ($options['site'])
         {
-            $site = array_intersect_key($content['site'], array_flip(['title', 'tagline', 'per_page', 'visibility']));
+            $site = array_intersect_key($content['site'], array_flip(['title', 'tagline', 'per_page', 'visibility', 'comments', 'comments_moderation']));
             if ($site !== [])
                 $this->settings->Save($site);
         }
@@ -1000,7 +1021,8 @@ final class ContentImport
         // An article without a category in the file keeps the one it has on the site.
         return $this->articles->Save($id, $visibility + ['title' => $entry['title'], 'slug' => $entry['slug'], 'body' => $html, 'excerpt' => $entry['excerpt'],
             'status' => $entry['status'], 'published_at' => $entry['published_at'], 'cover_id' => $entry['cover'] === null ? null : $media[$entry['cover']]['id']]
-            + ($category === null ? [] : ['category_id' => $category]), $authorId);
+            + ($category === null ? [] : ['category_id' => $category])
+            + ($entry['comments'] === null ? [] : ['comments_closed' => $entry['comments'] === 'closed']), $authorId);
     }
 
     /** A category's id: one written by this import, or one already on the site. */

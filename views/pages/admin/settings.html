@@ -59,6 +59,22 @@
                         help="Everyone, or a members-only site: visitors are asked to sign in. Categories, articles and pages can each say otherwise (a public welcome page on a private site, a members-only category on a public one)." />
                     <p class="help mb-4">Give people roles in <a href="{base}/admin/users">People</a>. Your own name, picture and password are in <a href="{accountUrl}">your account</a>.</p>
                 </bulma-box>
+                <div class="box" id="comments">
+                    <bulma-subtitle size="5">Comments</bulma-subtitle>
+                    <div class="field">
+                        <label class="checkbox"><if cond="{form[comments]}" eq="on"><input type="checkbox" name="comments" value="on" checked><else /><input type="checkbox" name="comments" value="on"></if>
+                            People signed in can comment on articles</label>
+                        <p class="help">Each article can close its own (in the editor). Turning this off hides every comment; they come back when you turn it on again.</p>
+                    </div>
+                    <div class="field">
+                        <label class="label">Before a comment is shown</label>
+                        <foreach collection="{moderationChoices}" as="choice">
+                            <label class="radio is-block mb-1"><if cond="{choice[selected]}"><input type="radio" name="comments_moderation" value="{choice[value]}" checked><else /><input type="radio" name="comments_moderation" value="{choice[value]}"></if>
+                                <strong>{choice[text]}</strong>: {choice[help]}</label>
+                        </foreach>
+                        <p class="help">Editors approve every comment in <a href="{commentsUrl}">Comments</a>; authors the ones on their own articles. Comments by people who can approve them are always shown.</p>
+                    </div>
+                </div>
                 <bulma-box>
                     <bulma-subtitle size="5">Contact form</bulma-subtitle>
                     <div class="field"><label class="label" for="contact-page">Show it on</label>

@@ -143,12 +143,23 @@ built-in themes have a setting (`account`: menu, links or off) for the one in th
 
 | component | variables |
 |---|---|
-| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, `thumb`, `medium`, `srcset`, `sizes`, or empty), `category` (`name`, `slug`, `url`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
-| `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`; in the article's category when it has one), `hasNeighbours` |
+| `home` | `articles`: a list, each with `title`, `url`, `excerpt`, `body` (HTML), `author`, `authorUrl` (their author page, or empty), `comments` (how many it shows; 0 while comments are off) and `commentsUrl`, `date`, `datetime`, `minutes`, `words`, `cover` (`url`, `alt`, `width`, `height`, `thumb`, `medium`, `srcset`, `sizes`, or empty), `category` (`name`, `slug`, `url`, or empty); `pagination`: `current`, `total`, `prev`, `next` |
+| `article` | `article` (as above, plus `editUrl`), `newer?` and `older?` (`title`, `url`; in the article's category when it has one), `hasNeighbours`, `comments` (the comments section as HTML: see below) |
 | `page` | `content`: `title`, `description`, `body` (HTML), `hasBody`, `feed` (true for an article feed), `url`, `editUrl`, `updated`; for a feed also `articles` and `pagination`, as on `home` |
 | `page`, for a category | A category's page (`/category/<slug>`) is drawn with `page` too, as a feed: `content[title]` is its name, `content[description]` its description, `content[body]` its sub-categories as `ul.category-children` links, `content[isCategory]` is true, `content[category]` (`name`, `slug`, `url`), and `content[parentName]` / `content[parentUrl]` the category it's in (empty for a top-level one). `{page}` is `page`. |
+| `page`, for an author | A person's page (`/author/<slug>`) is drawn with `page` too, as a feed of their articles: `content[title]` is their name, `content[body]` their picture, bio and website (`div.author-profile`: `img.author-avatar`, `div.author-bio`, `p.author-website`), `content[isAuthor]` is true and `content[author]` has `name`, `slug`, `url`, `avatar`, `bio`, `website` and `articles` (how many). Everyone with the author role or above has one, and anyone else with a published article. |
 | `page`, sign in to see | Something a visitor may not see (Who can see it) is drawn with `page` too, status 403: `content[title]` "Sign in to see this", `content[body]` the sign-in (and join) links. Lists, blocks and the menu leave such things out by themselves. |
 | `not-found` | nothing extra |
+
+### Comments
+
+While comments are on (Settings → Comments), an article's page gets `{comments}`: the whole section, drawn by xepress
+(the list with one level of replies, the form or a sign-in link, "Comments are closed"). Put `{comments}` where it
+belongs in `components/article.html`, usually after the article; a theme that doesn't mention `{comments}` anywhere
+gets it after the article's text. Its classes start with `xp-comment` (`.xp-comments`, `.xp-comments-title`,
+`.xp-comment-list`, `.xp-comment`, `.xp-comment-head`, `.xp-comment-avatar`, `.xp-comment-name`, `.xp-comment-badge`
+(the article's author), `.xp-comment-body`, `.xp-comment-actions`, `.xp-comment-replies`, `.xp-comment-form`,
+`.xp-comment-send`); its base styles are in a CSS layer that follows your text colour, so any rule in your theme wins.
 
 ## Blocks
 

@@ -1,0 +1,54 @@
+<admin-layout title="Comments">
+    <bulma-title size="3">Comments</bulma-title>
+    <p class="mb-4 xp-muted-text"><if cond="{mineOnly}">Comments on your articles. You can show, hide and delete them.<else />Comments on every article.</if>
+        <if cond="{on}" not>Comments are <strong>off</strong>, so articles don't show them<if cond="{settingsUrl}">: turn them on in <a href="{settingsUrl}">Settings</a></if>.</if>
+        <if cond="{on}"><if cond="{moderation}" eq="all">Every comment waits for approval.</if><if cond="{moderation}" eq="first">A person's first comment waits for approval; after that theirs are shown at once.</if><if cond="{moderation}" eq="none">Comments are shown at once.</if></if></p>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <form method="get" action="{action}" class="mb-4">
+        <input type="hidden" name="status" value="{status}">
+        <div class="field has-addons">
+            <div class="control is-expanded"><input class="input" type="search" name="q" value="{search}" placeholder="Search the text, names and article titles" aria-label="Search comments"></div>
+            <div class="control"><button class="button" type="submit">Search</button></div>
+        </div>
+    </form>
+
+    <foreach collection="{comments}" as="c">
+        <div class="box comment-row" id="c{c[id]}">
+            <article class="media">
+                <figure class="media-left">
+                    <if cond="{c[avatar]}"><img class="comment-avatar" src="{c[avatar]}" alt="" width="40" height="40"><else /><span class="comment-avatar comment-initials" aria-hidden="true">{c[initials]}</span></if>
+                </figure>
+                <div class="media-content">
+                    <p class="mb-1"><if cond="{c[personUrl]}"><a href="{c[personUrl]}"><strong>{c[name]}</strong></a><else /><strong>{c[name]}</strong></if>
+                        <span class="xp-muted-text is-size-7"> on <a href="{c[articleUrl]}" target="_blank" rel="noopener">{c[article]} ↗</a> · {c[date]}<if cond="{c[replyTo]}"> · replying to {c[replyTo]}</if></span>
+                        <if cond="{c[pending]}"><span class="tag is-warning ml-1">Waiting</span></if>
+                        <if cond="{c[hidden]}"><span class="tag comment-hidden-tag ml-1">Hidden</span></if></p>
+                    <div class="content comment-body">{c[body]}</div>
+                    <div class="buttons are-small">
+                        <if cond="{c[visible]}" not>
+                            <form method="post" action="{c[statusUrl]}"><input type="hidden" name="_token" value="{csrf}"><input type="hidden" name="status" value="visible"><input type="hidden" name="list" value="{back}">
+                                <button class="button is-small is-success" type="submit"><if cond="{c[pending]}">Approve<else />Show</if></button></form>
+                        </if>
+                        <if cond="{c[hidden]}" not>
+                            <form method="post" action="{c[statusUrl]}"><input type="hidden" name="_token" value="{csrf}"><input type="hidden" name="status" value="hidden"><input type="hidden" name="list" value="{back}">
+                                <button class="button is-small" type="submit">Hide</button></form>
+                        </if>
+                        <form method="post" action="{c[deleteUrl]}" data-confirm="Delete this comment and its replies for good?"><input type="hidden" name="_token" value="{csrf}"><input type="hidden" name="back" value="admin"><input type="hidden" name="list" value="{back}">
+                            <button class="button is-small is-danger is-outlined" type="submit">Delete</button></form>
+                    </div>
+                </div>
+            </article>
+        </div>
+    <else />
+        <div class="box has-text-centered py-6"><p class="xp-muted-text"><if cond="{search}">No comments match “{search}”.<else />No comments here.</if></p></div>
+    </foreach>
+
+    <if cond="{pagination[total]}" gt="1">
+        <nav class="level mt-4" aria-label="Pages">
+            <div class="level-left"><if cond="{pagination[prev]}"><a class="button" href="{pagination[prev]}">← Newer</a></if></div>
+            <div class="level-item xp-muted-text is-size-7">Page {pagination[current]} of {pagination[total]}</div>
+            <div class="level-right"><if cond="{pagination[next]}"><a class="button" href="{pagination[next]}">Older →</a></if></div>
+        </nav>
+    </if>
+</admin-layout>

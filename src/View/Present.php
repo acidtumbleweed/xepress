@@ -23,6 +23,11 @@ final class Present
             'excerpt' => $row['excerpt'],
             'body' => View::Html($row['body_html']),
             'author' => $row['author_name'] ?? '',
+            // Their page at /author/<slug> (every active writer of a published article has one).
+            'authorUrl' => ($row['author_slug'] ?? '') !== '' && ($row['author_status'] ?? 'active') === 'active'
+                ? self::AuthorUrl($row['author_slug'], $request) : '',
+            'comments' => (int)($row['comment_count'] ?? 0),
+            'commentsUrl' => $request->Url('/article/' . rawurlencode($row['slug'])) . '#comments',
             'date' => Clock::Human($row['published_at'] ?? $row['updated_at']),
             'datetime' => str_replace(' ', 'T', $row['published_at'] ?? $row['updated_at']) . 'Z',
             'updated' => Clock::Human($row['updated_at']),
@@ -72,6 +77,44 @@ final class Present
             'deleteUrl' => $request->Url('/admin/media/' . $row['id'] . '/delete'),
             'updateUrl' => $request->Url('/admin/media/' . $row['id']),
         ];
+    }
+
+    public static function AuthorUrl(string $slug, Request $request): string
+    {
+        return $request->Url('/author/' . rawurlencode($slug));
+    }
+
+    /**
+     * A person's author page, shaped like a feed page ({content[...]}) so every theme's page template draws it: their
+     * name as the title, their picture, bio and website as the text, then their articles. `author` says whose it is.
+     */
+    public static function Author(array $user, int $articles, Request $request): array
+    {
+        $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
+        $avatar = (string)(\Xepress\Controller\AccountController::AvatarUrl($user, $request) ?? '');
+        $website = trim((string)($user['website'] ?? ''));
+        $website = $website !== '' && \Xepress\Theme\Fields::SafeUrl($website) && preg_match('#^https?://#i', $website) ? $website : '';
+        $bio = trim((string)($user['bio'] ?? ''));
+        $html = '<div class="author-profile">';
+        if ($avatar !== '')
+            $html .= '<img class="author-avatar" src="' . $e($avatar) . '" alt="" width="96" height="96">';
+        if ($bio !== '')
+            $html .= '<div class="author-bio">' . \Xepress\Controller\CommentsController::BodyHtml($bio) . '</div>';
+        if ($website !== '')
+            $html .= '<p class="author-website"><a href="' . $e($website) . '" rel="me noopener">' . $e(preg_replace('#^https?://(www\.)?#i', '', rtrim($website, '/'))) . '</a></p>';
+        $html .= '</div>';
+        $content = self::Page([
+            'id' => 0, 'slug' => $user['slug'], 'title' => $user['name'], 'description' => mb_substr(preg_replace('/\s+/u', ' ', $bio), 0, 300),
+            'kind' => \Xepress\Repository\PageRepository::FEED, 'body_html' => $html, 'updated_at' => Clock::Now(),
+        ], $request);
+        $content['url'] = $content['article']['url'] = self::AuthorUrl($user['slug'], $request);
+        $content['editUrl'] = $content['article']['editUrl'] = $request->Url('/admin/users/' . $user['id']);
+        $content['isAuthor'] = true;
+        $content['author'] = [
+            'name' => $user['name'], 'slug' => $user['slug'], 'url' => $content['url'], 'avatar' => $avatar, 'bio' => $bio,
+            'website' => $website, 'articles' => $articles,
+        ];
+        return $content;
     }
 
     public static function CategoryUrl(string $slug, Request $request): string
@@ -181,12 +224,14 @@ final class Present
             'editUrl' => $editUrl,
             'updated' => $date,
             'isCategory' => false,
+            'isAuthor' => false,
+            'author' => null,
             'category' => null,
             'parentName' => '',
             'parentUrl' => '',
             'article' => [
                 'id' => (int)$row['id'], 'slug' => $row['slug'], 'title' => $row['title'], 'excerpt' => $row['description'],
-                'body' => $body, 'author' => '', 'date' => $date, 'datetime' => $datetime, 'updated' => $date,
+                'body' => $body, 'author' => '', 'authorUrl' => '', 'comments' => 0, 'commentsUrl' => '', 'date' => $date, 'datetime' => $datetime, 'updated' => $date,
                 'minutes' => max(1, (int)ceil($words / 200)), 'words' => $words, 'state' => 'published', 'url' => $url,
                 'editUrl' => $editUrl, 'cover' => null, 'category' => null,
             ],

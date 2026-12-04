@@ -20,7 +20,7 @@ final class ArticleRepository
     public const PENDING = 'pending';
 
     private const COLUMNS = 'a.id, a.slug, a.title, a.excerpt, a.body_html, a.words, a.status, a.published_at,
-        a.created_at, a.updated_at, a.author_id, u.name AS author_name,
+        a.created_at, a.updated_at, a.author_id, u.name AS author_name, u.slug AS author_slug, u.role AS author_role, u.status AS author_status, a.comments_closed,
         a.cover_id, m.path AS cover_path, m.alt AS cover_alt, m.width AS cover_width, m.height AS cover_height, m.variants AS cover_variants,
         a.category_id, c.slug AS category_slug, c.name AS category_name,
         a.visibility, c.visibility AS category_visibility, pc.visibility AS parent_visibility';
@@ -29,6 +29,8 @@ final class ArticleRepository
         LEFT JOIN categories c ON c.id = a.category_id LEFT JOIN categories pc ON pc.id = c.parent_id';
     /** Who's looking (Security\Visibility): the site's lists leave out what they may not see. Null = no filter. */
     private ?Visibility $viewer = null;
+    /** Whether rows carry comment_count (the comments each shows; setting `comments` on). */
+    private bool $comments = false;
 
     /** How a category's page orders its articles (CategoryRepository::SORTS). */
     private const ORDER = [
@@ -49,6 +51,21 @@ final class ArticleRepository
     {
         $this->viewer = $viewer;
         return $this;
+    }
+
+    /** From now on, rows carry `comment_count`: the comments each article shows (0 while comments are off). */
+    public function CountComments(bool $on): self
+    {
+        $this->comments = $on;
+        return $this;
+    }
+
+    /** COLUMNS plus the comment count. */
+    private function Columns(): string
+    {
+        return self::COLUMNS . ', ' . ($this->comments
+            ? "(SELECT COUNT(*) FROM comments k LEFT JOIN comments kp ON kp.id = k.parent_id WHERE k.article_id = a.id AND k.status = 'visible' AND (k.parent_id IS NULL OR kp.status = 'visible'))"
+            : '0') . ' AS comment_count';
     }
 
     /** The level an article row (with COLUMNS) needs: its own, its category's, the parent category's, the site's. */
@@ -72,26 +89,32 @@ final class ArticleRepository
      * Published articles, newest first (or in $sort's order). Articles scheduled for the future are not live yet.
      *
      * @param int[]|null $categories only articles filed under these categories (null = every article)
+     * @param int|null $author only this person's articles
      */
-    public function Published(int $page, int $perPage, ?array $categories = null, string $sort = 'newest'): array
+    public function Published(int $page, int $perPage, ?array $categories = null, string $sort = 'newest', ?int $author = null): array
     {
-        [$where, $params] = $this->Live($categories);
-        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . " WHERE $where ORDER BY " . (self::ORDER[$sort] ?? self::ORDER['newest']) . ' LIMIT ? OFFSET ?',
+        [$where, $params] = $this->Live($categories, $author);
+        return $this->db->All('SELECT ' . $this->Columns() . ' FROM ' . self::FROM . " WHERE $where ORDER BY " . (self::ORDER[$sort] ?? self::ORDER['newest']) . ' LIMIT ? OFFSET ?',
             [...$params, $perPage, max(0, $page - 1) * $perPage]);
     }
 
     /** @param int[]|null $categories */
-    public function CountPublished(?array $categories = null): int
+    public function CountPublished(?array $categories = null, ?int $author = null): int
     {
-        [$where, $params] = $this->Live($categories);
+        [$where, $params] = $this->Live($categories, $author);
         return (int)$this->db->Value('SELECT COUNT(*) FROM ' . self::FROM . " WHERE $where", $params);
     }
 
     /** @return array{0: string, 1: array} the WHERE for live articles, optionally in some categories */
-    private function Live(?array $categories): array
+    private function Live(?array $categories, ?int $author = null): array
     {
         $where = 'a.status = ? AND a.published_at <= ?';
         $params = [self::PUBLISHED, Clock::Now()];
+        if ($author !== null)
+        {
+            $where .= ' AND a.author_id = ?';
+            $params[] = $author;
+        }
         if ($categories !== null)
         {
             $ids = array_values(array_unique(array_map('intval', $categories)));
@@ -104,7 +127,7 @@ final class ArticleRepository
 
     public function FindPublished(string $slug): ?array
     {
-        return $this->db->One('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . '
+        return $this->db->One('SELECT ' . $this->Columns() . ' FROM ' . self::FROM . '
             WHERE a.slug = ? AND a.status = ? AND a.published_at <= ?', [$slug, self::PUBLISHED, Clock::Now()]);
     }
 
@@ -126,12 +149,12 @@ final class ArticleRepository
     /** Every article for the admin list, most recently edited first. */
     public function All(): array
     {
-        return $this->db->All('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . ' ORDER BY a.updated_at DESC, a.id DESC');
+        return $this->db->All('SELECT ' . $this->Columns() . ' FROM ' . self::FROM . ' ORDER BY a.updated_at DESC, a.id DESC');
     }
 
     public function Find(int $id): ?array
     {
-        return $this->db->One('SELECT ' . self::COLUMNS . ' FROM ' . self::FROM . ' WHERE a.id = ?', [$id]);
+        return $this->db->One('SELECT ' . $this->Columns() . ' FROM ' . self::FROM . ' WHERE a.id = ?', [$id]);
     }
 
     /** @return array{total: int, published: int, drafts: int, scheduled: int, pending: int} everyone's, or one author's */
@@ -186,24 +209,27 @@ final class ArticleRepository
             'cover_id' => $input['cover_id'] ?? null,
             'category_id' => array_key_exists('category_id', $input) ? $input['category_id'] : ($existing['category_id'] ?? null),
             'visibility' => array_key_exists('visibility', $input) ? Visibility::Clean($input['visibility']) : ($existing['visibility'] ?? null),
+            'comments_closed' => array_key_exists('comments_closed', $input) ? ($input['comments_closed'] ? 1 : 0) : (int)($existing['comments_closed'] ?? 0),
             'updated_at' => $now,
         ];
 
         if ($existing === null)
         {
-            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, category_id, visibility, updated_at, created_at, author_id)
-                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :category_id, :visibility, :updated_at, :created_at, :author_id)',
+            return $this->db->Insert('INSERT INTO articles (slug, title, excerpt, body_markdown, body_html, words, status, published_at, cover_id, category_id, visibility, comments_closed, updated_at, created_at, author_id)
+                VALUES (:slug, :title, :excerpt, :body_markdown, :body_html, :words, :status, :published_at, :cover_id, :category_id, :visibility, :comments_closed, :updated_at, :created_at, :author_id)',
                 $values + ['created_at' => $now, 'author_id' => $authorId]);
         }
 
         $this->db->Run('UPDATE articles SET slug = :slug, title = :title, excerpt = :excerpt, body_markdown = :body_markdown,
-            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, category_id = :category_id, visibility = :visibility, updated_at = :updated_at WHERE id = :id',
+            body_html = :body_html, words = :words, status = :status, published_at = :published_at, cover_id = :cover_id, category_id = :category_id, visibility = :visibility, comments_closed = :comments_closed, updated_at = :updated_at WHERE id = :id',
             $values + ['id' => $id]);
         return $id;
     }
 
     public function Delete(int $id): bool
     {
+        // Its comments too (MySQL doesn't keep SQLite's ON DELETE CASCADE from an added column).
+        $this->db->Run('DELETE FROM comments WHERE article_id = ?', [$id]);
         return $this->db->Run('DELETE FROM articles WHERE id = ?', [$id]) > 0;
     }
 

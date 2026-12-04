@@ -95,6 +95,8 @@ Every section is optional; leave out what you don't want to change.
 | `front_page` | A page's slug (from the file or already on the site). The page must be published. |
 | `contact_page` | A page's slug: the contact form is drawn after its text (Settings → Contact form). |
 | `visibility` | Who can see the site: `public` (everyone), `member` (signed in), `contributor`, `author`, `editor` or `admin` (that role and up). Default `public`. Categories, pages and articles without their own follow it. |
+| `comments` | `on`: people signed in can comment on articles; `off` (the default) hides comments. |
+| `comments_moderation` | Before a comment is shown: `none` (shown at once), `first` (a person's first waits for approval; the default) or `all` (every one waits). |
 
 ### theme
 
@@ -161,6 +163,7 @@ the file's** / `--update`). Categories are what make a content file easy to take
 | `published_at` | | ✓ | `"2026-12-01"`, `"2026-12-01 09:30"` or ISO 8601; UTC. A future date schedules it. Default: now. |
 | `excerpt` | | ✓ | The summary on the home page (default: the start of the text). |
 | `cover` | | ✓ | A media key (an image). |
+| `comments` | | ✓ | `closed`: no new comments on it (those it has stay); `open`: it takes them while the site's comments are on. Missing = it keeps what it has (new ones are open). Comments themselves aren't content: they're never exported or imported. |
 
 The author of imported articles is whoever imports them (the site's first user from the command line).
 

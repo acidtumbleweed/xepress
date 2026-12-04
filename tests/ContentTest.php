@@ -173,6 +173,10 @@ final class ContentTest extends TestCase
         $this->Post('/admin/tools/content/import', ['mode' => 'skip', 'site' => '1', 'theme' => '1', 'menu' => '1']);
         $this->Post('/admin/appearance/default/customize', ['settings' => ['accent' => '#aa3300', 'banner' => (string)$this->Database()->Value("SELECT id FROM media WHERE original_name = 'logo.png'")] + json_decode((string)$this->Database()->Value("SELECT value FROM settings WHERE name = 'theme.default.settings'") ?: '[]', true)]);
 
+        // Comments: on for the site, closed on one article (the comments themselves never travel).
+        $this->Database()->Run("UPDATE articles SET comments_closed = 1 WHERE slug = 'the-guide'");
+        (new \Xepress\Repository\SettingsRepository($this->Database()))->Save(['comments' => 'on', 'comments_moderation' => 'all']);
+
         $zip = $this->Get('/admin/tools/content/export');
         $this->assertSame('application/zip', $zip->headers['Content-Type']);
         $json = $this->Get('/admin/tools/content/export', ['as' => 'json']);
@@ -182,6 +186,8 @@ final class ContentTest extends TestCase
         $guide = array_values(array_filter($data['articles'], fn($a) => $a['slug'] === 'the-guide'))[0];
         $this->assertStringContainsString('src="media:logo"', $guide['html']);   // links to its own files and pages are references again
         $this->assertSame('logo', $guide['cover']);
+        $this->assertSame('closed', $guide['comments']);
+        $this->assertSame(['on', 'all'], [$data['site']['comments'], $data['site']['comments_moderation']]);
         $welcome = array_values(array_filter($data['pages'], fn($p) => $p['slug'] === 'welcome'))[0];
         $this->assertStringContainsString('href="article:the-guide"', $welcome['html']);
         $this->assertSame('welcome', $data['site']['front_page']);
@@ -209,6 +215,9 @@ final class ContentTest extends TestCase
         $this->assertSame('#aa3300', $themeSettings['accent']);
         $this->assertSame((int)$db->Value("SELECT id FROM media WHERE original_name = 'logo.png'"), $themeSettings['banner']);
         $this->assertSame((int)$db->Value("SELECT id FROM users"), (int)$db->Value("SELECT author_id FROM articles WHERE slug = 'the-guide'"));
+        $this->assertSame(1, (int)$db->Value("SELECT comments_closed FROM articles WHERE slug = 'the-guide'"));
+        $this->assertSame(0, (int)$db->Value("SELECT comments_closed FROM articles WHERE slug <> 'the-guide'"));
+        $this->assertSame('all', $db->Value("SELECT value FROM settings WHERE name = 'comments_moderation'"));
         $this->assertStringContainsString('Hello', $this->Get('/')->body);
     }
 

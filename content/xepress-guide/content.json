@@ -369,6 +369,14 @@
             "file": "articles/28-the-database-schema.md",
             "excerpt": "How xepress changes its database safely, from a fresh install to an old site catching up.",
             "published_at": "2026-11-02 13:00"
+        },
+        {
+            "slug": "comments-and-author-pages",
+            "title": "Comments and author pages",
+            "category": "xepress-running",
+            "file": "articles/31-comments-and-author-pages.md",
+            "excerpt": "Turning comments on, approving them, closing an article, and every writer's own page.",
+            "published_at": "2026-11-02 07:50"
         }
     ],
     "menu": [

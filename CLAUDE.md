@@ -127,6 +127,21 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   (views/site-components/account-menu.html, `<details>` menu, base CSS in public/assets/components.css inside
   `@layer xp-account` so themes win; components.css is linked on every site page) and the `account` block. Built-in
   themes: setting `account` (menu|links|off). Themes never show admin links on `{user?}` alone.
+- **Comments** (`CommentRepository`, table `comments`: plain text, `parent_id` = one level of replies (a reply to a reply
+  answers the top comment), status visible|pending|hidden; `CommentsController`): settings `comments` on|off and
+  `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key
+  `"comments": "closed"`). The section is HTML drawn by `CommentsController::Html` (no JS: replies and delete
+  confirmations are `<details>`), placed by a theme with `{comments}` in article.html, else appended to the body
+  (`SiteTheme::DrawsComments`; every site page gets `comments` = '' for themes whose article.html draws pages).
+  Posting: POST /article/{slug}/comments (signed in, confirmed email while mail is on, `RateLimit` comment:<id>,
+  visibility checked); `Moderates()` = `comments.all`, or `articles.publish` on your own article (never held back);
+  Admin → Comments (route `/admin/comments` = articles.publish; authors see their articles' only); POST
+  /comments/{id}/delete = the writer or a moderator. Email `comment_notify` to the article's author. Deleting
+  comments/articles removes replies in code (MySQL ignores the added column's REFERENCES). Comments are never
+  exported. Lists carry `comment_count` via `ArticleRepository::CountComments`. Keep CommentsTest green.
+- **Author pages** = `/author/{slug}` (`SiteController::Author`, `Present::Author`, drawn with the theme's `page` as a
+  feed, `content[isAuthor]`, `content[author]`): active people with `author.page` or a published article; articles
+  filtered by the viewer. `article[authorUrl]` links bylines.
 - **A git checkout rebuilds itself after a pull**: build writes build/source (`Commands::SourceStamp` = VERSION + the
   commit, read from .git without git); `App::BuildAfterPull` (web requests only, not CLI/tests) rebuilds once when it differs.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from

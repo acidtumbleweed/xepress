@@ -46,6 +46,7 @@ final class ContentExport
         $front = (int)$settings->Get('front_page');
         $data['site'] = ['title' => $settings->Get('title'), 'tagline' => $settings->Get('tagline'), 'per_page' => (int)$settings->Get('per_page')]
             + (($v = \Xepress\Security\Visibility::Clean($settings->Get('visibility'))) !== null && $v !== 'public' ? ['visibility' => $v] : [])
+            + ($settings->Get('comments') === 'on' ? ['comments' => 'on', 'comments_moderation' => (string)($settings->Get('comments_moderation') ?: 'first')] : [])
             + (isset($pageSlugs[$front]) ? ['front_page' => $pageSlugs[$front]] : [])
             + (isset($pageSlugs[(int)$settings->Get('contact_page')]) ? ['contact_page' => $pageSlugs[(int)$settings->Get('contact_page')]] : []);
 
@@ -120,6 +121,7 @@ final class ContentExport
                 'cover' => $row['cover_path'] !== null && isset($keys[$row['cover_path']]) ? $keys[$row['cover_path']] : null,
                 'category' => $row['category_id'] === null ? null : ($categorySlugs[(int)$row['category_id']] ?? null),
                 'visibility' => $row['visibility'] ?? null,
+                'comments' => (int)($row['comments_closed'] ?? 0) ? 'closed' : null,
                 'html' => $references((string)$row['body_html']),
             ], fn($v) => $v !== null && $v !== '');
         }

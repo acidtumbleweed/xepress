@@ -10,6 +10,7 @@
             </header>
             <if cond="{article[cover]}"><figure class="feature-photo"><img src="{article[cover][url]}" srcset="{article[cover][srcset]}" sizes="{article[cover][sizes]}" alt="{article[cover][alt]}"><if cond="{article[cover][alt]}"><figcaption>{article[cover][alt]}</figcaption></if></figure></if>
             <div class="copy">{article[body]}</div>
+            {comments}
             <if cond="{hasNeighbours}">
                 <nav class="turn" aria-label="More stories">
                     <if cond="{older?}"><a href="{older[url]}"><span>Earlier</span>{older[title]}</a><else /><span></span></if>
