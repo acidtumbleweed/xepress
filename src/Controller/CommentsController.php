@@ -166,6 +166,8 @@ final class CommentsController
                 $mine ? 'Delete your comment' . ($replies === '' ? '' : ' and its replies') . '?' : 'Delete this comment' . ($replies === '' ? '' : ' and its replies') . '?');
         if ($moderates && !$mine)
             $actions[] = $this->ButtonForm($request->Url("/admin/comments/$id/status"), 'Hide', 'xp-comment-hide', null, ['status' => CommentRepository::HIDDEN, 'back' => 'article']);
+        if ($me !== null && !$mine && $c['status'] === CommentRepository::VISIBLE)
+            $actions[] = $this->ReportHtml($request, $id);
 
         return '<li class="xp-comment' . ($c['status'] === CommentRepository::PENDING ? ' is-pending' : '') . '" id="comment-' . $id . '">'
             . '<div class="xp-comment-head">' . $picture . '<span class="xp-comment-who">' . $who . $badge
@@ -197,6 +199,23 @@ final class CommentsController
             . '<textarea id="' . $field . '" name="body" rows="' . ($parent === null ? 5 : 3) . '" required maxlength="' . CommentRepository::MAX . '">' . $e((string)($old['body'] ?? '')) . '</textarea></p>'
             . ($hint === '' ? '' : '<p class="xp-comment-hint">' . $hint . '</p>')
             . '<p><button type="submit" class="xp-comment-send">' . ($parent === null ? 'Post comment' : 'Post reply') . '</button></p></form>';
+    }
+
+    /** "Report" under someone else's comment: the reasons in a fold, no JavaScript (Admin → Reports gets it). */
+    private function ReportHtml(Request $request, int $id): string
+    {
+        $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
+        $reasons = '';
+        foreach (\Xepress\Repository\ReportRepository::REASONS as $key => $label)
+            $reasons .= '<label><input type="radio" name="reason" value="' . $e($key) . '" required> ' . $e($label) . '</label>';
+        return '<details class="xp-comment-report"><summary>Report</summary>'
+            . '<form method="post" action="' . $e($request->Url('/report')) . '">'
+            . '<input type="hidden" name="_token" value="' . $e($this->csrf->Token()) . '">'
+            . '<input type="hidden" name="kind" value="comment"><input type="hidden" name="id" value="' . $id . '">'
+            . '<fieldset class="xp-comment-reasons"><legend>What\'s wrong?</legend>' . $reasons . '</fieldset>'
+            . '<p class="xp-comment-field"><label for="xp-report-' . $id . '">Anything else? (optional)</label>'
+            . '<textarea id="xp-report-' . $id . '" name="note" rows="2" maxlength="' . \Xepress\Repository\ReportRepository::NOTE_MAX . '"></textarea></p>'
+            . '<p><button type="submit">Send the report</button></p></form></details>';
     }
 
     private function ButtonForm(string $action, string $label, string $class, ?string $confirm, array $fields = []): string

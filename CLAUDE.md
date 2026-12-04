@@ -135,6 +135,15 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   (views/site-components/account-menu.html, `<details>` menu, base CSS in public/assets/components.css inside
   `@layer xp-account` so themes win; components.css is linked on every site page) and the `account` block. Built-in
   themes: setting `account` (menu|links|off). Themes never show admin links on `{user?}` alone.
+- **Reports** (`ReportRepository`, table `reports`: kind + target (an id as text), title/url/owner copied when sent,
+  reason from `REASONS`, note, status open|resolved|dismissed, outcome): one open report per reporter per thing;
+  `Content\ReportTargets` = what a kind/id is (`Find`, visibility checked; null = gone) for comment/user/article/page
+  and plugins' "<slug>/<type>" (`Api::Reportable($type, $label, $describe, $actions)`, `ReportUrl`, `Report`; in
+  `Registry::reportables`). Site: GET/POST /report (?kind&id or ?on=<route>; signed in, never your own, `RateLimit`
+  report:<id> 10/h 40/day), the comment's Report fold, "Report this page" in `{account}`. Admin → Reports
+  (`ReportsController`, `reports.read`; closing = `reports.update`, all of one thing's reports at once, with an action:
+  comment hide/delete, article unpublish, a plugin's), logged `report.close`, events `report.created`/`report.closed`.
+  A new reportable kind = a `KINDS` entry + a `Find` branch (+ actions in `Close`). Keep ReportsTest green.
 - **Comments** (`CommentRepository`, table `comments`: plain text, `parent_id` = one level of replies (a reply to a reply
   answers the top comment), status visible|pending|hidden; `CommentsController`): settings `comments` on|off and
   `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key

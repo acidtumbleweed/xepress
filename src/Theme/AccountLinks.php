@@ -34,7 +34,7 @@ final class AccountLinks
             'signoutAction' => $request->Url('/signout'),
             'token' => $token,
             'next' => $here,
-            'adminUrl' => '', 'writeUrl' => '',
+            'adminUrl' => '', 'writeUrl' => '', 'reportUrl' => '',
             // Edit links on articles and pages: for people who may edit anyone's (authors edit theirs from the admin).
             'canEdit' => false,
             'items' => [],
@@ -59,6 +59,12 @@ final class AccountLinks
             $out['items'][] = ['label' => 'Write', 'url' => $out['writeUrl']];
         }
         $out['items'][] = ['label' => 'Your account', 'url' => $out['accountUrl']];
+        // "Report this page" on an article, an author's page or a page (the form says when there's nothing to report).
+        if ($request->method === 'GET' && \Xepress\Content\ReportTargets::Reportable($request->route))
+        {
+            $out['reportUrl'] = $request->Url('/report') . '?on=' . rawurlencode($request->route);
+            $out['items'][] = ['label' => 'Report this page', 'url' => $out['reportUrl']];
+        }
         return $out;
     }
 }

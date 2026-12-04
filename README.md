@@ -47,6 +47,9 @@ serves them as a clean, responsive blog.
   addresses only: *no-reply* (links and notices) and *contact* (answers people can reply to). Admins design the
   emails in **Settings → Email designs**: colours, logo, type, footer, and each email's subject and words (Markdown
   with placeholders like `{{name}}` and `{{link}}`), with a live preview and test sends. See [Email](#email).
+- **Reports**: people signed in report a comment, an article, a page or a person (and plugins' things, like forum
+  posts); Admin → **Reports** groups them by the thing for moderators and editors, who resolve them (hide or delete the
+  comment, unpublish the article, a plugin's own action) or dismiss them. Every decision is logged.
 - **Comments** (off until you turn them on in Settings): people signed in comment on articles, with one level of
   replies, as plain text (no links or markup). Nothing waits, a person's first comment waits, or every comment waits
   for approval; people who can approve are never held back. Each article can close its own. Admin → **Comments**:

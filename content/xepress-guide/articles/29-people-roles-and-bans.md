@@ -50,6 +50,17 @@ To give someone a role, open them in **People**, choose the role and save. You c
 
 Everyone has an **account page** at `/account`: their name, a picture, a short bio and a website, their email (changing it needs their current password), their password, and a button to delete the account. The owner's account can't be deleted.
 
+## Reports
+
+Anyone signed in can report something that breaks the site's rules: a comment (the **Report** fold under it), and an article, a page or a person's author page (**Report this page** in the account menu). They choose what's wrong (spam, harassment, hate, sexual or violent content, something illegal, something false, something else) and may add a note. Nobody can report their own things, each person has one report per thing (sending again changes it), and someone sending a flood of them is slowed down.
+
+Reports wait in **Reports** in the admin, for roles that may see them (moderators and editors, as the site comes); the menu counts the things waiting. Each thing's reports are shown together, with whose it is and a link to it. Deal with them all at once:
+
+- **Resolve** when you did something, and say what in the box. The buttons do the usual things for you: hide or delete a comment, unpublish an article.
+- **Dismiss** when nothing needed doing.
+
+The **Closed** tab keeps what was decided, by whom and when, and every decision is in the log in **Tools**. People who report aren't told who dealt with it. Plugins can make their own things reportable (posts in a forum, say), with their own buttons for moderators; they arrive in the same list.
+
 ## Banning someone
 
 Open the person in **People** and choose **Ban**:
@@ -67,4 +78,4 @@ Anyone whose role may ban (admins and moderators, as the site comes) bans people
 
 ## Plugins and accounts
 
-Plugins can build on the site's accounts, for example a forum where members post. They see only public profiles (name, picture, role, bio; never an email or a password) and keep their own data in a database of their own. When someone is deleted or banned, the plugin hears about it and can clean up. [What plugins do](article:what-plugins-do) covers plugins in general.
+Plugins can build on the site's accounts, for example a forum where members post. They see only public profiles (name, picture, role, bio; never an email or a password) and keep their own data in a database of their own. When someone is deleted or banned, the plugin hears about it and can clean up, and people can report what's posted there like a comment. [What plugins do](article:what-plugins-do) covers plugins in general.

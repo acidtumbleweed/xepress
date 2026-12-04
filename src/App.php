@@ -178,6 +178,7 @@ final class App
             ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
             ['text' => 'Comments', 'url' => $request->Url('/admin/comments'), 'can' => Roles::ForRoute('/admin/comments'), 'key' => 'comments'],
+            ['text' => 'Reports', 'url' => $request->Url('/admin/reports'), 'can' => Roles::ForRoute('/admin/reports'), 'key' => 'reports'],
             ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
@@ -196,6 +197,18 @@ final class App
             foreach ($menu as &$item)
                 if (($item['key'] ?? '') === 'comments' && $commentCounts['pending'] > 0)
                     $item['text'] .= " ({$commentCounts['pending']})";
+            unset($item);
+        }
+        // Reports: shown with how many things wait (and hidden while nothing was ever reported).
+        if ($auth->Can(Roles::ForRoute('/admin/reports')))
+        {
+            $reportRepo = new \Xepress\Repository\ReportRepository($db);
+            $openReports = $reportRepo->OpenCount();
+            $anyReports = $openReports > 0 || $db->Value('SELECT 1 FROM reports LIMIT 1') !== null;
+            $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'reports' || $anyReports));
+            foreach ($menu as &$item)
+                if (($item['key'] ?? '') === 'reports' && $openReports > 0)
+                    $item['text'] .= " ($openReports)";
             unset($item);
         }
         if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
@@ -226,8 +239,13 @@ final class App
         // Plugins: every enabled one registers what it adds, on every request (docs/PLUGINS.md).
         $pluginManager = new Plugins($this->config);
         $registry = new Registry();
+        // Plugins file reports through the same controller as the site's form (made further down).
+        $reportsController = null;
+        $fileReport = function (string $kind, string $id, string $reason, string $note) use (&$reportsController): ?int {
+            return $reportsController?->File($kind, $id, $reason, $note);
+        };
         $pluginManager->Boot($registry, fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
-            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users));
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport)));
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
             '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
@@ -278,6 +296,9 @@ final class App
             $auth, $csrf, $this->session, $view, new RateLimit($db), $viewer, $mailer, $shared?->MainUrl() ?? '',
             $shared?->JoinOpen() ?? AccountController::RegistrationOpen($settings));
         $site->comments = $commentsController;
+        $reportsController = new \Xepress\Controller\ReportsController(new \Xepress\Repository\ReportRepository($db),
+            new \Xepress\Content\ReportTargets($articles, new \Xepress\Repository\CommentRepository($db), $pages, $users, $viewer, $registry),
+            new \Xepress\Repository\CommentRepository($db), $articles, $auth, $csrf, $this->session, $view, new RateLimit($db), new AdminLog($db), $registry);
         $site->users = $users;
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $rolesAdmin = new \Xepress\Controller\RolesController(new \Xepress\Repository\RoleRepository($db), $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -294,6 +315,10 @@ final class App
             ->Post('/comments/{id}/delete', fn(array $p) => ctype_digit($p['id']) ? $commentsController->Delete($request, (int)$p['id']) : $site->NotFound($request))
             ->Get('/admin/comments', fn() => $commentsController->Index($request))
             ->Post('/admin/comments/{id}/status', fn(array $p) => $commentsController->Status($request, (int)$p['id']))
+            ->Get('/report', fn() => $reportsController->Form($request))
+            ->Post('/report', fn() => $reportsController->Send($request))
+            ->Get('/admin/reports', fn() => $reportsController->Index($request))
+            ->Post('/admin/reports/close', fn() => $reportsController->Close($request))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')));
         if ($shared === null)
             $router

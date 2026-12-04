@@ -222,6 +222,28 @@ what people typed. It can't `ATTACH` other database files or change `PRAGMA` set
 
 A listener that throws is logged and skipped: it never stops the deletion or the ban.
 
+**Letting people report your things.** A forum's posts can be reported like comments, without a system of your own:
+
+```php
+$api->Reportable('post', 'Forum post',
+    // What one post is: title (a line), url (where it is), owner (whose: a user id or null). null = it's gone.
+    function (string $id, Api $api) {
+        $post = $api->Database()->One('SELECT * FROM posts WHERE id = ? AND hidden = 0', [(int)$id]);
+        return $post === null ? null : ['title' => 'Post: ' . mb_substr($post['body'], 0, 60), 'url' => $api->Url("/p/forum/posts/$id"), 'owner' => (int)$post['user_id']];
+    },
+    // Buttons for moderators in Admin → Reports: key => [label, fn(string $id, Api $api)].
+    ['hide' => ['Hide the post', fn(string $id, Api $api) => $api->Database()->Run('UPDATE posts SET hidden = 1 WHERE id = ?', [(int)$id])]]);
+
+$link = $api->ReportUrl('post', (string)$id);           // the site's report form for it (asks visitors to sign in)
+$sent = $api->Report('post', (string)$id, 'spam', '');  // or file one from your own form: false = not signed in,
+                                                        // gone, their own, or too many reports lately
+```
+
+Reports are grouped by the thing in **Admin → Reports**, for people whose role has *reports* (moderators, editors);
+they resolve (optionally with one of your actions) or dismiss them all at once. Reasons: `spam`, `abuse`, `hate`,
+`sexual`, `illegal`, `false`, `other`. Events `report.created` (`int $reportId, string $kind, string $target`, kind =
+"<plugin>/<type>" for yours) and `report.closed` (`string $kind, string $target, string $status, string $outcome`: resolved|dismissed, what they did).
+
 ### The rest
 
 - `$api->Url('/')`, `$api->AssetUrl('x.png')`, `$api->AdminUrl('settings')`: addresses.
