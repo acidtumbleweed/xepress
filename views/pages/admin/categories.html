@@ -1,7 +1,7 @@
 <admin-layout title="Categories">
     <div class="page-head">
         <bulma-title size="3">Articles</bulma-title>
-        <bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button>
+        <if cond="{canWrite}"><bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button></if>
     </div>
     <bulma-tabs items="{tabs}" current="{tabCurrent}" />
     <p class="mb-4 xp-muted">File each article under a category (in the editor's sidebar). Every category has its own page at

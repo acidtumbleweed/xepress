@@ -30,6 +30,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
     protected function tearDown(): void
     {
+        \Xepress\Security\Roles::Reset();
         // Themes a test installed or copied live in its storage, but their builds go to build/themes: remove those.
         foreach (glob("$this->storage/themes/*", GLOB_ONLYDIR) ?: [] as $theme)
         {

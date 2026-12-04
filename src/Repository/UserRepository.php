@@ -200,7 +200,7 @@ final class UserRepository
     /** @return array<string, int> role => how many */
     public function CountByRole(): array
     {
-        $counts = array_fill_keys(Roles::ALL, 0);
+        $counts = array_fill_keys(Roles::Slugs(), 0);
         foreach ($this->db->All('SELECT role, COUNT(*) AS n FROM users GROUP BY role') as $row)
             $counts[$row['role']] = (int)$row['n'];
         $counts['banned'] = (int)$this->db->Value("SELECT COUNT(*) FROM users WHERE status = 'banned'");

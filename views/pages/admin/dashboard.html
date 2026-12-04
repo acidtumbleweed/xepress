@@ -1,7 +1,7 @@
 <admin-layout title="Articles">
     <div class="page-head">
         <bulma-title size="3">Articles</bulma-title>
-        <bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button>
+        <if cond="{canWrite}"><bulma-button href="{base}/admin/articles/new" color="primary">+ New article</bulma-button></if>
     </div>
 
     <if cond="{tabs}"><bulma-tabs items="{tabs}" current="{tabCurrent}" /></if>
@@ -54,7 +54,7 @@
         <div class="box has-text-centered py-6">
             <p class="title is-5">No articles yet</p>
             <p class="mb-4 has-text-grey">Your first article is one click away.</p>
-            <bulma-button href="{base}/admin/articles/new" color="primary">Write an article</bulma-button>
+            <if cond="{canWrite}"><bulma-button href="{base}/admin/articles/new" color="primary">Write an article</bulma-button></if>
         </div>
         </if>
     </foreach>

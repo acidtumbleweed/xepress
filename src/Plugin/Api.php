@@ -122,7 +122,7 @@ final class Api
             'name' => $row['name'],
             'slug' => $row['slug'] ?? '',
             'role' => $role,
-            'roleLabel' => Roles::LABELS[$role] ?? $role,
+            'roleLabel' => Roles::Label($role),
             'staff' => $role !== Roles::MEMBER,
             'banned' => ($row['status'] ?? 'active') === UserRepository::BANNED,
             'bio' => $row['bio'] ?? '',

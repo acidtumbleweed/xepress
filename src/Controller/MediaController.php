@@ -9,6 +9,7 @@ use Xepress\Http\Response;
 use Xepress\Repository\MediaFolderRepository;
 use Xepress\Repository\MediaRepository;
 use Xepress\Security\Auth;
+use Xepress\Security\Roles;
 use Xepress\Security\Csrf;
 use Xepress\Security\Session;
 use Xepress\View\Present;
@@ -218,7 +219,7 @@ final class MediaController
         $row = $this->media->FindLive($id);
         if ($row === null)
             return $this->Answer($request, false, 'That file doesn\'t exist anymore.', null);
-        if (!$this->MayChange($row))
+        if (!$this->MayChange($row, 'delete'))
             return $this->Answer($request, false, self::NOT_YOURS, $this->Folder($row));
         $this->media->Bin([$id]);
         return $this->Answer($request, true, "Moved “{$row['original_name']}” to the recycle bin.", $this->Folder($row));
@@ -231,7 +232,7 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        [$ids, $refused] = $this->Changeable(self::IdList($request->post['ids'] ?? []));
+        [$ids, $refused] = $this->Changeable(self::IdList($request->post['ids'] ?? []), 'delete');
         $folderIds = self::IdList($request->post['folders'] ?? []);
         if ($folderIds !== [] && !$this->auth->Can('media.all'))
             return $this->Answer($request, false, self::NOT_ALLOWED, $this->FolderParam($request->Input('from')));
@@ -292,7 +293,7 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        if (!$this->auth->Can('media.all'))
+        if (!Roles::Allows($this->auth->User(), 'media', 'delete'))
             return $this->Answer($request, false, self::NOT_ALLOWED, null);
         if ($request->Input('all') === '1')
         {
@@ -434,7 +435,7 @@ final class MediaController
     {
         if ($guard = $this->Guard($request, true))
             return $this->JsonGuard($request, $guard);
-        if (!$this->auth->Can('media.all'))
+        if (!Roles::Allows($this->auth->User(), 'media', 'delete'))
             return $this->Answer($request, false, self::NOT_ALLOWED, null);
         $folder = $this->folders->Find($id);
         if ($folder === null)
@@ -493,19 +494,18 @@ final class MediaController
         return (int)($this->auth->User()['id'] ?? 0);
     }
 
-    /** Editors and up change any file; authors the ones they uploaded. */
-    private function MayChange(array $row): bool
+    /** Whether this person may change (or $action delete) a file: everyone's, or the ones they uploaded (the role's scope). */
+    private function MayChange(array $row, string $action = 'update'): bool
     {
-        return $this->auth->Can('media.all')
-            || ($this->auth->Can('media.upload') && $row['uploaded_by'] !== null && (int)$row['uploaded_by'] === $this->Me());
+        return Roles::Allows($this->auth->User(), 'media', $action, $row['uploaded_by'] === null ? null : (int)$row['uploaded_by']);
     }
 
     /** @return array{0: int[], 1: int} the ids this person may change, and how many they may not */
-    private function Changeable(array $ids): array
+    private function Changeable(array $ids, string $action = 'update'): array
     {
         $ok = [];
         foreach ($ids as $id)
-            if (($row = $this->media->Find($id)) !== null && $this->MayChange($row))
+            if (($row = $this->media->Find($id)) !== null && $this->MayChange($row, $action))
                 $ok[] = $id;
         return [$ok, count($ids) - count($ok)];
     }

@@ -2,18 +2,38 @@ A site with one writer needs one account. Most sites grow past that: a co-editor
 
 ## The roles
 
-Every account has one role. Each role can do everything the one below it can, plus more.
+Every account has one role. The site comes with these, ranked from the top:
 
-| Role | What they can do |
-|---|---|
-| **Owner** | Everything, including managing admins and handing the site over. There is always exactly one. |
-| **Admin** | Everything except the owner's account and other admins: appearance, plugins, tools, settings and people. |
-| **Editor** | Every article and page, categories, the menu, every file in the media library (folders and the recycle bin too), and comments. |
-| **Author** | Writes and publishes their own articles, uploads files and manages the files they uploaded, and has an author page. |
-| **Contributor** | Writes articles and sends them for review. Can't publish or upload, but can use files already in the library. |
-| **Member** | No access to the admin. Edits their own profile at `/account` and, when it's on, comments on articles. |
+| Role | Rank | What they can do |
+|---|---|---|
+| **Owner** | above all | Everything, including making admins, changing roles and handing the site over. There is always exactly one. |
+| **Admin** | 50 | Everything except the owner's account, other admins and the owner's own settings: appearance, plugins, tools, settings and people. |
+| **Editor** | 40 | Every article and page, categories, the menu, every file in the media library (folders and the recycle bin too), comments and reports. |
+| **Moderator** | 35 | Keeps the conversation civil: every comment, the reports people send, and bans of people ranked below them. No articles or pages. |
+| **Author** | 30 | Writes and publishes their own articles, uploads files and manages the files they uploaded, moderates comments on their own articles, and has an author page. |
+| **Contributor** | 20 | Writes articles and sends them for review. Can't publish or upload, but can use files already in the library. |
+| **Member** | 10 | No access to the admin. Edits their own profile at `/account` and, when it's on, comments on articles. |
 
-The rules are fixed in xepress's code, not settings, so a mistake in the admin can't quietly open a door. Every address in the admin is checked against the role before anything runs. Someone who opens a page their role doesn't cover sees "This part of the admin isn't open to you" instead.
+The **rank** says who manages whom: people change, ban and delete only people whose role ranks below theirs, and give only roles below their own. It also decides what someone sees when something is shown to "Authors and up" and the like: a role sees every level up to its rank.
+
+Every address in the admin is checked against the role before anything runs. Someone who opens a page their role doesn't cover sees "This part of the admin isn't open to you" instead. Someone whose role can't see the articles (a moderator) lands on the first part of the admin they can use.
+
+## Changing what roles can do
+
+The owner changes roles in **People → Roles**. Each role is a grid: for each kind of thing (articles, pages, the menu, categories, the media library, comments, reports, people) and each action (create, see, change, delete, and publish or ban where they apply) it says **No**, **Own** or **All**:
+
+- **Own** means only their own: articles they wrote, files they uploaded, comments on their own articles.
+- **All** means everyone's.
+
+Below the grid are whole **sections**: an author page, Appearance, Plugins, Tools, Settings, Analytics, Messages and Email designs. A few things stay the owner's whatever the roles say: making admins and handing the site over, changing roles, the mail server, updates, storage limits and sub-sites.
+
+You can also:
+
+- **Add a role of your own** (**+ New role**), with a name, a rank from 1 to 99 and its grid. A "Proofreader" at rank 33 who sees and changes pages, for example, sits between authors and moderators.
+- **Remove a role nobody needs**. Its people move to the role you choose. The owner, admin and member roles always stay.
+- **Put a built-in role back as it came** (**↺ Back as it came**), including one you removed.
+
+Built-in roles keep their rank. Every change is written to the log in **Tools**.
 
 ## Writing for review
 
@@ -26,7 +46,7 @@ Authors publish their own articles straight away, and can only see and change th
 - **They sign up** at `/join`, when sign-up is open (**Settings → People**). A new account is a member. Sign-up is rate limited, and the form has a trap for bots.
 - **You make the account** in **People → Add a person**, with an email, a password you pass on, and any role you're allowed to give. They can change the password themselves at `/account`.
 
-To give someone a role, open them in **People**, choose the role and save. Admins can give any role below admin (editor, author, contributor or member); only the owner makes admins. Nobody can change the owner's account. The owner can **hand the site over** to someone else (after typing their password): that person becomes the owner and the old owner an admin.
+To give someone a role, open them in **People**, choose the role and save. You can give any role ranked below your own (admins: editor and below); only the owner makes admins. Nobody can change the owner's account. The owner can **hand the site over** to someone else (after typing their password): that person becomes the owner and the old owner an admin.
 
 Everyone has an **account page** at `/account`: their name, a picture, a short bio and a website, their email (changing it needs their current password), their password, and a button to delete the account. The owner's account can't be deleted.
 
@@ -39,7 +59,7 @@ Open the person in **People** and choose **Ban**:
 
 A ban takes effect at once. They're signed out on their next click, can't sign in until it ends, and their email stays taken, so they can't simply make a new account with it. Nothing of theirs is deleted: their articles stay, and you can **Lift the ban** at any time. A ban for a set time lifts itself when the time is up. Every ban and lift is recorded in the log in **Tools**.
 
-Admins can ban anyone below admin; only the owner can ban an admin, and the owner can't be banned. To filter the list down to banned accounts, use **Banned** in the People filter.
+Anyone whose role may ban (admins and moderators, as the site comes) bans people ranked below them; only the owner can ban an admin, and the owner can't be banned. To filter the list down to banned accounts, use **Banned** in the People filter.
 
 ## Deleting an account
 

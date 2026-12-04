@@ -163,6 +163,8 @@ final class App
         }
 
         $db = $this->Database();
+        // This site's roles (the defaults with the owner's changes): Roles answers who may do what from them.
+        (new \Xepress\Repository\RoleRepository($db))->Load();
         $users = new UserRepository($db);
         $articles = new ArticleRepository($db);
         $settings = new SettingsRepository($db);
@@ -188,7 +190,7 @@ final class App
         // Comments: shown while comments are on or some exist; with how many wait for this person's approval.
         if ($auth->Can(Roles::ForRoute('/admin/comments')))
         {
-            $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts($auth->Can('comments.all') ? null : (int)$auth->User()['id']);
+            $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts(Roles::Scope($auth->User()['role'], 'comments.read') === Roles::EVERY ? null : (int)$auth->User()['id']);
             $keep = $settings->Get('comments') === 'on' || array_sum($commentCounts) > 0;
             $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'comments' || $keep));
             foreach ($menu as &$item)
@@ -278,6 +280,7 @@ final class App
         $site->comments = $commentsController;
         $site->users = $users;
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
+        $rolesAdmin = new \Xepress\Controller\RolesController(new \Xepress\Repository\RoleRepository($db), $auth, $csrf, $this->session, $view, new AdminLog($db));
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
@@ -333,6 +336,13 @@ final class App
             ->Get('/admin/login', fn() => Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode('/admin')))
             ->Post('/admin/login', fn() => $account->SignIn($request))
             ->Post('/admin/logout', fn() => $account->SignOut($request))
+            ->Get('/admin/users/roles', fn() => $rolesAdmin->Index($request))
+            ->Get('/admin/users/roles/new', fn() => $rolesAdmin->Edit($request, null))
+            ->Post('/admin/users/roles', fn() => $rolesAdmin->Save($request, null))
+            ->Get('/admin/users/roles/{slug}', fn(array $p) => $rolesAdmin->Edit($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}', fn(array $p) => $rolesAdmin->Save($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}/delete', fn(array $p) => $rolesAdmin->Delete($request, $p['slug']))
+            ->Post('/admin/users/roles/{slug}/restore', fn(array $p) => $rolesAdmin->Restore($request, $p['slug']))
             ->Get('/admin/users', fn() => $people->Index($request))
             ->Get('/admin/users/new', fn() => $people->New($request))
             ->Post('/admin/users', fn() => $people->Create($request))
@@ -462,9 +472,12 @@ final class App
         $need = Roles::ForRoute($request->route);
         if ($auth->Can($need))
             return null;
+        // The admin's front door for someone who can't see the articles (a moderator): their first section.
+        if ((rtrim($request->route, '/') ?: '/') === '/admin' && $request->method === 'GET' && ($home = Roles::Home($user)) !== null)
+            return Response::Redirect($request->Url($home));
         if ($request->WantsJson())
             return Response::Json(['ok' => false, 'error' => 'Your role can\'t do that.'], 403);
-        return $view->Render('admin/forbidden', ['role' => Roles::LABELS[$user['role']] ?? $user['role']], 403);
+        return $view->Render('admin/forbidden', ['role' => Roles::Label($user['role'])], 403);
     }
 
     /** A sub-site's account pages: each sends people to the same page on the main site, and back here afterwards. */

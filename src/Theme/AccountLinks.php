@@ -46,7 +46,7 @@ final class AccountLinks
         $out['initials'] = AccountController::Initials((string)$user['name']);
         $out['avatar'] = (string)(AccountController::AvatarUrl($user, $request) ?? '');
         $out['role'] = (string)$user['role'];
-        $out['roleLabel'] = Roles::LABELS[$user['role']] ?? ucfirst((string)$user['role']);
+        $out['roleLabel'] = Roles::Label($user['role']);
         $out['canEdit'] = $auth->Can('articles.all');
         if ($auth->Can('admin'))
         {

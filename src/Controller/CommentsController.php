@@ -59,13 +59,14 @@ final class CommentsController
         return $this->On() && !(int)($article['comments_closed'] ?? 0);
     }
 
-    /** Who may approve, hide and delete comments on $article: editors, and its author when they may publish. */
-    public function Moderates(?array $user, array $article): bool
+    /**
+     * Who may approve, hide and show comments on $article (or, $action delete, delete them): the role's `comments`
+     * scope, everyone's or "on their own articles" (authors).
+     */
+    public function Moderates(?array $user, array $article, string $action = 'update'): bool
     {
-        if ($user === null)
-            return false;
-        return Roles::Can($user, 'comments.all')
-            || (Roles::Can($user, 'articles.publish') && (int)($article['author_id'] ?? $article['article_author'] ?? 0) === (int)$user['id']);
+        $author = (int)($article['author_id'] ?? $article['article_author'] ?? 0);
+        return Roles::Allows($user, 'comments', $action, $author === 0 ? null : $author);
     }
 
     // region The section under an article
@@ -124,13 +125,15 @@ final class CommentsController
                 ? ' or <a href="' . $e($base . '/join' . $next) . '">join</a>' : '';
             $html .= '<p class="xp-comments-signin"><a href="' . $e($base . '/signin' . $next) . '">Sign in</a>' . $join . ' to comment.</p>';
         }
+        elseif (!Roles::Can($me, 'comments.create'))
+            $html .= '';
         elseif (!$this->MayComment($me))
             $html .= '<p class="xp-comments-signin">Confirm your email address to comment: the link is in the email we sent you, or <a href="'
                 . $e($request->Url('/account')) . '">send it again</a>.</p>';
         else
             $html .= $this->FormHtml($request, $article, null, ($state['parent'] ?? null) === null ? $state : []);
 
-        if ($moderates && $this->comments->Counts(Roles::Can($me, 'comments.all') ? null : (int)$me['id'])[CommentRepository::PENDING] > 0)
+        if ($moderates && $this->comments->Counts(Roles::Scope($me['role'], 'comments.read') === Roles::EVERY ? null : (int)$me['id'])[CommentRepository::PENDING] > 0)
             $html .= '<p class="xp-comments-moderate"><a href="' . $e($request->Url('/admin/comments?status=pending')) . '">Comments waiting for approval</a></p>';
         return $html . '</section>';
     }
@@ -224,6 +227,8 @@ final class CommentsController
     /** People who may comment: signed in, and with a confirmed email address when the site sends email. */
     private function MayComment(array $user): bool
     {
+        if (!Roles::Can($user, 'comments.create'))
+            return false;
         return !($this->mailer?->Enabled() ?? false) || ($user['email_verified_at'] ?? null) !== null;
     }
 
@@ -338,7 +343,7 @@ final class CommentsController
         if (!$this->csrf->Valid($request))
             return Response::Text('Your session expired. Go back, reload the page and try again.', 419);
         $article = ['id' => $comment['article_id'], 'author_id' => $comment['article_author']];
-        if ((int)$comment['user_id'] !== (int)$me['id'] && !$this->Moderates($me, $article))
+        if ((int)$comment['user_id'] !== (int)$me['id'] && !$this->Moderates($me, $article, 'delete'))
             return Response::Text('Not found', 404);
         $this->comments->Delete($id);
         if ($request->Input('back') === 'admin')
@@ -357,7 +362,7 @@ final class CommentsController
     public function Index(Request $request): Response
     {
         $me = $this->auth->User();
-        $all = Roles::Can($me, 'comments.all');
+        $all = Roles::Scope($me['role'], 'comments.read') === Roles::EVERY;
         $author = $all ? null : (int)$me['id'];
         $status = in_array($request->Query('status'), CommentRepository::STATUSES, true) ? $request->Query('status') : null;
         $search = mb_substr(trim($request->Query('q')), 0, 100);
@@ -370,7 +375,7 @@ final class CommentsController
             'name' => $c['user_name'],
             'initials' => AccountController::Initials($c['user_name']),
             'avatar' => (string)(AccountController::AvatarUrl(['avatar_path' => $c['user_avatar']], $request) ?? ''),
-            'personUrl' => Roles::Can($me, 'users') ? $request->Url('/admin/users/' . $c['user_id']) : '',
+            'personUrl' => Roles::Can($me, 'people.read') ? $request->Url('/admin/users/' . $c['user_id']) : '',
             'body' => View::Html(self::BodyHtml($c['body'])),
             'status' => $c['status'],
             'pending' => $c['status'] === CommentRepository::PENDING,

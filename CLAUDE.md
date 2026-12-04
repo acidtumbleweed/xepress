@@ -73,11 +73,19 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `bin/xepress content import|export`. A new kind of content or setting = read it in `ContentImport`, write it in
   `ContentExport`, document it in docs/CONTENT.md, and keep the round trip test (ContentTest) passing. Theme image
   settings/blocks travel as `media:<key>` (`MapImages`).
-- **People & roles** (`Security\Roles`: fixed `CAN` map by lowest role, `ROUTES` = admin route prefix → capability,
+- **People & roles** (`Security\Roles`: roles = `DEFAULTS` (owner > admin > editor > moderator > author > contributor >
+  member, `rank` 100/50/40/35/30/20/10) + the owner's changes and own roles in table `roles` (`RoleRepository`, loaded by
+  `Roles::Define` once a request in App; People → Roles = `RolesController`, capability `roles` = owner, logged role.*).
+  Grants = `MATRIX` (kind × action → '' | own | all: articles c/r/u/publish/d, pages, menu, categories, media, comments
+  (own = on their articles), reports, people (+ban, always only people ranked below)) + `POWERS`; `OWNER_ONLY` never
+  grantable. Ask with `Roles::Can($user, 'articles.all' | 'pages.delete' | power)` (old names in `CAN` map onto the
+  matrix), `Allows($user, $kind, $action, $ownerId)` for one thing, `Scope()`; `admin` = any grant beyond comments.create
+  and author.page; `Home()` = where /admin sends someone who can't see articles. A new admin power = a `POWERS` entry
+  (or a `MATRIX` action) + its `ROUTES` entry + the guide's roles article. `CORE` roles (owner, admin, member) always exist;
+  built-ins keep their rank; an unknown role counts as a member. `ROUTES` = admin route prefix → capability,
   longest wins, unlisted /admin routes need `site`; `App::AdminGate` checks every /admin request before its controller:
-  no role = redirect to /account, missing capability = views/pages/admin/forbidden.html 403). Roles: owner > admin >
-  editor > author > contributor > member. `UserRepository` never returns password hashes; `Roles::CanManage` = who
-  may change whom (only the owner manages admins; nobody changes the owner). Accounts: `AccountController` (/signin,
+  no role = redirect to /account, missing capability = views/pages/admin/forbidden.html 403). `UserRepository` never returns password hashes; `Roles::CanManage`/`CanBan` = who
+  may change/ban whom (rank below yours; nobody changes the owner). Accounts: `AccountController` (/signin,
   /join (setting `registration`), /account), `UsersController` (Admin → People). **Bans** (`status` banned,
   `ban_reason`, `banned_until` (NULL = for good), lifted by `UserRepository::Prepare` when the time's up; Auth signs
   banned people out); logged `user.ban`/`user.unban`. Contributors' "publish" = `pending` (waiting for review);

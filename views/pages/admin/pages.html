@@ -1,7 +1,7 @@
 <admin-layout title="Pages">
     <div class="page-head">
         <bulma-title size="3">Pages</bulma-title>
-        <bulma-button href="{base}/admin/pages/new" color="primary">+ New page</bulma-button>
+        <if cond="{canCreate}"><bulma-button href="{base}/admin/pages/new" color="primary">+ New page</bulma-button></if>
     </div>
     <bulma-tabs items="{tabs}" current="{tabCurrent}" />
     <p class="mb-4 has-text-grey">Pages live at their own address, like <code>/about</code>: a page you write, or an <strong>article feed</strong> (an introduction, then your latest articles). Put them in the <a href="{base}/admin/pages/menu">menu</a>, and make one the front page if you like.
@@ -32,7 +32,7 @@
         <div class="box has-text-centered py-6">
             <p class="title is-5">No pages yet</p>
             <p class="has-text-grey mb-4">An “About” page is a good start. Or an article feed, if you'd like a static front page and your articles on their own page.</p>
-            <bulma-button href="{base}/admin/pages/new" color="primary">Create a page</bulma-button>
+            <if cond="{canCreate}"><bulma-button href="{base}/admin/pages/new" color="primary">Create a page</bulma-button></if>
         </div>
     </foreach>
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>

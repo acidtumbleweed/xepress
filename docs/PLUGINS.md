@@ -179,9 +179,12 @@ editor, author, contributor, or none (a *member*). A plugin can build on those a
 - `$api->Users([3, 7, 12])`: public profiles by id (`id => profile`); deleted accounts are simply missing (show "a
   former member").
 - `$api->UserBySlug('ada-lark')`: one profile by its address name, or null.
-- `$api->Can($what)`: whether the signed-in person's role allows `$what` (`site`, `articles.all`, `media.upload`,
-  `comments.all` ...; the full list is `CAN` in `src/Security/Roles.php`). Anyone can sign up, so check before doing
-  anything only staff should; for your own "moderator" idea, keep a list of user ids in your database or settings.
+- `$api->Can($what)`: whether the signed-in person's role allows `$what`: a section (`site`, `plugins` …), a
+  `kind.action` from the roles grid (`comments.update`, `people.ban`, `reports.update`, `pages.delete` …) or an older
+  name (`articles.all`, `media.upload`, `comments.all`); the lists are `MATRIX`, `POWERS` and `CAN` in
+  `src/Security/Roles.php`. Roles are the owner's to change (People → Roles), so ask about the power you need (a forum
+  plugin's moderators: `comments.update` or `reports.update`) rather than a role's name. Anyone can sign up, so check
+  before doing anything only staff should.
 
 A profile is `id`, `name`, `slug`, `role` and `roleLabel`, `staff` (has any role), `banned`, `bio`, `website`,
 `avatar` (a URL or null), `initials` (for a placeholder), `joined` (UTC) and `authorPage` (a URL for authors and up,

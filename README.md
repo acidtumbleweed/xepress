@@ -26,9 +26,10 @@ serves them as a clean, responsive blog.
 - A **site menu** you arrange: Home, pages, categories and links, dragged into order, with one level of sub-menus
   (themes show them as drop-downs).
 - **People**: anyone can make an account (when sign-up is open; Admin → Settings), and admins give them a role:
-  *owner* · *admin* · *editor* (every article, page, file, the menu, categories) · *author* (publishes and uploads,
-  manages their own) · *contributor* (writes drafts and sends them for review) · none (a *member*: their own profile,
-  and comments). Admins can also make accounts for people, set passwords, hand the site over, and **ban** someone
+  *owner* · *admin* · *editor* (every article, page, file, the menu, categories) · *moderator* (comments, reports,
+  bans) · *author* (publishes and uploads, manages their own) · *contributor* (writes drafts and sends them for review)
+  · none (a *member*: their own profile, and comments). The owner changes what each role may do (create/see/change/
+  delete per kind of thing: none, their own or everyone's) and adds roles of their own in People → Roles. Admins can also make accounts for people, set passwords, hand the site over, and **ban** someone
   for a day, a week, 30 days, a year or for good, with a reason they're shown (their email stays taken, so they can't
   just join again). Every admin route is checked against the role (`src/Security/Roles.php`), and sign-in and sign-up
   are rate-limited.
