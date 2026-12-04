@@ -1,0 +1,448 @@
+{
+    "format": "xepress-content",
+    "version": 1,
+    "title": "The phpxe guide",
+    "summary": "A complete guide to phpxe, the template compiler for PHP, in eight parts (category “phpxe”), with a front page, a Get it page and a menu.",
+    "site": {
+        "title": "phpxe",
+        "tagline": "Templates that compile to PHP",
+        "per_page": 8,
+        "front_page": "phpxe-home"
+    },
+    "theme": {
+        "active": "default",
+        "layout": {
+            "menu": [
+                {
+                    "type": "menu",
+                    "style": "inline"
+                }
+            ],
+            "sidebar": [
+                {
+                    "type": "categories",
+                    "title": "The guide",
+                    "counts": true,
+                    "empty": false,
+                    "show": "everywhere"
+                }
+            ],
+            "footer": [
+                {
+                    "type": "text",
+                    "body": "<p>phpxe · templates that compile to PHP · MIT licensed</p>"
+                }
+            ]
+        }
+    },
+    "categories": [
+        {
+            "slug": "phpxe",
+            "name": "The phpxe guide",
+            "description": "The complete guide to phpxe, the template compiler for PHP: installing it, the template language, components, the compiler, the runtime, plugins, running sites, and how it works inside. Read it in order, or jump to a chapter.",
+            "sort": "oldest",
+            "position": 0
+        },
+        {
+            "slug": "phpxe-start",
+            "name": "Getting started",
+            "description": "What phpxe is, installing it, a first page, and how a project fits together.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 1
+        },
+        {
+            "slug": "phpxe-language",
+            "name": "The template language",
+            "description": "Values, escaping, conditions, loops, and what phpxe adds to attributes.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 2
+        },
+        {
+            "slug": "phpxe-components",
+            "name": "Components",
+            "description": "Templates you use as tags: attributes, children and slots, passing attributes through, scope, and PHP classes.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 3
+        },
+        {
+            "slug": "phpxe-compiler",
+            "name": "The compiler",
+            "description": "Compiling in memory and building a site, phpxe.json, output formats, custom elements and inputs, and the parser.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 4
+        },
+        {
+            "slug": "phpxe-runtime",
+            "name": "The runtime",
+            "description": "Loading and rendering compiled pages, how values behave, runtime errors, and performance.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 5
+        },
+        {
+            "slug": "phpxe-plugins",
+            "name": "Plugins",
+            "description": "Using plugins, the Bulma components, and writing a plugin of your own.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 6
+        },
+        {
+            "slug": "phpxe-production",
+            "name": "Sites in production",
+            "description": "Deploying, the example blog, recipes for common needs, and testing templates.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 7
+        },
+        {
+            "slug": "phpxe-inside",
+            "name": "Inside phpxe",
+            "description": "How phpxe works inside, where it came from and what's planned, and the quick reference.",
+            "parent": "phpxe",
+            "sort": "oldest",
+            "position": 8
+        }
+    ],
+    "pages": [
+        {
+            "slug": "phpxe-home",
+            "title": "phpxe",
+            "file": "pages/phpxe-home.md",
+            "description": "Templates that compile to PHP: fast, safe by default, built from components.",
+            "front": true
+        },
+        {
+            "slug": "get-phpxe",
+            "title": "Get phpxe",
+            "file": "pages/get-phpxe.md",
+            "description": "What you need, and the commands that install it."
+        }
+    ],
+    "articles": [
+        {
+            "slug": "what-is-phpxe",
+            "title": "What is phpxe?",
+            "category": "phpxe-start",
+            "file": "articles/01-what-is-phpxe.md",
+            "excerpt": "A template compiler for PHP: write HTML with values, conditions, loops and your own tags, and get plain PHP code that runs at close to hand-written speed.",
+            "published_at": "2026-12-01 08:00"
+        },
+        {
+            "slug": "installing-phpxe",
+            "title": "Installing phpxe",
+            "category": "phpxe-start",
+            "file": "articles/02-installing-phpxe.md",
+            "excerpt": "PHP 8.2, Composer and one repository: adding phpxe to a project, keeping the compiler off production, and trying the examples.",
+            "published_at": "2026-12-01 08:10"
+        },
+        {
+            "slug": "your-first-phpxe-page",
+            "title": "Your first phpxe page",
+            "category": "phpxe-start",
+            "file": "articles/03-your-first-phpxe-page.md",
+            "excerpt": "From nothing to a rendered page twice: in three lines of PHP, then as a small site with a layout component and a build folder.",
+            "published_at": "2026-12-01 08:20"
+        },
+        {
+            "slug": "a-phpxe-project-from-top-to-bottom",
+            "title": "A phpxe project from top to bottom",
+            "category": "phpxe-start",
+            "file": "articles/04-a-phpxe-project-from-top-to-bottom.md",
+            "excerpt": "Every folder of a project, what's compile time and what's runtime, and what a request actually does.",
+            "published_at": "2026-12-01 08:30"
+        },
+        {
+            "slug": "phpxe-variables-and-indexing",
+            "title": "Variables, indexing and optional values",
+            "category": "phpxe-language",
+            "file": "articles/05-phpxe-variables-and-indexing.md",
+            "excerpt": "Printing values, looking inside arrays and objects, the ? for values that may be missing, globals, and braces that aren't variables.",
+            "published_at": "2026-12-01 08:40"
+        },
+        {
+            "slug": "phpxe-escaping-and-trusted-html",
+            "title": "Escaping and trusted HTML",
+            "category": "phpxe-language",
+            "file": "articles/06-phpxe-escaping-and-trusted-html.md",
+            "excerpt": "Every value is escaped and templates can't contain PHP. What escaping covers, what it doesn't, and how to print markup on purpose.",
+            "published_at": "2026-12-01 08:50"
+        },
+        {
+            "slug": "phpxe-conditions",
+            "title": "Conditions",
+            "category": "phpxe-language",
+            "file": "articles/07-phpxe-conditions.md",
+            "excerpt": "if, elseif, else and not; what counts as true; and comparing values with eq, gt, gte, lt and lte.",
+            "published_at": "2026-12-01 09:00"
+        },
+        {
+            "slug": "phpxe-loops",
+            "title": "Loops",
+            "category": "phpxe-language",
+            "file": "articles/08-phpxe-loops.md",
+            "excerpt": "foreach over lists and maps, keys, an else for empty lists, and is_first, is_last and is_at.",
+            "published_at": "2026-12-01 09:10"
+        },
+        {
+            "slug": "phpxe-attributes-classes-and-spreads",
+            "title": "Attributes, classes and spreads",
+            "category": "phpxe-language",
+            "file": "articles/09-phpxe-attributes-classes-and-spreads.md",
+            "excerpt": "Values in attributes, conditional classes with class:name, and spreading a map as attributes with {...name}.",
+            "published_at": "2026-12-01 09:20"
+        },
+        {
+            "slug": "phpxe-template-components",
+            "title": "Template components",
+            "category": "phpxe-components",
+            "file": "articles/10-phpxe-template-components.md",
+            "excerpt": "A component is an HTML file used as a tag: naming, attributes as typed variables, components inside components, embedded or exported.",
+            "published_at": "2026-12-01 09:30"
+        },
+        {
+            "slug": "phpxe-children-and-slots",
+            "title": "Children and slots",
+            "category": "phpxe-components",
+            "file": "articles/11-phpxe-children-and-slots.md",
+            "excerpt": "Wrapping content with children, named slots for layouts, and reaching further out with level.",
+            "published_at": "2026-12-01 09:40"
+        },
+        {
+            "slug": "phpxe-passing-attributes-through",
+            "title": "Passing attributes through",
+            "category": "phpxe-components",
+            "file": "articles/12-phpxe-passing-attributes-through.md",
+            "excerpt": "{...rest} writes every attribute the template doesn't use; {...attributes} and {attributes[x]} give you all of them.",
+            "published_at": "2026-12-01 09:50"
+        },
+        {
+            "slug": "phpxe-scope",
+            "title": "Scope",
+            "category": "phpxe-components",
+            "file": "articles/13-phpxe-scope.md",
+            "excerpt": "Which variables a template can see: globals, attributes and loops, and why a component never sees its caller's loop variables.",
+            "published_at": "2026-12-01 10:00"
+        },
+        {
+            "slug": "phpxe-component-classes",
+            "title": "Component classes",
+            "category": "phpxe-components",
+            "file": "articles/14-phpxe-component-classes.md",
+            "excerpt": "Logic in PHP behind a component: Process(), reading attributes, consumed attributes, services, and templates carried by the class.",
+            "published_at": "2026-12-01 10:10"
+        },
+        {
+            "slug": "phpxe-compiling-in-memory",
+            "title": "Compiling in memory",
+            "category": "phpxe-compiler",
+            "file": "articles/15-phpxe-compiling-in-memory.md",
+            "excerpt": "Compile and render templates from PHP, with components, a configuration built in code, and the errors you can expect.",
+            "published_at": "2026-12-01 10:20"
+        },
+        {
+            "slug": "phpxe-building-a-site",
+            "title": "Building a site",
+            "category": "phpxe-compiler",
+            "file": "articles/16-phpxe-building-a-site.md",
+            "excerpt": "The phpxe build command: its options, what it writes, things to know, and building from PHP.",
+            "published_at": "2026-12-01 10:30"
+        },
+        {
+            "slug": "phpxe-json-reference",
+            "title": "The phpxe.json reference",
+            "category": "phpxe-compiler",
+            "file": "articles/17-phpxe-json-reference.md",
+            "excerpt": "Every key the compiler reads, for sites and for plugins.",
+            "published_at": "2026-12-01 10:40"
+        },
+        {
+            "slug": "phpxe-output-formats",
+            "title": "Output formats",
+            "category": "phpxe-compiler",
+            "file": "articles/18-phpxe-output-formats.md",
+            "excerpt": "native, php and pxe: generated code, the instruction graph, or a serialized file, and which to choose.",
+            "published_at": "2026-12-01 10:50"
+        },
+        {
+            "slug": "phpxe-custom-elements",
+            "title": "Custom elements",
+            "category": "phpxe-compiler",
+            "file": "articles/19-phpxe-custom-elements.md",
+            "excerpt": "Patterns: elements of your own that compile into instructions, with or without content.",
+            "published_at": "2026-12-01 11:00"
+        },
+        {
+            "slug": "phpxe-custom-inputs",
+            "title": "Custom inputs",
+            "category": "phpxe-compiler",
+            "file": "articles/20-phpxe-custom-inputs.md",
+            "excerpt": "New value syntax with its own delimiters, such as [nav.home] for translations, and where it works.",
+            "published_at": "2026-12-01 11:10"
+        },
+        {
+            "slug": "phpxe-the-parser",
+            "title": "The parser",
+            "category": "phpxe-compiler",
+            "file": "articles/21-phpxe-the-parser.md",
+            "excerpt": "phpxe's parser on its own: nodes, positions, errors and options, for linters, editors and migrations.",
+            "published_at": "2026-12-01 11:20"
+        },
+        {
+            "slug": "phpxe-loading-and-rendering",
+            "title": "Loading and rendering",
+            "category": "phpxe-runtime",
+            "file": "articles/22-phpxe-loading-and-rendering.md",
+            "excerpt": "The AssemblyLoader, contexts, Render or Execute, and a complete front controller.",
+            "published_at": "2026-12-01 11:30"
+        },
+        {
+            "slug": "phpxe-values-and-types",
+            "title": "Values and types",
+            "category": "phpxe-runtime",
+            "file": "articles/23-phpxe-values-and-types.md",
+            "excerpt": "How strings, numbers, booleans, null, arrays and objects print, test, loop and index.",
+            "published_at": "2026-12-01 11:40"
+        },
+        {
+            "slug": "phpxe-runtime-errors",
+            "title": "Runtime errors",
+            "category": "phpxe-runtime",
+            "file": "articles/24-phpxe-runtime-errors.md",
+            "excerpt": "Every error a page can raise while it runs, what it means, and how to handle errors in production.",
+            "published_at": "2026-12-01 11:50"
+        },
+        {
+            "slug": "phpxe-performance-and-caching",
+            "title": "Performance and caching",
+            "category": "phpxe-runtime",
+            "file": "articles/25-phpxe-performance-and-caching.md",
+            "excerpt": "Benchmarks against Twig, Blade, Latte and Smarty, why phpxe is fast, where to keep compiled pages, and the settings that matter.",
+            "published_at": "2026-12-01 12:00"
+        },
+        {
+            "slug": "phpxe-using-plugins",
+            "title": "Using plugins",
+            "category": "phpxe-plugins",
+            "file": "articles/26-phpxe-using-plugins.md",
+            "excerpt": "Installing plugins with Composer, why they're dev dependencies, choosing them, prefixes, assets and overriding a component.",
+            "published_at": "2026-12-01 12:10"
+        },
+        {
+            "slug": "phpxe-bulma-components",
+            "title": "The Bulma components",
+            "category": "phpxe-plugins",
+            "file": "articles/27-phpxe-bulma-components.md",
+            "excerpt": "The phpxe-bulma plugin: 32 Bulma components, their modifiers and attributes, with examples.",
+            "published_at": "2026-12-01 12:20"
+        },
+        {
+            "slug": "phpxe-writing-a-plugin",
+            "title": "Writing a plugin",
+            "category": "phpxe-plugins",
+            "file": "articles/28-phpxe-writing-a-plugin.md",
+            "excerpt": "A plugin from scratch: composer.json, phpxe.json, components, a shared class, a service, assets and tests.",
+            "published_at": "2026-12-01 12:30"
+        },
+        {
+            "slug": "phpxe-deploying-a-site",
+            "title": "Deploying a phpxe site",
+            "category": "phpxe-production",
+            "file": "articles/29-phpxe-deploying-a-site.md",
+            "excerpt": "What goes to the server, three ways to get it there, opcache, Apache and nginx, and a checklist.",
+            "published_at": "2026-12-01 12:40"
+        },
+        {
+            "slug": "phpxe-the-example-blog",
+            "title": "The example blog",
+            "category": "phpxe-production",
+            "file": "articles/30-phpxe-the-example-blog.md",
+            "excerpt": "A tour of the complete blog in the phpxe repository, and the patterns worth copying from it.",
+            "published_at": "2026-12-01 12:50"
+        },
+        {
+            "slug": "phpxe-recipes",
+            "title": "Recipes",
+            "category": "phpxe-production",
+            "file": "articles/31-phpxe-recipes.md",
+            "excerpt": "Short answers for common needs: rebuilding while you work, titles, menus, forms, trees, dates, Markdown, JavaScript data, emails and caching.",
+            "published_at": "2026-12-01 13:00"
+        },
+        {
+            "slug": "phpxe-testing-templates",
+            "title": "Testing templates",
+            "category": "phpxe-production",
+            "file": "articles/32-phpxe-testing-templates.md",
+            "excerpt": "Compile and render in tests, what to check, both execution modes, and testing the build.",
+            "published_at": "2026-12-01 13:10"
+        },
+        {
+            "slug": "how-phpxe-works-inside",
+            "title": "How phpxe works inside",
+            "category": "phpxe-inside",
+            "file": "articles/33-how-phpxe-works-inside.md",
+            "excerpt": "Parsing, compiling, assemblies, exporting and running, and why each part is built the way it is.",
+            "published_at": "2026-12-01 13:20"
+        },
+        {
+            "slug": "phpxe-from-jetson",
+            "title": "From Jetson to phpxe",
+            "category": "phpxe-inside",
+            "file": "articles/34-phpxe-from-jetson.md",
+            "excerpt": "Where phpxe came from, what changed on the way, and what's still planned.",
+            "published_at": "2026-12-01 13:30"
+        },
+        {
+            "slug": "phpxe-quick-reference",
+            "title": "The phpxe quick reference",
+            "category": "phpxe-inside",
+            "file": "articles/35-phpxe-quick-reference.md",
+            "excerpt": "Everything in phpxe on one page, with links to the chapters.",
+            "published_at": "2026-12-01 13:40"
+        }
+    ],
+    "menu": [
+        {
+            "home": true,
+            "label": "Home"
+        },
+        {
+            "category": "phpxe",
+            "label": "The guide",
+            "children": [
+                {
+                    "category": "phpxe-start"
+                },
+                {
+                    "category": "phpxe-language"
+                },
+                {
+                    "category": "phpxe-components"
+                },
+                {
+                    "category": "phpxe-compiler"
+                },
+                {
+                    "category": "phpxe-runtime"
+                },
+                {
+                    "category": "phpxe-plugins"
+                },
+                {
+                    "category": "phpxe-production"
+                },
+                {
+                    "category": "phpxe-inside"
+                }
+            ]
+        },
+        {
+            "page": "get-phpxe",
+            "label": "Get it"
+        }
+    ]
+}

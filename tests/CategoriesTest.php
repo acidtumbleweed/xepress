@@ -207,6 +207,25 @@ final class CategoriesTest extends TestCase
             (string)$db->Value("SELECT body_html FROM articles WHERE slug = 'what-is-xepress'"));
     }
 
+    /** The phpxe guide as a whole site: its front page, menu, chapters, and the phpxe markup shown in them as code. */
+    public function testThePhpxeGuide(): void
+    {
+        $this->Install();
+        $report = $this->Importer()->Apply(ContentPackage::Open(dirname(__DIR__) . '/content/phpxe-guide'), [], null);
+        $this->assertTrue($report['applied'], implode(' ', $report['errors']));
+        $this->assertSame([], $report['warnings']);
+        $db = $this->Database();
+        $this->assertSame(35, (int)$db->Value("SELECT COUNT(*) FROM articles a JOIN categories c ON c.id = a.category_id WHERE c.parent_id IS NOT NULL"));
+
+        $this->Boot();
+        $this->assertStringContainsString('Templates that compile to PHP', $this->Get('/')->body);
+        $page = $this->Get('/article/phpxe-conditions')->body;
+        $this->assertStringContainsString('<table>', $page);
+        $this->assertStringContainsString('&lt;if cond&#61;&#34;{user}&#34;&gt;', $page, 'phpxe tags are shown, not run or stripped');
+        $this->assertStringContainsString('href="/site/article/phpxe-loops"', $page);
+        $this->assertStringContainsString('phpxe-start', $this->Get('/category/phpxe')->body);
+    }
+
     /** A site updated to this version but not visited yet: the command line brings the database up to date first. */
     public function testImportingFromTheCommandLineBeforeTheUpgrade(): void
     {

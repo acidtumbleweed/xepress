@@ -1,0 +1,105 @@
+Everything in phpxe on one page. Each line links to the chapter that explains it.
+
+## Values
+
+| Write | Means | Chapter |
+|---|---|---|
+| `{name}` | a variable, escaped | [Variables](article:phpxe-variables-and-indexing) |
+| `{a[b][0]}` | an index: array key, `ArrayAccess`, or property | [Variables](article:phpxe-variables-and-indexing) |
+| `{name?}` | optional: nothing when missing | [Variables](article:phpxe-variables-and-indexing) |
+| `&#123;name}` | a literal `{name}` | [Variables](article:phpxe-variables-and-indexing) |
+| `HtmlVariable` (PHP) | trusted markup, not escaped | [Escaping](article:phpxe-escaping-and-trusted-html) |
+
+## Control
+
+| Write | Means | Chapter |
+|---|---|---|
+| `<if cond="{a}">…</if>` | when `a` is truthy | [Conditions](article:phpxe-conditions) |
+| `<if not cond="{a}">` | when it isn't | [Conditions](article:phpxe-conditions) |
+| `eq="x"`, `gt`, `gte`, `lt`, `lte` | one comparison, with text or `{b}` | [Conditions](article:phpxe-conditions) |
+| `<elseif cond="{b}" />`, `<else />` | other branches | [Conditions](article:phpxe-conditions) |
+| `<foreach collection="{xs}" as="x" key="k">…</foreach>` | a loop | [Loops](article:phpxe-loops) |
+| `<else />` inside `<foreach>` | when the list is empty | [Loops](article:phpxe-loops) |
+| `<is_first>`, `<is_last>`, `<is_at index="2">`, with `not` | by position in the loop | [Loops](article:phpxe-loops) |
+
+## Attributes
+
+| Write | Means | Chapter |
+|---|---|---|
+| `class:active="{a}"` | add a class when true; also `not {a}`, `{a} eq {b}`, `{n} gt 3` | [Attributes](article:phpxe-attributes-classes-and-spreads) |
+| `{...map}` | every entry as an attribute (true = bare, false/null left out) | [Attributes](article:phpxe-attributes-classes-and-spreads) |
+
+## Components
+
+| Write | Means | Chapter |
+|---|---|---|
+| `components/post-card.html` | the component `<post-card>` | [Template components](article:phpxe-template-components) |
+| `<post-card post="{p}" />` | attributes become variables, keeping their type | [Template components](article:phpxe-template-components) |
+| `<children />` | the caller's content | [Children and slots](article:phpxe-children-and-slots) |
+| `<children slot="head" />` / `<slot name="head">…</slot>` | named content | [Children and slots](article:phpxe-children-and-slots) |
+| `<children level="1" />` | one component further out | [Children and slots](article:phpxe-children-and-slots) |
+| `{...rest}` | attributes the template doesn't use | [Passing attributes through](article:phpxe-passing-attributes-through) |
+| `{...attributes}`, `{attributes[x]}` | all attributes / one | [Passing attributes through](article:phpxe-passing-attributes-through) |
+
+Scope: a component sees its attributes, its own loops and the globals; children see the caller's variables. [Scope](article:phpxe-scope).
+
+## Component classes
+
+```php
+class Avatar extends Component implements IConsumesAttributes
+{
+    public static function ConsumedAttributes(): array { return ['email']; }
+
+    public function Process(Context $ctx, IComponentAttributes $attributes): bool
+    {
+        $email = $attributes->GetAttribute($ctx, 'email');    // IVariable or null
+        if ($email === null) return false;                   // render nothing
+        $ctx->Set('url', '…');                               // a variable for the template
+        return true;
+    }
+}
+```
+
+Template: `"template"` in `phpxe.json`, `#[Template('file.html')]`, or `ICompilerComponent::Template()`. Services: `$ctx->Service('name')`. [Component classes](article:phpxe-component-classes).
+
+## Compiling
+
+```bash
+vendor/bin/phpxe build pages build [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php]
+```
+
+```php
+$compiler = new Compiler(CompilerConfiguration::FromFile('phpxe.json'));
+$assembly = $compiler->Compile($source, 'name.html');
+echo $assembly->CreateContext($compiler->Loader())->Set('x', 1)->Render();
+$compiler->Build('pages', 'build');                          // what the command does
+NativeExporter::Load($assembly);                              // run as generated code
+```
+
+[Compiling in memory](article:phpxe-compiling-in-memory) · [Building a site](article:phpxe-building-a-site) · [Output formats](article:phpxe-output-formats)
+
+## phpxe.json
+
+`componentDirectory`, `embedComponents`, `components`, `patterns`, `inputs`, `services`, `runtime`, `plugins`, `vendorDirectory`, `pluginDirectories`, `publicDirectory`; for plugins also `name`, `prefix`, `componentClass`, `assets`. [The reference](article:phpxe-json-reference).
+
+## Rendering
+
+```php
+$loader = new AssemblyLoader(__DIR__ . '/../build');         // pxe: new AssemblyLoader($dir, new SerializedImporter(), 'site:')
+echo $loader->Context('blog/post')->Set('post', $post)->Render();   // or ->Execute() to stream
+```
+
+[Loading and rendering](article:phpxe-loading-and-rendering) · [Values and types](article:phpxe-values-and-types) · [Runtime errors](article:phpxe-runtime-errors)
+
+## Truthiness
+
+False: `false`, `''`, `0`, `0.0`, `null`, `[]`, an empty `Countable`, anything missing. Everything else is true, including `'0'`.
+
+## Extending
+
+| Extend with | Interface | Chapter |
+|---|---|---|
+| a new element | `IPattern` → an `IInstruction` | [Custom elements](article:phpxe-custom-elements) |
+| a new value syntax | `IInputFactory` → an `IInput` | [Custom inputs](article:phpxe-custom-inputs) |
+| a package of components | a `phpxe-plugin` | [Writing a plugin](article:phpxe-writing-a-plugin) |
+| tools that read templates | `Parser` | [The parser](article:phpxe-the-parser) |
