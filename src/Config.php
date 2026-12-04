@@ -7,7 +7,7 @@ namespace Xepress;
  */
 final class Config
 {
-    public const VERSION = '0.1.5';
+    public const VERSION = '0.2.0';
 
     /**
      * @param ?string $siteRoot A sub-site's folder (sub/<name>: its own storage/, uploads/ and build/), null = the main site.
