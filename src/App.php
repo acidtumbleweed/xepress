@@ -330,6 +330,8 @@ final class App
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
         $pluginAdmin->makeApi = \Closure::fromCallable($makePluginApi);
+        $pluginAdmin->market = new \Xepress\Plugin\Marketplace($settings,
+            new \Xepress\Plugin\Http($this->config->storage . '/cache/http', 'xepress/' . Config::VERSION . ' (plugins)'), $this->config->storage);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -455,6 +457,9 @@ final class App
             ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
             ->Get('/admin/plugins', fn() => $pluginAdmin->Index($request))
             ->Post('/admin/plugins/upload', fn() => $pluginAdmin->Upload($request))
+            ->Get('/admin/plugins/browse', fn() => $pluginAdmin->Browse($request))
+            ->Post('/admin/plugins/browse/install', fn() => $pluginAdmin->MarketInstall($request))
+            ->Post('/admin/plugins/sources', fn() => $pluginAdmin->Sources($request))
             // The editors ask every few minutes while open: keeps the sign-in alive, and tells them if it's gone.
             ->Get('/admin/ping', fn() => Response::Json(['ok' => $auth->User() !== null]))
             ->Post('/admin/components/preview', fn() => $pluginAdmin->Preview($request, $siteTheme->Components($siteTheme->Active(), $request)))

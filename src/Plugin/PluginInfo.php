@@ -17,7 +17,7 @@ namespace Xepress\Plugin;
 final class PluginInfo
 {
     /** Folder names xepress keeps for its own admin addresses (/admin/plugins/<slug>). */
-    public const RESERVED = ['themes', 'upload', 'safe-mode', 'theme'];
+    public const RESERVED = ['themes', 'upload', 'safe-mode', 'theme', 'browse', 'sources'];
 
     private function __construct(
         public readonly string $slug,
@@ -31,6 +31,8 @@ final class PluginInfo
         public readonly string $main,
         /** @var array<string, string> namespace prefix => absolute folder */
         public readonly array $autoload,
+        /** @var array<string, string> what it needs to run: key of Requires::KEYS => version range */
+        public readonly array $requires = [],
     ) {}
 
     /** @throws PluginException */
@@ -61,7 +63,13 @@ final class PluginInfo
         }
 
         return new self($slug, $directory, $bundled, $name, $text('version', 20, '1.0.0'), $text('author', 80),
-            $text('homepage', 200), $text('description', 500), $main, $autoload);
+            $text('homepage', 200), $text('description', 500), $main, $autoload, Requires::Parse($data['requires'] ?? null, $slug));
+    }
+
+    /** Why it can't run on this site (an older xepress or PHP than it needs): sentences, empty = it can. */
+    public function Problems(?array $running = null): array
+    {
+        return Requires::Problems($this->requires, $running);
     }
 
     public function HasComponents(): bool

@@ -35,9 +35,25 @@ my-plugin/                 the folder name is the plugin's id (lower-case letter
     "homepage": "https://example.com",
     "description": "What it does, in a sentence or two.",
     "main": "Vendor\\MyPlugin\\MyPlugin",
-    "autoload": { "Vendor\\MyPlugin\\": "src/" }
+    "autoload": { "Vendor\\MyPlugin\\": "src/" },
+    "requires": { "xepress": ">=0.3.0", "php": ">=8.2" }
 }
 ```
+
+**`version`** is the plugin's own version (`1.2.0`; a suffix like `1.3.0-beta` marks a test version). **`requires`**
+says what it needs to run: xepress and PHP versions, each a range. A site that doesn't fit refuses to install or
+switch it on, saying why, and if a site stops fitting (an older PHP, a major xepress update) the plugin is switched
+off with the reason instead of failing. Say what you test against: it saves owners from errors you already know of.
+
+| Range | Means |
+|---|---|
+| `>=0.3.0` (or just `0.3`) | this or newer |
+| `>0.2.0`, `<1.0`, `<=1.4`, `=0.3.1` | newer than, older than, up to, exactly |
+| `^0.3` / `^1.2` | 0.3.x only / 1.2 or newer below 2.0 |
+| `>=0.3 <1.0` | both (a comma works too) |
+| `^1.0 \|\| ^2.0` | either |
+
+Versions compare number by number (`0.3` = `0.3.0`); `0.3.0-beta` comes before `0.3.0`.
 
 ```php
 <?php
@@ -56,8 +72,64 @@ final class MyPlugin implements Plugin
 }
 ```
 
-Owners install a plugin as a `.zip` (the folder, or its contents) in **Admin → Plugins**, then switch it on. Plugins
-that ship with xepress live in `plugins/`; installed ones in `storage/plugins/`.
+Owners install a plugin as a `.zip` (the folder, or its contents) in **Admin → Plugins**, or from a marketplace in
+**Admin → Plugins → Find plugins** (below), then switch it on. Plugins that ship with xepress live in `plugins/`;
+installed ones in `storage/plugins/`.
+
+## Marketplaces
+
+Anyone can host a marketplace: a list of plugins at an https:// address. Owners add the marketplaces they trust in
+**Admin → Plugins → Find plugins** (up to 20), search them, and install a plugin or update it in one click. The
+Plugins page says when a newer version is out (from what the marketplaces said last time; they're asked again every
+few hours, or with *Check again*).
+
+- **What's offered**: each plugin's newest **stable** version that runs on that site (its `requires`). Test versions
+  (`"stable": false`, or a version with a suffix) aren't offered. When the newest needs a newer xepress or PHP, the
+  page says so and offers the newest one that fits.
+- **Safety**: the download must match the `sha256` the list gives, must be the plugin the listing names, and is then
+  installed exactly like an uploaded .zip: the same file checks, the owner's password, the admin log
+  (`plugin.install`; adding and removing marketplaces is `plugin.source`). A marketplace can't push anything: nothing
+  is installed or updated until the owner clicks. Only add marketplaces you trust; they offer code that runs on your
+  server.
+
+### Hosting one
+
+Put your plugin .zips in a folder and run
+
+```bash
+php bin/xepress plugin market path/to/folder --name="Acme plugins"
+```
+
+It writes `plugins.json` there: every zip's name, version, `requires` and sha256. Upload the folder anywhere that
+serves https (GitHub Pages, a release's files, any web host) and give people the address of its `plugins.json`. For a
+new version, add its .zip and run it again: what you wrote by hand in `plugins.json` (notes, `"stable": false`,
+`homepage`) stays. The format, if you'd rather write it yourself:
+
+```json
+{
+    "xepress-plugins": 1,
+    "name": "Acme plugins",
+    "homepage": "https://acme.example/plugins/",
+    "plugins": [
+        {
+            "slug": "boards",
+            "name": "Boards",
+            "description": "A forum.",
+            "author": "Acme",
+            "homepage": "https://github.com/acme/boards",
+            "versions": [
+                { "version": "1.1.0", "stable": true, "requires": { "xepress": ">=0.3.0" },
+                  "download": "boards-1.1.0.zip", "sha256": "…64 hex digits…",
+                  "released": "2026-12-01", "notes": "What's new, in a sentence." }
+            ]
+        }
+    ]
+}
+```
+
+`download` is an https:// address, or a path next to the list (`boards-1.1.0.zip`) or from its site's root
+(`/files/boards-1.1.0.zip`). Listings that are incomplete (no name, a slug that isn't lower-case letters, digits and
+dashes, no version with a download and a sha256) are left out, and the page counts them.
 
 ## What `$api` offers
 
@@ -361,4 +433,4 @@ querying the users table) won't be listed in a plugin directory.
 ## Plans
 
 - Email from plugins (to a user id; xepress sends it, respecting each person's choices).
-- A shared directory to find plugins and themes, with authors' signatures.
+- Marketplaces: signed lists (authors' keys), an official marketplace, themes in them too.

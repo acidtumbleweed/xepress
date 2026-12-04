@@ -22,6 +22,27 @@
                         </p>
                         <p class="is-size-7">{plugin[description]}</p>
                         <if cond="{plugin[components]}"><p class="is-size-7 mt-1"><strong>Components:</strong> {plugin[components]}</p></if>
+                        <if cond="{plugin[requires]}"><p class="is-size-7 mt-1"><strong>Needs:</strong> {plugin[requires]}</p></if>
+                        <if cond="{plugin[problems]}"><p class="is-size-7 mt-2 xp-danger-text"><strong>Can't run on this site:</strong> {plugin[problems]}</p></if>
+                        <if cond="{plugin[update]}">
+                            <div class="is-size-7 mt-2">
+                                <if cond="{plugin[update][version]}">
+                                    <form method="post" action="{plugin[update][action]}" class="plugin-update">
+                                        <csrf-field />
+                                        <input type="hidden" name="source" value="{plugin[update][source]}">
+                                        <input type="hidden" name="slug" value="{plugin[update][slug]}">
+                                        <input type="hidden" name="version" value="{plugin[update][version]}">
+                                        <input type="hidden" name="back" value="list">
+                                        <strong>{plugin[update][version]} is out</strong> ({plugin[update][sourceName]}).
+                                        <if cond="{allowed}">
+                                            <if cond="{confirmed}"><else /><input class="input is-small" type="password" name="password" placeholder="Your password" autocomplete="current-password" required></if>
+                                            <button class="button is-small is-primary" type="submit" data-busy="Updating…">Update</button>
+                                        </if>
+                                    </form>
+                                </if>
+                                <if cond="{plugin[update][blocked]}"><p class="xp-muted">{plugin[update][latest]} is out too, but can't run here: {plugin[update][blocked]}</p></if>
+                            </div>
+                        </if>
                         <if cond="{plugin[error]}">
                             <div class="notification is-danger is-light is-size-7 mt-2 mb-0"><strong>Switched off because it failed:</strong> {plugin[error]}</div>
                         </if>
@@ -68,6 +89,7 @@
         <div class="column is-4">
             <bulma-box>
                 <bulma-subtitle size="5">Install a plugin</bulma-subtitle>
+                <p class="is-size-7 mb-3">From a marketplace: <a href="{browseUrl}">Find plugins</a>. Or upload a .zip:</p>
                 <if cond="{allowed}"><if cond="{zip}">
                     <form method="post" action="{uploadAction}" enctype="multipart/form-data" data-confirm="">
                         <csrf-field />

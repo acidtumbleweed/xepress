@@ -24,10 +24,12 @@ final class PluginPackage
     public function __construct(private readonly Plugins $plugins) {}
 
     /**
+     * @param ?string $slug From a marketplace: the plugin it's meant to be (a plugin.json without "slug" gets it; one
+     *        with another is refused).
      * @return array{plugin: PluginInfo, replaced: bool, checksum: string, size: int}
      * @throws PluginException
      */
-    public function Install(string $zipFile, bool $replace = false): array
+    public function Install(string $zipFile, bool $replace = false, ?string $slug = null): array
     {
         if (!class_exists(\ZipArchive::class))
             throw new PluginException('This server\'s PHP has no zip support: install php-zip and restart the web server.');
@@ -41,7 +43,11 @@ final class PluginPackage
         {
             [$files, $prefix] = $this->Read($zip);
             $manifest = json_decode((string)$zip->getFromIndex($files['plugin.json']), true);
-            $slug = self::Slug(is_array($manifest) ? $manifest : [], basename(rtrim($prefix, '/')));
+            $manifest = is_array($manifest) ? $manifest : [];
+            $expected = $slug;
+            $slug = self::Slug($expected !== null && !is_string($manifest['slug'] ?? null) ? ['slug' => $expected] + $manifest : $manifest, basename(rtrim($prefix, '/')));
+            if ($expected !== null && $slug !== $expected)
+                throw new PluginException("The download is the plugin \"$slug\", not \"$expected\" as its listing says.");
             if (is_dir($this->plugins->BundledDirectory() . "/$slug"))
                 throw new PluginException("A plugin that ships with xepress is already called \"$slug\": give yours another name (\"slug\" in plugin.json).");
             $root = $this->plugins->InstalledDirectory();
@@ -69,6 +75,8 @@ final class PluginPackage
                 $plugin = PluginInfo::Load($staging, false);   // throws when plugin.json is wrong
                 if ($plugin->main !== '' && $plugin->autoload === [])
                     throw new PluginException('plugin.json names a "main" class but no "autoload" folder to find it in.');
+                if (($problems = $plugin->Problems()) !== [])
+                    throw new PluginException("$plugin->name $plugin->version can't run on this site. " . implode(' ', $problems));
             }
             catch (\Throwable $e)
             {
@@ -157,7 +165,7 @@ final class PluginPackage
         return null;
     }
 
-    private static function Slug(array $manifest, string $folder): string
+    public static function Slug(array $manifest, string $folder): string
     {
         foreach ([$manifest['slug'] ?? null, $folder, $manifest['name'] ?? null] as $candidate)
         {

@@ -28,7 +28,7 @@ final class Http
         private readonly string $userAgent,
     ) {}
 
-    /** @param array{headers?: array<string, string>, cache?: int, timeout?: int, follow?: bool} $options follow: false = return a redirect as it is (its location in headers) */
+    /** @param array{headers?: array<string, string>, cache?: int, timeout?: int, follow?: bool, max?: int} $options follow: false = return a redirect as it is (its location in headers); max: the most bytes kept (default MAX_BODY) */
     public function Get(string $url, array $options = []): array
     {
         return $this->Cached('GET', $url, null, $options['headers'] ?? [], $options);
@@ -61,7 +61,7 @@ final class Http
             if (is_array($cached) && $age < (($cached['status'] ?? 0) === 404 ? min($ttl, self::NOT_FOUND_CACHE) : $ttl))
                 return ['cached' => true] + $cached;
         }
-        $result = $this->Send($method, $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT), (bool)($options['follow'] ?? true));
+        $result = $this->Send($method, $url, $headers, $body, (int)($options['timeout'] ?? self::TIMEOUT), (bool)($options['follow'] ?? true), (int)($options['max'] ?? self::MAX_BODY));
         if ($ttl > 0 && ($result['ok'] || $result['status'] === 404))
         {
             if (!is_dir($this->cacheDirectory))
@@ -71,7 +71,7 @@ final class Http
         return $result;
     }
 
-    private function Send(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
+    private function Send(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true, int $max = self::MAX_BODY): array
     {
         if (!preg_match('#^https?://[^/\s]+#i', $url))
             return self::Result(0, '', [], 'Only http:// and https:// addresses can be fetched.');
@@ -82,9 +82,9 @@ final class Http
             if (self::$transport !== null)
             {
                 $answer = (self::$transport)($method, $url, $headers, $body, $follow);
-                return self::Result((int)$answer['status'], (string)$answer['body'], $answer['headers'] ?? []);
+                return self::Result((int)$answer['status'], substr((string)$answer['body'], 0, $max), $answer['headers'] ?? []);
             }
-            return function_exists('curl_init') ? $this->Curl($method, $url, $headers, $body, $timeout, $follow) : $this->Stream($method, $url, $headers, $body, $timeout, $follow);
+            return function_exists('curl_init') ? $this->Curl($method, $url, $headers, $body, $timeout, $follow, $max) : $this->Stream($method, $url, $headers, $body, $timeout, $follow, $max);
         }
         catch (\Throwable $e)
         {
@@ -92,7 +92,7 @@ final class Http
         }
     }
 
-    private function Curl(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
+    private function Curl(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true, int $max = self::MAX_BODY): array
     {
         $responseHeaders = [];
         $curl = curl_init($url);
@@ -121,16 +121,16 @@ final class Http
         $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $error = $answer === false ? curl_error($curl) : null;
         curl_close($curl);
-        return self::Result($status, $answer === false ? '' : substr((string)$answer, 0, self::MAX_BODY), $responseHeaders, $error);
+        return self::Result($status, $answer === false ? '' : substr((string)$answer, 0, $max), $responseHeaders, $error);
     }
 
-    private function Stream(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true): array
+    private function Stream(string $method, string $url, array $headers, ?string $body, int $timeout, bool $follow = true, int $max = self::MAX_BODY): array
     {
         $context = stream_context_create(['http' => [
             'method' => $method, 'header' => implode("\r\n", array_map(fn($k, $v) => "$k: $v", array_keys($headers), $headers)),
             'content' => $body ?? '', 'timeout' => $timeout, 'ignore_errors' => true, 'follow_location' => $follow ? 1 : 0, 'max_redirects' => 5,
         ]]);
-        $answer = @file_get_contents($url, false, $context, 0, self::MAX_BODY);
+        $answer = @file_get_contents($url, false, $context, 0, $max);
         $status = 0;
         $responseHeaders = [];
         foreach ($http_response_header ?? [] as $line)

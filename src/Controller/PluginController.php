@@ -9,6 +9,7 @@ use Xepress\Plugin\Api;
 use Xepress\Plugin\PluginException;
 use Xepress\Plugin\PluginInfo;
 use Xepress\Plugin\PluginPackage;
+use Xepress\Plugin\Requires;
 use Xepress\Plugin\Plugins;
 use Xepress\Plugin\Registry;
 use Xepress\Repository\PluginRepository;
@@ -40,10 +41,14 @@ final class PluginController
         private readonly bool $realUploads = true,
     ) {}
 
+    /** Plugin marketplaces (Find plugins); set by App. */
+    public ?\Xepress\Plugin\Marketplace $market = null;
+
     public static function Tabs(Request $request): array
     {
         return [
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins')],
+            ['text' => 'Find plugins', 'url' => $request->Url('/admin/plugins/browse')],
             ['text' => 'Themes', 'url' => $request->Url('/admin/plugins/themes')],
         ];
     }
@@ -56,6 +61,7 @@ final class PluginController
 
         $rows = [];
         $broken = [];
+        $updates = $this->Updates();
         foreach ($this->plugins->All() as $slug => $plugin)
         {
             if ($plugin instanceof PluginException)
@@ -80,6 +86,9 @@ final class PluginController
                 'error' => $this->plugins->Error($slug),
                 'changed' => $changes === null ? [] : $changes,
                 'php' => $plugin->main !== '',
+                'requires' => Requires::Describe($plugin->requires),
+                'problems' => implode(' ', $plugin->Problems()),
+                'update' => $plugin->bundled ? null : $this->UpdateFor($plugin, $updates[$slug] ?? null, $request),
                 'components' => implode(', ', array_map(fn($c) => $c['icon'] . ' ' . $c['label'], $components)),
                 'hasPage' => isset($this->registry->adminPages[$slug]['']),
                 'hasSettings' => isset($this->registry->settings[$slug]),
@@ -104,7 +113,191 @@ final class PluginController
             'confirmed' => $this->auth->Confirmed(),
             'zip' => class_exists(\ZipArchive::class),
             'docsUrl' => 'https://github.com/acidtumbleweed/xepress/blob/main/docs/PLUGINS.md',
+            'browseUrl' => $request->Url('/admin/plugins/browse'),
         ]);
+    }
+
+    /** What the marketplaces offer for each slug (from what they said last time: the Plugins page never waits for them). */
+    private function Updates(): array
+    {
+        $offers = [];
+        if ($this->market !== null)
+            foreach ($this->market->Offers($this->market->Catalog(offline: true)) as $offer)
+                $offers[$offer['plugin']['slug']] ??= $offer;   // the first source that lists it
+        return $offers;
+    }
+
+    private function UpdateFor(PluginInfo $plugin, ?array $offer, Request $request): ?array
+    {
+        if ($offer === null || ($offer['latest'] === null && $offer['pick'] === null))
+            return null;
+        $latest = $offer['latest'];
+        $pick = $offer['pick'];
+        $newer = fn(?array $v) => $v !== null && Requires::Compare($v['version'], $plugin->version) > 0;
+        if (!$newer($latest) && !$newer($pick))
+            return null;
+        return [
+            'version' => $newer($pick) ? $pick['version'] : '',
+            'latest' => $latest['version'] ?? '',
+            // The newest stable one needs a newer xepress (or PHP) than this site has.
+            'blocked' => $latest !== null && $newer($latest) && $latest !== $pick ? implode(' ', Requires::Problems($latest['requires'])) : '',
+            'sourceName' => $offer['sourceName'],
+            'source' => $offer['source'],
+            'slug' => $plugin->slug,
+            'action' => $request->Url('/admin/plugins/browse/install'),
+        ];
+    }
+
+    /** Admin → Plugins → Find plugins: the marketplaces' plugins (?q= to search, ?refresh=1 to ask them again). */
+    public function Browse(Request $request): Response
+    {
+        if ($guard = $this->Guard($request))
+            return $guard;
+        $market = $this->market;
+        $catalog = $market?->Catalog($request->Query('refresh') === '1') ?? [];
+        $query = mb_strtolower(trim($request->Query('q')));
+        $installed = [];
+        foreach ($this->plugins->All() as $slug => $plugin)
+            if ($plugin instanceof PluginInfo)
+                $installed[$slug] = $plugin;
+
+        $rows = [];
+        foreach ($market?->Offers($catalog) ?? [] as $offer)
+        {
+            $p = $offer['plugin'];
+            if ($query !== '' && !str_contains(mb_strtolower("{$p['name']} {$p['slug']} {$p['description']} {$p['author']}"), $query))
+                continue;
+            $have = $installed[$p['slug']] ?? null;
+            $pick = $offer['pick'];
+            $latest = $offer['latest'];
+            $state = match (true) {
+                $have !== null && $have->bundled => 'bundled',
+                $pick === null => 'blocked',
+                $have === null => 'install',
+                Requires::Compare($pick['version'], $have->version) > 0 => 'update',
+                default => 'current',
+            };
+            $rows[] = [
+                'slug' => $p['slug'],
+                'name' => $p['name'],
+                'description' => $p['description'],
+                'author' => $p['author'],
+                'homepage' => $p['homepage'],
+                'sourceName' => $offer['sourceName'],
+                'source' => $offer['source'],
+                'installed' => $have?->version ?? '',
+                'state' => $state,
+                'version' => $pick['version'] ?? '',
+                'released' => $pick['released'] ?? '',
+                'notes' => $pick['notes'] ?? '',
+                'requires' => Requires::Describe(($pick ?? $latest)['requires'] ?? []),
+                'latest' => $latest['version'] ?? '',
+                // Why the newest stable version can't be installed here (when there is one).
+                'blocked' => $latest !== null && $latest !== $pick ? implode(' ', Requires::Problems($latest['requires'])) : '',
+                'noStable' => $latest === null,
+            ];
+        }
+        usort($rows, fn($a, $b) => strcasecmp($a['name'], $b['name']) ?: strcmp($a['sourceName'], $b['sourceName']));
+
+        $sources = [];
+        foreach ($catalog as $url => $source)
+            $sources[] = ['url' => $url, 'name' => $source['name'], 'homepage' => $source['homepage'], 'error' => $source['error'] ?? null,
+                'count' => count($source['plugins'] ?? []), 'skipped' => (int)($source['skipped'] ?? 0),
+                'checked' => ($source['checked_at'] ?? '') === '' ? '' : Clock::Human($source['checked_at'])];
+
+        return $this->view->Render('admin/plugin-browse', [
+            'plugins' => $rows,
+            'sources' => $sources,
+            'query' => trim($request->Query('q')),
+            'tabs' => self::Tabs($request),
+            'tabCurrent' => $request->Url('/admin/plugins/browse'),
+            'browseUrl' => $request->Url('/admin/plugins/browse'),
+            'refreshUrl' => $request->Url('/admin/plugins/browse?refresh=1'),
+            'installAction' => $request->Url('/admin/plugins/browse/install'),
+            'sourcesAction' => $request->Url('/admin/plugins/sources'),
+            'allowed' => $this->gate->PluginsAllowed(),
+            'confirmed' => $this->auth->Confirmed(),
+            'zip' => class_exists(\ZipArchive::class),
+            'running' => Requires::Describe(Requires::Running()),
+            'max' => \Xepress\Plugin\Marketplace::MAX_SOURCES,
+            'docsUrl' => 'https://github.com/acidtumbleweed/xepress/blob/main/docs/PLUGINS.md#marketplaces',
+        ]);
+    }
+
+    /** POST /admin/plugins/sources: add (url) or remove (remove = url) a marketplace. Logged; runs no code. */
+    public function Sources(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $back = Response::Redirect($request->Url('/admin/plugins/browse'));
+        if ($this->market === null)
+            return $back;
+        $remove = trim($request->Input('remove'));
+        if ($remove !== '')
+        {
+            if ($this->market->RemoveSource($remove))
+            {
+                $this->gate->Log($request, 'plugin.source', 'remove', "Removed the marketplace $remove.");
+                $this->session->Flash('success', 'Removed that marketplace. Plugins installed from it stay.');
+            }
+            return $back;
+        }
+        try
+        {
+            $url = trim($request->Input('url'));
+            $name = $this->market->AddSource($url);
+            $this->gate->Log($request, 'plugin.source', 'add', "Added the marketplace $name ($url).");
+            $this->session->Flash('success', "Added $name.");
+        }
+        catch (PluginException $e)
+        {
+            $this->session->Flash('danger', $e->getMessage());
+        }
+        return $back;
+    }
+
+    /**
+     * POST /admin/plugins/browse/install (source, slug, version): downloads that version from that marketplace, checks
+     * its sha256 and what it needs, and installs it like an uploaded .zip (replacing the installed one = an update).
+     */
+    public function MarketInstall(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $back = Response::Redirect($request->Input('back') === 'list' ? $request->Url('/admin/plugins') : $request->Url('/admin/plugins/browse'));
+        $file = null;
+        try
+        {
+            $slug = trim($request->Input('slug'));
+            $found = $this->market?->Find(trim($request->Input('source')), $slug, trim($request->Input('version')));
+            if ($found === null)
+                throw new PluginException('That version isn\'t on offer (anymore): the marketplace may have changed. Look again.');
+            [$listing, $version] = $found;
+            if (($problems = Requires::Problems($version['requires'])) !== [])
+                throw new PluginException("{$listing['name']} {$version['version']} can't run on this site. " . implode(' ', $problems));
+            if (($refused = $this->gate->CheckPlugin($request, "plugin from a marketplace: $slug {$version['version']}")) !== null)
+                throw new PluginException($refused['message']);
+            $have = $this->plugins->Get($slug);
+            if ($have?->bundled)
+                throw new PluginException("A plugin that ships with xepress is called \"$slug\".");
+            $file = $this->market->Download($version);
+            $result = (new PluginPackage($this->plugins))->Install($file, $have !== null, $slug);
+            $plugin = $result['plugin'];
+            $source = trim($request->Input('source'));
+            $this->directory->RecordPlugin($plugin, 'marketplace', isset($this->auth->User()['id']) ? (int)$this->auth->User()['id'] : null, $result['checksum'], $result['size'], "From $source");
+            $this->gate->Log($request, 'plugin.install', $plugin->slug, ($result['replaced'] ? 'Updated to' : 'Installed') . " $plugin->name $plugin->version from the marketplace $source (sha256 " . substr($result['checksum'], 0, 12) . ').');
+            $this->session->Flash('success', ($result['replaced'] ? "Updated $plugin->name to $plugin->version." : "Installed $plugin->name $plugin->version.") . ($this->plugins->IsEnabled($plugin->slug) ? '' : ' It\'s off until you switch it on (Plugins).'));
+        }
+        catch (PluginException $e)
+        {
+            $this->session->Flash('danger', $e->getMessage());
+        }
+        finally
+        {
+            if ($file !== null)
+                @unlink($file);
+        }
+        return $back;
     }
 
     public function Upload(Request $request): Response
