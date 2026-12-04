@@ -90,6 +90,38 @@ final class SiteController
     }
 
     /**
+     * A plugin's page (Api::Page) inside the theme: its component drawn with the theme's build (where the plugins'
+     * components are compiled), then put in the theme's page template like one of the site's own pages.
+     */
+    public function PluginPage(Request $request, \Xepress\Plugin\PluginInfo $plugin, string $title, string $template, array $variables, array $options): Response
+    {
+        $theme = $this->Theme($request);
+        $loader = new \Acidtumbleweed\Phpxe\Assembly\AssemblyLoader($this->theme->Themes()->BuildDirectory($theme->slug));
+        $context = $loader->Context('com/' . $template);
+        $variables += ['id' => $template . '-page', 'plugin' => [
+            'slug' => $plugin->slug, 'assets' => $request->Url("/plugin/$plugin->slug/" . \Xepress\Plugin\Plugins::AssetVersion($plugin)),
+        ]];
+        foreach ($variables as $name => $value)
+            $context->Set($name, $value);
+        $html = $context->Render();
+        $url = $request->Url($request->route);
+        $description = mb_substr((string)($options['description'] ?? ''), 0, 300);
+        [$parentName, $parentUrl] = array_values((array)($options['parent'] ?? ['', ''])) + ['', ''];
+        $date = \Xepress\Database\Clock::Human(\Xepress\Database\Clock::Now());
+        $body = View::Html($html);
+        $content = [
+            'id' => 0, 'slug' => trim($request->route, '/'), 'title' => $title, 'description' => $description, 'kind' => 'plugin', 'feed' => false,
+            'body' => $body, 'hasBody' => true, 'url' => $url, 'front' => false, 'editUrl' => (string)($options['manage'] ?? ''), 'updated' => $date,
+            'isCategory' => false, 'isAuthor' => false, 'author' => null, 'category' => null, 'isPlugin' => true, 'plugin' => $plugin->slug,
+            'parentName' => (string)$parentName, 'parentUrl' => (string)$parentUrl,
+            'article' => ['id' => 0, 'slug' => '', 'title' => $title, 'excerpt' => $description, 'body' => $body, 'author' => '', 'authorUrl' => '',
+                'comments' => 0, 'commentsUrl' => '', 'date' => $date, 'datetime' => '', 'updated' => $date, 'minutes' => 1, 'words' => 0,
+                'state' => 'published', 'url' => $url, 'editUrl' => (string)($options['manage'] ?? ''), 'cover' => null, 'category' => null],
+        ];
+        return $this->Render($request, 'page', ['content' => $content, 'hasNeighbours' => false], (int)($options['status'] ?? 200), 'page');
+    }
+
+    /**
      * Renders a site page with the theme's build and variables. $kind is what blocks' "show on" rules see (a page
      * that is the front page counts as home).
      */

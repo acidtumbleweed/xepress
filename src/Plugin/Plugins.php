@@ -160,7 +160,7 @@ final class Plugins
             $this->RebuildThemes();
     }
 
-    /** Deletes an installed plugin (not one that ships with xepress), its build and its switch. */
+    /** Deletes an installed plugin (not one that ships with xepress), its build, its switch, its database and pictures. */
     public function Delete(string $slug): void
     {
         $plugin = $this->Get($slug);
@@ -170,6 +170,14 @@ final class Plugins
         Themes::Remove($plugin->directory);
         Themes::Remove($this->AdminBuildDirectory($slug));
         Store::Remove($this->config->storage, $slug);
+        // Pictures its members uploaded (Api::StoreImage).
+        $pictures = $this->config->Uploads() . "/plugins/$slug";
+        if (is_dir($pictures))
+        {
+            $bytes = \Xepress\Storage\Quota::Count($pictures);
+            Themes::Remove($pictures);
+            (new \Xepress\Storage\Quota($this->config))->Removed($bytes);
+        }
         @unlink($this->InstalledDirectory() . "/.$slug.files.json");
         $this->Forget();
     }

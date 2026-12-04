@@ -24,6 +24,10 @@ final class Registry
     public array $events = [];
     /** @var array<string, array{slug: string, type: string, label: string, describe: callable, actions: array}> "slug/type" => what can be reported (Api::Reportable) */
     public array $reportables = [];
+    /** @var array<string, string> slug => the top-level address it also answers at (Api::Address): "forum" = /forum/... */
+    public array $addresses = [];
+    /** @var array<int, array{slug: string, label: string, group: string, page: string}> links in the admin bar (Api::AdminMenu) */
+    public array $adminMenu = [];
     /** @var array<string, PluginInfo> the plugins that registered */
     public array $plugins = [];
 
@@ -31,6 +35,13 @@ final class Registry
     public function Component(string $key): ?array
     {
         return $this->components[$key] ?? null;
+    }
+
+    /** The plugin answering at a top-level address ("forum"), or null. */
+    public function AtAddress(string $first): ?string
+    {
+        $slug = array_search($first, $this->addresses, true);
+        return $slug === false ? null : $slug;
     }
 
     /** Runs a filter: each plugin's callable gets the value (and $context) and returns it changed. */

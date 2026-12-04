@@ -122,6 +122,95 @@ final class PluginsTest extends TestCase
         $this->assertFileDoesNotExist("$this->storage/plugin-data/tester.sqlite");
     }
 
+    /**
+     * What a forum needs: pages drawn in the theme, at an address the owner picks, the roles to choose from, members'
+     * text made safe, their pictures stored, CSRF on its forms, and its admin page opened to the roles it chooses.
+     */
+    public function testPluginPagesAddressesAndMembersContent(): void
+    {
+        $this->InstallPlugin(self::Files(<<<'PHP'
+            $api->Settings([['key' => 'address', 'type' => 'text', 'default' => 'club']]);
+            $problem = $api->Address((string)$api->Setting('address'));
+            $api->Route('GET', '/', fn($request, array $p, $api) => $api->Page('The club', 'board', [
+                'roles' => implode(',', array_keys($api->Roles())), 'link' => $api->Link('/topic/7'), 'problem' => (string)$problem,
+                'token' => $api->CsrfToken(), 'text' => $api->Markdown("**Hi**\nthere <script>x()</script> [a](https://e.example) ![p](https://img.example/a.png)", 'local'),
+            ], ['description' => 'Talk here', 'parent' => ['Community', $api->Url('/')]]));
+            $api->Route('GET', '/topic/{id}', fn($request, array $p, $api) => ctype_digit($p['id']) ? $api->Page('Topic ' . $p['id'], 'board', ['roles' => '', 'link' => '', 'problem' => '', 'token' => '', 'text' => '']) : $api->NotFound());
+            $api->Route('POST', '/picture', function ($request, array $p, $api) {
+                if (!$api->CsrfValid($request)) return ['ok' => false, 'error' => 'csrf'];
+                try { return ['ok' => true] + $api->StoreImage($request->files[0] ?? []); }
+                catch (\Xepress\Plugin\PluginException $e) { return ['ok' => false, 'error' => $e->getMessage()]; }
+            });
+            $api->Route('POST', '/unpicture', fn($request, array $p, $api) => ['removed' => $api->RemoveImage((string)$request->Input('name'))]);
+            $api->AdminPage('Club admin', 'index', fn() => ['count' => 0], '', fn($api) => ($api->User()['role'] ?? '') === 'moderator');
+            $api->AdminMenu('Club', 'Community');
+            PHP) + ['tester/components/board.html' => '<div class="club">Roles: {roles}. Link: {link}. Problem: {problem}. <form><input type="hidden" name="_token" value="{token}"></form><div class="said">{text}</div></div>']);
+
+        $page = $this->Get('/club');
+        $this->assertSame(200, $page->status, self::Text($page));
+        $this->assertStringContainsString('<h1 class="article-title">The club</h1>', $page->body, 'drawn in the theme\'s page');
+        $this->assertStringContainsString('Talk here', $page->body);
+        $this->assertStringContainsString('Roles: owner,admin,editor,moderator,author,contributor,member', $page->body);
+        $this->assertStringContainsString('Link: /site/club/topic/7', $page->body);
+        $this->assertStringContainsString('<strong>Hi</strong><br', $page->body, 'line breaks kept');
+        $this->assertStringNotContainsString('<script>x()', $page->body);
+        $this->assertStringContainsString('rel="nofollow ugc noopener noreferrer"', $page->body);
+        $this->assertStringNotContainsString('<img src="https://img.example', $page->body, 'local only: other servers\' pictures become links');
+        $this->assertSame(200, $this->Get('/p/tester')->status, 'the plugin\'s own address still works');
+        $this->assertSame(200, $this->Get('/club/topic/7')->status);
+        $this->assertSame(404, $this->Get('/club/topic/nope')->status);
+        $this->assertSame(404, $this->Get('/club/nothing-here')->status);
+
+        // A page can't take the address any more; a page that had it first keeps it from the plugin.
+        $pages = new \Xepress\Repository\PageRepository($this->Database());
+        $this->Boot();
+        $this->Get('/');
+        $id = $pages->Save(null, ['title' => 'Club', 'slug' => 'club', 'kind' => 'content', 'body' => '<p>x</p>', 'status' => 'published']);
+        $this->assertSame('club-page', $pages->Find($id)['slug']);
+        $pages->Save(null, ['title' => 'Lounge', 'slug' => 'lounge', 'kind' => 'content', 'body' => '<p>The lounge page</p>', 'status' => 'published']);
+        $this->Post('/admin/plugins/tester/settings', ['settings' => ['address' => 'lounge']]);
+        $this->assertStringContainsString('The lounge page', self::Text($this->Get('/lounge')));
+        $this->assertStringContainsString('A page already has the address /lounge', self::Text($this->Get('/p/tester')));
+        $this->Post('/admin/plugins/tester/settings', ['settings' => ['address' => 'admin']]);
+        $this->assertStringContainsString('xepress uses /admin itself', self::Text($this->Get('/p/tester')));
+        $this->Post('/admin/plugins/tester/settings', ['settings' => ['address' => 'club']]);
+
+        // Pictures: stored under uploads/plugins/<slug>, made smaller, only real images, CSRF checked.
+        $stored = json_decode($this->PostFile('/club/picture', 'photo.png', self::Png(2400, 1200))->body, true);
+        $this->assertTrue($stored['ok'], json_encode($stored));
+        $this->assertStringStartsWith('/site/uploads/plugins/tester/', $stored['url']);
+        $this->assertSame(1600, $stored['width'], 'resized to the width asked for');
+        $this->assertFileExists($this->storage . '/uploads/plugins/tester/' . $stored['name']);
+        $this->assertSame('That isn\'t a picture: JPEG, PNG, GIF, WebP or AVIF, please.', json_decode($this->PostFile('/club/picture', 'x.png', 'not an image')->body, true)['error']);
+        $this->assertSame('csrf', json_decode($this->PostFile('/club/picture', 'photo.png', self::Png(), ['_token' => 'wrong'])->body, true)['error']);
+        $this->assertTrue(json_decode($this->Post('/club/unpicture', ['name' => $stored['name']])->body, true)['removed']);
+        $this->assertFileDoesNotExist($this->storage . '/uploads/plugins/tester/' . $stored['name']);
+        $this->assertFalse(json_decode($this->Post('/club/unpicture', ['name' => '../../storage/config.php'])->body, true)['removed']);
+
+        // Its admin page and menu link: owners and the role the plugin lets in; nobody else.
+        $this->assertStringContainsString('>Club<', $this->Get('/admin')->body);
+        $users = new \Xepress\Repository\UserRepository($this->Database());
+        $users->Create('Mia Mod', 'mia@example.com', 'a-long-enough-password', 'moderator');
+        $users->Create('Ed Editor', 'ed@example.com', 'a-long-enough-password', 'editor');
+        $this->Post('/signout');
+        $this->Post('/signin', ['email' => 'mia@example.com', 'password' => 'a-long-enough-password']);
+        $this->assertSame(200, $this->Get('/admin/plugins/tester')->status);
+        $this->assertStringContainsString('>Club<', $this->Get('/admin/reports')->body);
+        $this->assertSame(403, $this->Get('/admin/plugins/tester/settings')->status, 'settings stay with Plugins');
+        $this->Post('/signout');
+        $this->Post('/signin', ['email' => 'ed@example.com', 'password' => 'a-long-enough-password']);
+        $this->assertSame(403, $this->Get('/admin/plugins/tester')->status);
+
+        // Deleting the plugin takes its members' pictures too.
+        $this->Post('/signout');
+        $this->Post('/signin', ['email' => 'owner@example.com', 'password' => 'correct-horse-battery']);
+        $this->PostFile('/club/picture', 'photo.png', self::Png());
+        $this->assertDirectoryExists($this->storage . '/uploads/plugins/tester');
+        $this->Post('/admin/plugins/tester/disable');
+        $this->Post('/admin/plugins/tester/delete');
+        $this->assertDirectoryDoesNotExist($this->storage . '/uploads/plugins/tester');
+    }
+
     /** A forum's posts are reported like comments: the plugin describes them, moderators act on them in Admin → Reports. */
     public function testPluginsLetPeopleReportTheirThings(): void
     {
