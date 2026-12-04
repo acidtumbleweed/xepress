@@ -11,6 +11,7 @@
         </if>
         <div class="prose">{article[body]}</div>
     </article>
+    {comments}
 
     <if cond="{theme[show_neighbours]}"><if cond="{hasNeighbours}"><theme-neighbours newer="{newer?}" older="{older?}" /></if></if>
 </theme-layout>

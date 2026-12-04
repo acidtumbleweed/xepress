@@ -1,5 +1,6 @@
 <p class="byline">
-    <if cond="{article[author]}"><span class="byline-name">By {article[author]}</span></if>
+    <if cond="{article[author]}"><span class="byline-name">By <if cond="{article[authorUrl]}"><a href="{article[authorUrl]}">{article[author]}</a><else />{article[author]}</if></span></if>
     <time datetime="{article[datetime]}">{article[date]}</time>
     <span>{article[minutes]} min read</span>
+    <if cond="{article[comments]}"><a class="byline-comments" href="{article[commentsUrl]}"><if cond="{article[comments]}" eq="1">1 comment<else />{article[comments]} comments</if></a></if>
 </p>

@@ -64,6 +64,8 @@ main.sheet { padding: 28px 0 0; }
 .story-text { margin: 0 0 10px; font-size: .92em; }
 .byline { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font: 12px/1.5 var(--text); text-transform: uppercase; letter-spacing: .06em; color: var(--grey); }
 .byline-name { color: var(--ink); font-weight: 700; }
+.byline-name a, .byline-comments { color: inherit; text-decoration: none; }
+.byline-name a:hover, .byline-comments:hover { text-decoration: underline; }
 .pages { display: flex; justify-content: space-between; gap: 12px; margin: 36px 0 0; padding-top: 14px; border-top: 3px double var(--ink); font: 700 13px var(--text); text-transform: uppercase; letter-spacing: .08em; }
 .pages a { text-decoration: none; }
 .stop-press { grid-column: 1 / -1; text-align: center; padding: 56px 16px; border-top: 3px double var(--ink); border-bottom: 3px double var(--ink); }

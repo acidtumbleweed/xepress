@@ -379,3 +379,10 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .x-optimise .x-range { width: 100%; accent-color: var(--bulma-primary); }
 .x-optimise .select, .x-optimise select { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
 .x-optimise select { text-overflow: ellipsis; }
+
+/* Admin → Comments */
+.comment-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; display: inline-grid; place-items: center; }
+.comment-initials { font-size: .8rem; font-weight: 700; background: color-mix(in srgb, var(--bulma-text) 12%, transparent); }
+.comment-body p { margin-bottom: .5em; }
+.comment-row .buttons form { display: inline; }
+.comment-hidden-tag { border: 1px solid var(--bulma-border); background: transparent; color: var(--xp-muted); }

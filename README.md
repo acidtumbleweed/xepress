@@ -46,6 +46,12 @@ serves them as a clean, responsive blog.
   addresses only: *no-reply* (links and notices) and *contact* (answers people can reply to). Admins design the
   emails in **Settings → Email designs**: colours, logo, type, footer, and each email's subject and words (Markdown
   with placeholders like `{{name}}` and `{{link}}`), with a live preview and test sends. See [Email](#email).
+- **Comments** (off until you turn them on in Settings): people signed in comment on articles, with one level of
+  replies, as plain text (no links or markup). Nothing waits, a person's first comment waits, or every comment waits
+  for approval; people who can approve are never held back. Each article can close its own. Admin → **Comments**:
+  editors moderate every comment, authors those on their own articles; the article's author gets an email for each
+  one. Themes place the section with `{comments}` (or get it after the article).
+- **Author pages** at `/author/<slug>`: a writer's picture, bio and website, then their articles. Bylines link to them.
 - An admin for the owner and the staff:
   - articles list with published, draft and scheduled counts;
   - a rich text editor ([Jodit](https://xdsoft.net/jodit/), bundled) with a full toolbar: headings, fonts, sizes,
@@ -582,9 +588,8 @@ COMPOSER=composer.local.json composer install
 
 - MySQL support (the SQL is already portable; only the connection needs configuring)
 - Tags, RSS feed
-- Image resizing (thumbnails and large-photo downscaling) and image captions
+- Image captions
 - A shared directory to find themes and plugins
-- Email (verification, lost passwords, a contact form), comments and author pages
 
 ## License
 

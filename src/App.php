@@ -175,6 +175,7 @@ final class App
         $menu = array_values(array_filter(array_filter([
             ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
+            ['text' => 'Comments', 'url' => $request->Url('/admin/comments'), 'can' => Roles::ForRoute('/admin/comments'), 'key' => 'comments'],
             ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
@@ -184,6 +185,17 @@ final class App
             ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
             $sites === null ? null : ['text' => 'Sites', 'url' => $request->Url('/admin/sites'), 'can' => Roles::ForRoute('/admin/sites')],
         ]), fn(array $item) => $auth->Can($item['can'])));
+        // Comments: shown while comments are on or some exist; with how many wait for this person's approval.
+        if ($auth->Can(Roles::ForRoute('/admin/comments')))
+        {
+            $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts($auth->Can('comments.all') ? null : (int)$auth->User()['id']);
+            $keep = $settings->Get('comments') === 'on' || array_sum($commentCounts) > 0;
+            $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'comments' || $keep));
+            foreach ($menu as &$item)
+                if (($item['key'] ?? '') === 'comments' && $commentCounts['pending'] > 0)
+                    $item['text'] .= " ({$commentCounts['pending']})";
+            unset($item);
+        }
         if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
             foreach ($menu as &$item)
                 if ($item['can'] === 'messages')
@@ -225,6 +237,7 @@ final class App
         // Who's looking: the public site only lists and shows what they may see (Security\Visibility). The admin
         // has its own rules (Roles), so it sees everything it manages.
         $viewer = new Visibility($auth->User()['role'] ?? null, (string)($settings->Get(Visibility::SETTING) ?: Visibility::PUBLIC));
+        $articles->CountComments($settings->Get('comments') === 'on');
         if (!str_starts_with($request->route, '/admin'))
         {
             $articles->For($viewer);
@@ -259,6 +272,11 @@ final class App
             $sites === null ? [] : $sites->Urls());
         $contact = new ContactController(new ContactRepository($db), $settings, $pages, $auth, $csrf, $this->session, $view, new RateLimit($db), $mailer);
         $site->contactForm = fn(Request $r) => $contact->FormHtml($r);
+        $commentsController = new \Xepress\Controller\CommentsController(new \Xepress\Repository\CommentRepository($db), $articles, $users, $settings,
+            $auth, $csrf, $this->session, $view, new RateLimit($db), $viewer, $mailer, $shared?->MainUrl() ?? '',
+            $shared?->JoinOpen() ?? AccountController::RegistrationOpen($settings));
+        $site->comments = $commentsController;
+        $site->users = $users;
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -268,6 +286,11 @@ final class App
             ->Get('/', fn() => $site->Home($request))
             ->Get('/article/{slug}', fn(array $p) => $site->Article($request, $p['slug']))
             ->Get('/category/{slug}', fn(array $p) => $site->Category($request, $p['slug']))
+            ->Get('/author/{slug}', fn(array $p) => $site->Author($request, $p['slug']))
+            ->Post('/article/{slug}/comments', fn(array $p) => $commentsController->Post($request, $p['slug']))
+            ->Post('/comments/{id}/delete', fn(array $p) => ctype_digit($p['id']) ? $commentsController->Delete($request, (int)$p['id']) : $site->NotFound($request))
+            ->Get('/admin/comments', fn() => $commentsController->Index($request))
+            ->Post('/admin/comments/{id}/status', fn(array $p) => $commentsController->Status($request, (int)$p['id']))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')));
         if ($shared === null)
             $router

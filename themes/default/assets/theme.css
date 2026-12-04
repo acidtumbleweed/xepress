@@ -199,6 +199,8 @@ body.footer-sticky > .site-footer { position: sticky; bottom: 0; z-index: 5; mar
 /* Categories: the meta line's link, a sub-category's parent, a category page's sub-categories, the Categories block */
 .meta-category { color: var(--accent); font-weight: 600; text-decoration: none; }
 .meta-category:hover { text-decoration: underline; }
+.meta-author, .meta-comments { color: inherit; text-decoration: none; }
+.meta-author:hover, .meta-comments:hover { text-decoration: underline; }
 .page-parent { margin: 0 0 6px; font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .page-parent a { color: var(--accent); text-decoration: none; }
 .category-children { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; }

@@ -56,7 +56,7 @@ Here is the whole of xepress at a glance. Each item has its own chapter.
 
 ## What xepress is not (yet)
 
-xepress is honest about its size. Today it is built for **one owner**: there are no roles or multiple authors yet. There are no comments, no tags (categories cover most of what tags are used for) and no RSS feed. Images are served as uploaded, without automatic thumbnails. These are on the roadmap. The architecture (a small core, plugins for the rest, content you can always export) is designed so that adding them doesn't mean rewriting what exists.
+xepress is honest about its size. There are no tags yet (categories cover most of what tags are used for) and no RSS feed. These are on the roadmap. The architecture (a small core, plugins for the rest, content you can always export) is designed so that adding them doesn't mean rewriting what exists.
 
 ## How this guide is organised
 
