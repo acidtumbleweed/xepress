@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/acidtumbleweed/phpxe.git",
-                "reference": "286f2e189284e8c573e03b2a839753effd52159e"
+                "reference": "1d4c42b52f91378e6cfbb3c57b08d44dac76914b"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/286f2e189284e8c573e03b2a839753effd52159e",
-                "reference": "286f2e189284e8c573e03b2a839753effd52159e",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/1d4c42b52f91378e6cfbb3c57b08d44dac76914b",
+                "reference": "1d4c42b52f91378e6cfbb3c57b08d44dac76914b",
                 "shasum": ""
             },
             "require": {
@@ -68,20 +68,20 @@
                 "source": "https://github.com/acidtumbleweed/phpxe/tree/main",
                 "issues": "https://github.com/acidtumbleweed/phpxe/issues"
             },
-            "time": "2026-12-02T23:58:22+00:00"
+            "time": "2026-12-04T07:41:13+00:00"
         },
         {
             "name": "acidtumbleweed/phpxe-bulma",
             "version": "dev-main",
             "source": {
                 "type": "git",
-                "url": "git@github.com:acidtumbleweed/phpxe-bulma.git",
-                "reference": "045f4fd42859fd2cabf741e59580b60e72c6ad04"
+                "url": "https://github.com/acidtumbleweed/phpxe-bulma.git",
+                "reference": "e2c8e4d00ffef7d4bca31b9950be2fbdcaddf550"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/acidtumbleweed/phpxe-bulma/zipball/045f4fd42859fd2cabf741e59580b60e72c6ad04",
-                "reference": "045f4fd42859fd2cabf741e59580b60e72c6ad04",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe-bulma/zipball/e2c8e4d00ffef7d4bca31b9950be2fbdcaddf550",
+                "reference": "e2c8e4d00ffef7d4bca31b9950be2fbdcaddf550",
                 "shasum": ""
             },
             "require": {
@@ -134,7 +134,7 @@
                 "source": "https://github.com/acidtumbleweed/phpxe-bulma/tree/main",
                 "issues": "https://github.com/acidtumbleweed/phpxe-bulma/issues"
             },
-            "time": "2026-12-02T23:58:02+00:00"
+            "time": "2026-12-04T07:41:45+00:00"
         },
         {
             "name": "doctrine/lexer",

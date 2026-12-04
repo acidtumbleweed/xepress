@@ -130,7 +130,7 @@ With `page` = 5 and `pages` = 12, it links pages 1 … 4 5 6 … 12, with Previo
 </form>
 ```
 
-One quirk: `selected` is also a modifier flag, so a select with a chosen value gets `is-selected` on its wrapper. Bulma doesn't style that class on selects, so it does no harm.
+On `<bulma-select>`, `selected` names the chosen option's value (the option whose `value` matches gets `selected`); unlike the other flags it never becomes `is-selected` on the wrapper.
 
 ## Reading the source
 

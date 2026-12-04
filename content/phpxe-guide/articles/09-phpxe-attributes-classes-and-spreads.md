@@ -101,4 +101,24 @@ Component <x-card> can not have a dynamic attribute name ({t})
 
 When the set of attributes changes from page to page, build them in PHP and spread them.
 
+### A tag name from a variable
+
+The one name that can come from a variable is an HTML element's tag, when the element has attributes:
+
+```html
+<{tag} class="title">Hello</{tag}>
+```
+
+```php
+$context->Set('tag', $level === 1 ? 'h1' : 'h2');
+```
+
+The value must be a plain tag name: letters and digits, starting with a letter, with single hyphens between (`h2`, `section`, `my-widget`). Anything else, such as `h2 onclick=x` or a value with a quote or `>`, stops the page with an error, so a value can never add attributes or markup through the name:
+
+```
+<{...}> needs a tag name such as "h2" or "section", got "h2 onclick=x".
+```
+
+Without attributes, `<{tag}>` isn't an element at all: it prints the variable, the same as `{tag}`.
+
 Next part: [Template components](article:phpxe-template-components).
