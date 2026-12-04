@@ -64,7 +64,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   compiled into build/plugins/<slug>. An embed is an EMPTY `<figure class="xp-embed xp-place-* xp-width-*">` in the
   stored HTML (`Html::Clean` → `Embeds::Strip`); the editor draws it live from POST /admin/components/preview and
   strips the drawing in Jodit's `afterGetValueFromEditor`; placement CSS is public/assets/components.css (site + editor).
-  Bundled examples: plugins/world-clock, plugins/magic-cards (Scryfall; tests fake it with `Http::$transport`). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
+  Bundled (the only ones that ship): plugins/world-clock, plugins/ads (own ads + network code via `Api::CheckCode`; AdsTest). Magic: The Gathering lives in acidtumbleweed/xepress-mtg (installed as a .zip; its tests run inside an xepress checkout). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
 - **Content as data** (docs/CONTENT.md): `Content\ContentPackage` (a .json, .zip or folder; files read by clean
   relative path only), `ContentImport` (`Plan()` changes nothing, `Apply()` does exactly that; errors block, warnings
   don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:`/`category:` references), `ContentExport`

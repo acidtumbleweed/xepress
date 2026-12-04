@@ -276,7 +276,7 @@
         },
         {
             "slug": "the-bundled-plugins",
-            "title": "World Clock and Magic: The Gathering",
+            "title": "World Clock and Ads",
             "category": "xepress-plugins",
             "file": "articles/19-the-bundled-plugins.md",
             "excerpt": "The two plugins that ship with xepress, what they do, and what they show about plugins.",

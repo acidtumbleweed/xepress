@@ -65,7 +65,7 @@ A short pitch with a button: a title, a line of text, the button's label and its
 
 ### Blocks from plugins
 
-Plugins can add their own blocks. The bundled *World clock* adds a clock and *Magic cards* adds a card, each listed with an icon and a description. See [Placing components in articles and pages](article:components-in-your-writing), since a plugin's components work both in your text and as blocks.
+Plugins can add their own blocks. The bundled *World clock* adds a clock and *Ads* an ad spot, each listed with an icon and a description. See [Placing components in articles and pages](article:components-in-your-writing), since a plugin's components work both in your text and as blocks.
 
 ## Showing a block only on some pages
 

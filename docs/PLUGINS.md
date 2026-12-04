@@ -9,8 +9,10 @@ Two plugins ship with xepress as worked examples; switch them on in Admin → Pl
 - `plugins/world-clock`: a component, settings, an admin page, a script that keeps the clocks ticking.
 - `plugins/ads`: its own database, a component, content and head filters, a public address (counted clicks), admin
   pages with forms and the media picker, and owner-entered code through `$api->CheckCode`.
-- `plugins/magic-cards`: Magic: The Gathering from Scryfall: an API with caching, two components (a card, a
-  decklist), public routes, an editor toolbar button, a content filter (`[[Card name]]`), hover pictures on the site.
+- [acidtumbleweed/xepress-mtg](https://github.com/acidtumbleweed/xepress-mtg) (installed separately): Magic: The
+  Gathering from Scryfall: an API with caching, two components (a card, a decklist), public routes, an editor toolbar
+  button, a content filter (`[[Card name]]`), hover pictures on the site. A plugin in a repository of its own, with its
+  tests run inside an xepress checkout.
 
 ## A plugin
 

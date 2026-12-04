@@ -90,9 +90,9 @@ serves them as a clean, responsive blog.
     theme regions), admin pages, settings, public addresses and editor tools, and can talk to other services. Install
     a `.zip`, switch plugins on and off; a plugin that fails is switched off instead of taking the site down.
     Components show in the editor as they will on the site; click one to place it (its own line, centred, left or
-    right with text around it, side by side) and size it. Two plugins ship as examples: *World Clock*, and
-    *Magic: The Gathering* (cards from Scryfall: card links that show the card on hover, `[[Card name]]`, a card and
-    a decklist component). Themes live here too: submit a theme `.zip` (checked file by file and built before
+    right with text around it, side by side) and size it. Two plugins ship with it: *World Clock*, and
+    *Ads* (your own ads in spots, views and clicks counted, or an ad network's code behind the code door);
+    *Magic: The Gathering* lives in [its own repository](https://github.com/acidtumbleweed/xepress-mtg). Themes live here too: submit a theme `.zip` (checked file by file and built before
     it's added) or download any theme to share it. [docs/PLUGINS.md](docs/PLUGINS.md) is the guide to making plugins;
   - **Tools**: xepress's commands (build, check, database status/upgrade...) without a terminal, and the log of
     changes to theme code;
@@ -454,8 +454,8 @@ themes/default/           the default theme; its README is the guide to making t
 themes/broadsheet/        a newspaper-style theme
 themes/reference/         a documentation theme (contents tree, outline, notes)
 plugins/world-clock/      an example plugin (src/ PHP, components/, admin/, assets/)
+plugins/ads/              ads: spots, own ads with counts, network code (its own database, admin forms)
 content/                  content packs the installer offers (content/<name>/content.json); xepress-guide = the full guide
-plugins/magic-cards/      Magic: The Gathering from Scryfall (an API, components, editor button, hover pictures)
 src/Sites/                sub-sites: making them (sub/<name>/), the accounts they share with the main site
 src/Deploy/               bin/deploy: the package of a commit, the FTP/folder targets, the incremental upload
 src/Update/               updating a site from the admin: release signatures (Ed25519), the release feed, installing
