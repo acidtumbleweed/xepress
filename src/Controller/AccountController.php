@@ -172,7 +172,8 @@ final class AccountController
         $user = $this->auth->User();
         if ($user === null)
             return Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode('/account'));
-        $form ??= ['name' => $user['name'], 'email' => $user['email'], 'bio' => (string)$user['bio'], 'website' => (string)$user['website']];
+        $form ??= ['name' => $user['name'], 'email' => $user['email'], 'bio' => (string)$user['bio'], 'website' => (string)$user['website'],
+            'reply_emails' => (int)($user['reply_emails'] ?? 1) === 1];
         return $this->view->Render('account/account', [
             'me' => $user,
             'form' => $form,
@@ -209,6 +210,7 @@ final class AccountController
             'email' => trim($request->Input('email')),
             'bio' => mb_substr(trim(str_replace("\r\n", "\n", (string)($request->post['bio'] ?? ''))), 0, self::BIO_MAX + 1),
             'website' => trim($request->Input('website')),
+            'reply_emails' => $request->Input('reply_emails') === '1',
         ];
         $errors = $this->CheckName($form['name']);
         if (mb_strlen($form['bio']) > self::BIO_MAX)
@@ -261,6 +263,9 @@ final class AccountController
         }
 
         $fields = ['name' => $form['name'], 'bio' => $form['bio'] === '' ? null : $form['bio'], 'website' => $website === '' ? null : $website];
+        // The email choices are only on the form while the site sends email.
+        if ($request->Input('email_choices') === '1')
+            $fields['reply_emails'] = $form['reply_emails'] ? 1 : 0;
         $message = 'Saved.';
         if ($emailChanged && $this->Mail())
         {

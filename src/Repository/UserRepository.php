@@ -14,7 +14,7 @@ use Xepress\Security\Roles;
 final class UserRepository
 {
     private const COLUMNS = 'id, name, email, role, status, slug, bio, website, avatar_path, created_at, last_login_at, updated_at,
-        ban_reason, banned_until, banned_at, banned_by, email_verified_at';
+        ban_reason, banned_until, banned_at, banned_by, email_verified_at, reply_emails';
 
     public const ACTIVE = 'active';
     public const BANNED = 'banned';
@@ -97,7 +97,7 @@ final class UserRepository
      */
     public function Update(int $id, array $fields): void
     {
-        $allowed = ['name', 'email', 'role', 'bio', 'website', 'avatar_path', 'email_verified_at'];
+        $allowed = ['name', 'email', 'role', 'bio', 'website', 'avatar_path', 'email_verified_at', 'reply_emails'];
         $fields = array_intersect_key($fields, array_flip($allowed));
         if (isset($fields['email']))
         {
@@ -234,7 +234,7 @@ final class UserRepository
             'avatar_path' => ($account['avatar_path'] ?? '') === '' || $account['avatar_path'] === null ? null
                 : (str_contains($account['avatar_path'], '://') ? $account['avatar_path'] : $avatarBase . '/' . $account['avatar_path']),
             'ban_reason' => $account['ban_reason'], 'banned_until' => $account['banned_until'], 'banned_at' => $account['banned_at'],
-            'email_verified_at' => $account['email_verified_at'],
+            'email_verified_at' => $account['email_verified_at'], 'reply_emails' => (int)($account['reply_emails'] ?? 1),
         ];
         $local = $this->db->One('SELECT ' . self::COLUMNS . ' FROM users WHERE id = ?', [$id]);
         // An old copy of someone else may still hold this email or address (they changed theirs on the main site).
@@ -243,10 +243,10 @@ final class UserRepository
         if ($local === null)
         {
             $this->db->Run('INSERT INTO users (id, name, email, password_hash, role, status, slug, bio, website, avatar_path, ban_reason, banned_until, banned_at,
-                email_verified_at, created_at, updated_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                email_verified_at, reply_emails, created_at, updated_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
                 [$id, $fields['name'], $fields['email'], '!', Roles::Valid($role) ? $role : Roles::MEMBER, $fields['status'], $fields['slug'], $fields['bio'],
                     $fields['website'], $fields['avatar_path'], $fields['ban_reason'], $fields['banned_until'], $fields['banned_at'],
-                    $fields['email_verified_at'], $account['created_at'], $now, $now]);
+                    $fields['email_verified_at'], $fields['reply_emails'], $account['created_at'], $now, $now]);
         }
         else
         {

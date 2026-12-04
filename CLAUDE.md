@@ -136,7 +136,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   Posting: POST /article/{slug}/comments (signed in, confirmed email while mail is on, `RateLimit` comment:<id>,
   visibility checked); `Moderates()` = `comments.all`, or `articles.publish` on your own article (never held back);
   Admin → Comments (route `/admin/comments` = articles.publish; authors see their articles' only); POST
-  /comments/{id}/delete = the writer or a moderator. Email `comment_notify` to the article's author. Deleting
+  /comments/{id}/delete = the writer or a moderator. Email `comment_notify` to the article's author; `comment_reply` (`NotifyReply`) to the people a reply answers once it's visible (also on approval), unless `users.reply_emails` = 0 (account page). Deleting
   comments/articles removes replies in code (MySQL ignores the added column's REFERENCES). Comments are never
   exported. Lists carry `comment_count` via `ArticleRepository::CountComments`. Keep CommentsTest green.
 - **Author pages** = `/author/{slug}` (`SiteController::Author`, `Present::Author`, drawn with the theme's `page` as a

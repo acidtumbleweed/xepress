@@ -51,6 +51,14 @@ final class Templates
             'subject' => '[{{site}}] A comment on “{{article}}”',
             'body' => "**{{name}}** commented on “{{article}}”. It {{status}}.\n\n> {{message}}\n\n[See it]({{link}})",
         ],
+        'comment_reply' => [
+            'label' => 'Reply to your comment',
+            'about' => 'Sent to the person whose comment someone answered, once the reply is on the article. People switch these off on their account page.',
+            'from' => 'noreply',
+            'placeholders' => ['name' => 'who replied', 'article' => 'the article\'s title', 'message' => 'the reply', 'link' => 'the reply on the article', 'account' => 'their account page (to stop these emails)'],
+            'subject' => '[{{site}}] {{name}} replied to your comment',
+            'body' => "**{{name}}** replied to your comment on “{{article}}”:\n\n> {{message}}\n\n[See the reply]({{link}})\n\nDon't want these? Switch them off on [your account page]({{account}}).",
+        ],
         'contact_reply' => [
             'label' => 'Answer to a contact message',
             'about' => 'Sent when someone on your team answers a message in Admin → Messages.',
@@ -150,7 +158,7 @@ final class Templates
             'name' => 'Sam Example', 'email' => 'sam@example.com', 'link' => $siteUrl . '/example-link', 'hours' => '48', 'minutes' => '60',
             'subject' => 'A question about your site', 'message' => "Hello! I wanted to ask about your latest article.\nThanks!",
             'reply' => "Thanks for writing! Here's the answer to your question.", 'staff' => 'Ada',
-            'article' => 'Our first article', 'status' => 'is on the article',
+            'article' => 'Our first article', 'status' => 'is on the article', 'account' => $siteUrl . '/account',
         ];
         return array_intersect_key($samples, self::ALL[$key]['placeholders']) + ['site' => $site, 'site_url' => $siteUrl];
     }

@@ -272,6 +272,8 @@ final class CommentsController
         };
         $id = $this->comments->Add((int)$article['id'], (int)$me['id'], $body, $parentId, $status);
         $this->Notify($article, $me, $id, $body, $status);
+        if ($parentId !== null && $status === CommentRepository::VISIBLE)
+            $this->NotifyReply($article, $me, $id, $body, array_unique([(int)$parent['user_id'], $this->comments->Find($parentId)['user_id'] ?? 0]));
         $this->session->Set('_comment', ['article' => (int)$article['id'],
             'notice' => $status === CommentRepository::PENDING ? 'Thanks! Your comment is shown once it\'s approved.' : '']);
         return Response::Redirect($back . "#comment-$id");
@@ -295,6 +297,35 @@ final class CommentsController
             'status' => $pending ? 'is waiting for your approval' : 'is on the article',
             'link' => $pending ? $this->mailer->Link('/admin/comments?status=pending') : $this->mailer->Link('/article/' . rawurlencode($article['slug']) . "#comment-$id"),
         ]);
+    }
+
+    /**
+     * Tells the people a reply answers (the comment clicked, and the top comment it joins) that someone replied: not
+     * the replier, not the article's author (they hear through comment_notify), not people who switched these emails
+     * off, aren't active, have no confirmed address or can't see the article any more. Only replies anyone can see:
+     * one that waits is sent when it's approved.
+     */
+    private function NotifyReply(array $article, array $me, int $id, string $body, array $to): void
+    {
+        if (!($this->mailer?->Enabled() ?? false))
+            return;
+        $level = $this->articles->Level($article);
+        $site = (string)($this->settings->Get(Visibility::SETTING) ?: Visibility::PUBLIC);
+        foreach ($to as $userId)
+        {
+            $userId = (int)$userId;
+            if ($userId === 0 || $userId === (int)$me['id'] || $userId === (int)($article['author_id'] ?? 0))
+                continue;
+            $person = $this->users->Find($userId);
+            if ($person === null || ($person['status'] ?? 'active') !== 'active' || (int)($person['reply_emails'] ?? 1) !== 1
+                || ($person['email_verified_at'] ?? null) === null || !(new Visibility($person['role'], $site))->Sees($level))
+                continue;
+            $this->mailer->Send('comment_reply', [$person['email'], $person['name']], [
+                'name' => $me['name'], 'article' => $article['title'], 'message' => $body,
+                'link' => $this->mailer->Link('/article/' . rawurlencode($article['slug']) . "#comment-$id"),
+                'account' => $this->mailer->Link('/account'),
+            ]);
+        }
     }
 
     /** Deletes a comment (and its replies): its writer, or someone who moderates the article. */
@@ -388,6 +419,10 @@ final class CommentsController
             || !$this->Moderates($this->auth->User(), ['id' => $comment['article_id'], 'author_id' => $comment['article_author']]))
             return Response::Text('Not found', 404);
         $this->comments->SetStatus($id, $status);
+        // A reply approved now: its top comment's writer hears about it (its writer, not the moderator, replied).
+        if ($comment['status'] === CommentRepository::PENDING && $status === CommentRepository::VISIBLE && $comment['parent_id'] !== null
+            && ($article = $this->articles->Find((int)$comment['article_id'])) !== null && ($writer = $this->users->Find((int)$comment['user_id'])) !== null)
+            $this->NotifyReply($article, $writer, $id, (string)$comment['body'], [$this->comments->Find((int)$comment['parent_id'])['user_id'] ?? 0]);
         $said = match ($status) { CommentRepository::VISIBLE => 'Comment shown.', CommentRepository::HIDDEN => 'Comment hidden.', default => 'Comment set back to waiting.' };
         if ($request->Input('back') === 'article')
         {
