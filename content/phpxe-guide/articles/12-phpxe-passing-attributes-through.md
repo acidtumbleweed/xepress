@@ -23,7 +23,10 @@ With `n` = 1 and `f` = false:
 - `true` (or a bare attribute) is written bare: `disabled`;
 - `false` and `null` are left out: `hidden="{f}"` vanished;
 - a list is joined with spaces;
-- values are escaped.
+- values are escaped;
+- names are checked: a key with a space, a quote, `<`, `>`, `/` or `=` stops the render, so data can't add attributes.
+
+A `class` the caller gives joins the element's own class rather than becoming a second `class` attribute (browsers ignore a second one). With a template `<div class="box" {...rest}>`, `class="mt-4"` gives `<div class="box mt-4">`. That's true for any spread on an element that has a class, so a template doesn't need `{class?}` for it; when it does use `{class?}`, the name still appears once.
 
 "Uses by name" means anywhere in the template: printed (`{label}`), optional (`{class?}`), in a condition (`cond="{icon}"`), or in an index (`{post[title]}` uses `post`).
 

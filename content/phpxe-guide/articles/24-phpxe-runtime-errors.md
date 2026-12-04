@@ -15,15 +15,19 @@ Exceptions from your own code (a component class, a service, an object's `__toSt
 **A variable that was never set**:
 
 ```
-Undefined variable {user}.
+Undefined variable {user} (index.html:4:12). Set it, or write {user?} where it may be missing.
 ```
 
-Set it, or make it optional with `{user?}`, or test it with `<if cond="{user}">`.
+The part in brackets says where the variable is written: the template, then the line and column. Inside a
+component it names the component's file, such as `components/post-card.html:2:5`.
+
+Set it, make it optional with `{user?}`, test it with `<if cond="{user}">`, or, when some pages simply never set it,
+give it a default once in phpxe.json (`"defaults": { "user": null }`, see [phpxe.json reference](article:phpxe-json-reference)).
 
 **An index that doesn't exist**:
 
 ```
-Undefined index {post[author][name]}.
+Undefined index {post[author][name]} (post.html:9:7). Set it, or write {post[author][name]?} where it may be missing.
 ```
 
 The message shows the whole path you wrote. Use `{post[author][name]?}` if it may be missing.
@@ -69,6 +73,14 @@ Component class 'App\Components\Avatar' does not exist or does not implement ICo
 ```
 
 Check Composer's autoload on the server (`composer dump-autoload --optimize`).
+
+**An attribute name from a variable that isn't one** (`<div {name}="1">`, or a key of `{...map}`):
+
+```
+An attribute name can not contain spaces, quotes, <, >, / or =, got "a onclick".
+```
+
+phpxe stops rather than let data add attributes of its own.
 
 **`<children />`, `{...rest}` or `{...attributes}` outside a component**:
 

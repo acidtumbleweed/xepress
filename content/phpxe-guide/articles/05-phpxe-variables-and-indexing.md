@@ -52,8 +52,8 @@ Index names are fixed when you write them. `{posts[{i}]}` (an index taken from a
 Printing a variable that was never set stops rendering with an `AssemblyException`:
 
 ```
-Undefined variable {user}.
-Undefined index {user[address][city]}.
+Undefined variable {user} (page.html:3:5). Set it, or write {user?} where it may be missing.
+Undefined index {user[address][city]} (page.html:4:5). Set it, or write {user[address][city]?} where it may be missing.
 ```
 
 That's deliberate: a typo in a variable name shows up the first time the page runs, instead of quietly printing nothing. [Runtime errors](article:phpxe-runtime-errors) shows how to catch these.
@@ -67,12 +67,14 @@ When a value may legitimately be missing, end the name with `?`:
 <input name="q" value="{query?}">
 ```
 
-An optional variable that's missing (or whose index is missing) prints nothing. Use it for things that are often absent: an error message, a search query, an optional subtitle.
+(`{user?[nickname]}` means the same as `{user[nickname]?}`.) An optional variable that's missing (or whose index is missing) prints nothing. Use it for things that are often absent: an error message, a search query, an optional subtitle.
 
 Two related cases need no `?`:
 
 - In a **condition**, a missing variable simply counts as false: `<if cond="{user}">` is fine when there's no user.
 - A variable set to **null** exists: `{x}` prints nothing for null and doesn't throw.
+
+And when a variable is set on some pages and simply not on others, give it a **default** in phpxe.json instead of a `?` everywhere: see [phpxe.json reference](article:phpxe-json-reference).
 
 ## How values print
 
@@ -118,6 +120,6 @@ Inside `<script>`, `<style>` and HTML comments, braces are never variables at al
 <style>p{color: red}</style>
 ```
 
-When you need a literal `{name}` in text (in documentation, say), write the first brace as an HTML entity: `&#123;name}`. The browser shows `{name}`; phpxe leaves it alone.
+When you need a literal `{name}` in text (in documentation, say), put a backslash in front: `\{name}` prints `{name}`. A backslash only does this before something that would otherwise be a variable. Writing the first brace as an HTML entity, `&#123;name}`, works too.
 
 Next: [Escaping and trusted HTML](article:phpxe-escaping-and-trusted-html).

@@ -41,7 +41,7 @@ The same blog page, loaded per request from different stores (µs to load the pa
 | Memcached | 178 |
 | Redis | 212 |
 
-**Keep compiled pages as files and let opcache cache them.** Memcached and Redis are the slowest places to keep templates: every load is a network round trip plus rebuilding objects. Use them for data that changes at runtime (query results, sessions), not for compiled code. A native assembly can't even go into them; it contains a closure, and doesn't need to.
+**Keep compiled pages as files and let opcache cache them.** Memcached and Redis are the slowest places to keep templates: every load is a network round trip plus rebuilding objects. Use them for data that changes at runtime (query results, sessions), not for compiled code. A native assembly can't even go into them (or APCu); it contains a closure, and doesn't need to: a loader with an APCu prefix simply skips APCu for native builds.
 
 ## Settings that matter
 
