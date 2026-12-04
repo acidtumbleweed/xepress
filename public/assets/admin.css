@@ -386,3 +386,16 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .comment-body p { margin-bottom: .5em; }
 .comment-row .buttons form { display: inline; }
 .comment-hidden-tag { border: 1px solid var(--bulma-border); background: transparent; color: var(--xp-muted); }
+
+/* Admin → Analytics */
+.xp-chart { display: block; width: 100%; height: auto; }
+.xp-chart-hit { fill: transparent; }
+.xp-chart g:hover .xp-chart-hit { fill: color-mix(in srgb, var(--bulma-text) 6%, transparent); }
+.xp-chart-public { fill: var(--bulma-link); }
+.xp-chart-members { fill: color-mix(in srgb, var(--bulma-success) 80%, var(--bulma-scheme-main)); }
+.xp-chart-label { fill: var(--xp-muted); font-size: 11px; }
+.xp-key { display: inline-block; width: .75rem; height: .75rem; border-radius: 2px; vertical-align: -1px; margin-right: .2rem; }
+.xp-key-public { background: var(--bulma-link); }
+.xp-key-members { background: color-mix(in srgb, var(--bulma-success) 80%, var(--bulma-scheme-main)); }
+.analytics-tiles .box { height: 100%; }
+.analytics-url { word-break: break-all; }

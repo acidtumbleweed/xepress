@@ -25,6 +25,7 @@ final class Request
         public readonly string $ip = '',
         public readonly array $files = [],
         public readonly string $host = '',
+        public readonly array $headers = [],
     ) {}
 
     public static function FromGlobals(): self
@@ -58,6 +59,7 @@ final class Request
             $_SERVER['REMOTE_ADDR'] ?? '',
             self::Files($_FILES),
             strtolower((string)preg_replace('/[^A-Za-z0-9.:\[\]-]/', '', (string)($_SERVER['HTTP_HOST'] ?? ''))),
+            self::Headers($_SERVER),
         );
     }
 
@@ -88,6 +90,25 @@ final class Request
                     $list[] = ['name' => $name, 'type' => $types[$i], 'tmp_name' => $tmps[$i], 'error' => $errors[$i], 'size' => $sizes[$i]];
         }
         return $list;
+    }
+
+    /** The few request headers xepress reads (analytics, mostly), lower-case names => values. */
+    public static function Headers(array $server): array
+    {
+        $out = [];
+        foreach (['user-agent', 'referer', 'dnt', 'sec-gpc', 'sec-purpose', 'purpose', 'x-purpose', 'x-moz', 'origin'] as $name)
+        {
+            $value = $server['HTTP_' . strtoupper(str_replace('-', '_', $name))] ?? null;
+            if (is_string($value) && $value !== '')
+                $out[$name] = substr($value, 0, 1000);
+        }
+        return $out;
+    }
+
+    /** A request header (lower-case name), '' when it wasn't sent. */
+    public function Header(string $name): string
+    {
+        return (string)($this->headers[strtolower($name)] ?? '');
     }
 
     /** True for requests made by the admin's scripts (they ask for JSON). */

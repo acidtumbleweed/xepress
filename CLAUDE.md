@@ -144,6 +144,15 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   (`ReportsController`, `reports.read`; closing = `reports.update`, all of one thing's reports at once, with an action:
   comment hide/delete, article unpublish, a plugin's), logged `report.close`, events `report.created`/`report.closed`.
   A new reportable kind = a `KINDS` entry + a `Find` branch (+ actions in `Close`). Keep ReportsTest green.
+- **Analytics** (`Analytics\Analytics`, tables `analytics_days`/`_views`/`_visitors`/`_referrers`/`_clicks`, counts per
+  UTC day): `App` records every GET site page answered 200 HTML outside /admin (`Record`: home/article/page/category/
+  author by `target_id`; public vs member views; robots, DNT/GPC and prefetches skipped). No cookies, no IPs: visitors
+  = today's 16-hex hash of a daily salt (storage/analytics-salt.json, overwritten daily) + host + IP + user agent, old
+  days' hashes deleted. Referrers = host only. Outbound clicks = public/assets/analytics.js (added to `{theme[style]}`
+  by `SiteTheme::PluginHead`) beacons POST /analytics/click (own pages only). Admin → Analytics (`AnalyticsController`,
+  power `analytics`: admin, editor), setting `analytics` on|off, clear; logged `analytics.*`. Request headers =
+  `Request::Header()` (only the few in `Request::Headers`). Never store an address or anything per person. Keep
+  AnalyticsTest green.
 - **Comments** (`CommentRepository`, table `comments`: plain text, `parent_id` = one level of replies (a reply to a reply
   answers the top comment), status visible|pending|hidden; `CommentsController`): settings `comments` on|off and
   `comments_moderation` none|first|all; `articles.comments_closed` (editor "Allow new comments"; content key

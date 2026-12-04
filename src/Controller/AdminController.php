@@ -43,6 +43,9 @@ final class AdminController
     // region Articles
 
     /** The articles, optionally only one category's (?category=<id>, or "none"). */
+    /** Views per article for the list (set by App; shown to people who may see analytics). */
+    public ?\Xepress\Analytics\Analytics $analytics = null;
+
     public function Dashboard(Request $request): Response
     {
         if ($guard = $this->Guard($request))
@@ -71,7 +74,7 @@ final class AdminController
         if (count($filters) > 1)
             $filters[] = ['value' => 'none', 'label' => 'No category', 'selected' => $filter === 'none'];
         return $this->view->Render('admin/dashboard', [
-            'articles' => Present::Articles($rows, $request),
+            'articles' => $this->WithViews(Present::Articles($rows, $request)),
             'counts' => $this->articles->Counts($all ? null : $me),
             'mineOnly' => !$all,
             'canWrite' => $this->auth->Can('articles.create'),
@@ -379,5 +382,15 @@ final class AdminController
     {
         $this->session->Flash('warning', 'That article doesn\'t exist anymore.');
         return Response::Redirect($request->Url('/admin'));
+    }
+
+    /** Adds `views` (the last 30 days, '' = not shown) to listed articles for people who may see analytics. */
+    private function WithViews(array $articles): array
+    {
+        $views = $this->analytics !== null && $this->auth->Can('analytics')
+            ? $this->analytics->ViewsByTarget('article', \Xepress\Analytics\Analytics::Since(30)) : null;
+        foreach ($articles as &$a)
+            $a['views'] = $views === null ? '' : number_format($views[(int)$a['id']] ?? 0) . ' ' . (($views[(int)$a['id']] ?? 0) === 1 ? 'view' : 'views') . ' in 30 days';
+        return $articles;
     }
 }

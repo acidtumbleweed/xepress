@@ -180,6 +180,7 @@ final class App
             ['text' => 'Comments', 'url' => $request->Url('/admin/comments'), 'can' => Roles::ForRoute('/admin/comments'), 'key' => 'comments'],
             ['text' => 'Reports', 'url' => $request->Url('/admin/reports'), 'can' => Roles::ForRoute('/admin/reports'), 'key' => 'reports'],
             ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
+            ['text' => 'Analytics', 'url' => $request->Url('/admin/analytics'), 'can' => Roles::ForRoute('/admin/analytics')],
             ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
             ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
             ['text' => 'People', 'url' => $request->Url('/admin/users'), 'can' => Roles::ForRoute('/admin/users')],
@@ -300,6 +301,9 @@ final class App
             new \Xepress\Content\ReportTargets($articles, new \Xepress\Repository\CommentRepository($db), $pages, $users, $viewer, $registry),
             new \Xepress\Repository\CommentRepository($db), $articles, $auth, $csrf, $this->session, $view, new RateLimit($db), new AdminLog($db), $registry);
         $site->users = $users;
+        $analytics = new \Xepress\Analytics\Analytics($db, $this->config->storage);
+        $admin->analytics = $analytics;
+        $analyticsAdmin = new \Xepress\Controller\AnalyticsController($analytics, $db, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $email = new EmailController($this->config, $mailer, $mailTemplates, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $rolesAdmin = new \Xepress\Controller\RolesController(new \Xepress\Repository\RoleRepository($db), $auth, $csrf, $this->session, $view, new AdminLog($db));
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
@@ -319,6 +323,14 @@ final class App
             ->Post('/report', fn() => $reportsController->Send($request))
             ->Get('/admin/reports', fn() => $reportsController->Index($request))
             ->Post('/admin/reports/close', fn() => $reportsController->Close($request))
+            // The beacon from public/assets/analytics.js: always "no content", counted or not.
+            ->Post('/analytics/click', function () use ($settings, $analytics, $request) {
+                if ($settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
+                    $analytics->Click($request, $request->Input('url'));
+                return new Response('', 204, ['Cache-Control' => 'no-store']);
+            })
+            ->Get('/admin/analytics', fn() => $analyticsAdmin->Index($request))
+            ->Post('/admin/analytics', fn() => $analyticsAdmin->Save($request))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')));
         if ($shared === null)
             $router
@@ -474,7 +486,14 @@ final class App
         if ($match !== null && ($refused = $this->AdminGate($request, $auth, $view)) !== null)
             return $refused;
         if ($match !== null)
-            return $match[0]($match[1]);
+        {
+            $response = $match[0]($match[1]);
+            // A site page someone looked at: counted for Admin → Analytics (no cookies, no addresses kept).
+            if ($request->method === 'GET' && $response->status === 200 && !str_starts_with($request->route, '/admin')
+                && str_starts_with($response->headers['Content-Type'] ?? 'text/html', 'text/html') && $settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
+                $analytics->Record($request, $auth->User());
+            return $response;
+        }
 
         return $router->Exists($request->route) ? Response::Text('Method not allowed', 405) : $site->NotFound($request);
     }

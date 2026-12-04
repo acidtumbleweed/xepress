@@ -50,6 +50,9 @@ serves them as a clean, responsive blog.
 - **Reports**: people signed in report a comment, an article, a page or a person (and plugins' things, like forum
   posts); Admin → **Reports** groups them by the thing for moderators and editors, who resolve them (hide or delete the
   comment, unpublish the article, a plugin's own action) or dismiss them. Every decision is logged.
+- **Analytics**, without cookies or keeping addresses: views by visitors and by signed-in people, different visitors
+  a day, the most viewed articles and pages, where visitors came from and the links to other sites they clicked
+  (Admin → **Analytics**, for admins and editors). Robots and browsers asking not to be tracked aren't counted.
 - **Comments** (off until you turn them on in Settings): people signed in comment on articles, with one level of
   replies, as plain text (no links or markup). Nothing waits, a person's first comment waits, or every comment waits
   for approval; people who can approve are never held back. Each article can close its own. Admin → **Comments**:

@@ -377,6 +377,14 @@
             "file": "articles/31-comments-and-author-pages.md",
             "excerpt": "Turning comments on, approving them, closing an article, and every writer's own page.",
             "published_at": "2026-11-02 07:50"
+        },
+        {
+            "slug": "analytics",
+            "title": "Analytics",
+            "category": "xepress-running",
+            "file": "articles/32-analytics.md",
+            "excerpt": "Views, visitors, the most read articles, where people came from and the links they followed: counted without cookies.",
+            "published_at": "2026-11-02 07:55"
         }
     ],
     "menu": [
