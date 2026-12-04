@@ -8,7 +8,7 @@ Everything you `Set()` on a context becomes an `IVariable`. This chapter is the 
 | `42`, `0` | `42`, `0` | true unless `0` | error | missing |
 | `2.5`, `2.0` | `2.5`, `2` | true unless `0.0` | error | missing |
 | `true`, `false` | `true`, `false` | itself | error | missing |
-| `null` | nothing | false | use `[]` instead (see below) | missing |
+| `null` | nothing | false | an empty list | missing |
 | `['a', 'b']` | `a b` | true unless `[]` | the items | the item |
 | `['k' => 'v', 'j' => 'w']` | `v w` | true unless `[]` | the values, keys as `key` | the item |
 | `ArrayAccess` object | its `__toString()`, or nothing | true; a `Countable` one only when not empty | if `Traversable` | `offsetGet` |
@@ -31,7 +31,7 @@ Print as `true`/`false`, which is what `aria-expanded`, `aria-hidden` and data a
 
 ## null
 
-Exists, prints nothing and is false. As a loop's collection, use `[]` rather than `null`: the generated code treats `null` as an empty list, but the interpreter currently reports an error. Setting a variable to `null` is the way to say "nothing" without the `?`:
+Exists, prints nothing and is false. As a loop's collection, `null` is an empty list, the same as `[]`. Setting a variable to `null` is the way to say "nothing" without the `?`:
 
 ```php
 $context->Set('error', $error ?? null);

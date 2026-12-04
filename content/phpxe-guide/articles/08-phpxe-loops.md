@@ -47,7 +47,7 @@ The collection must exist: a missing `collection` variable is an error (`Undefin
 <foreach> can only loop over an array or Traversable, got string.
 ```
 
-Set the variable to an empty list, `[]`, when there's nothing to show. (Don't rely on `null`: today the generated code treats it as an empty list but the interpreter reports an error, and they'll be made to agree.)
+When there's nothing to show, set the variable to an empty list, `[]`, or to `null`: both count as an empty list and run the `<else />` part. Anything else that isn't a list (a number, a string) is an error.
 
 ## First, last and in between
 
