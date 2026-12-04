@@ -161,6 +161,7 @@ final class Roles
         '/admin/reports' => 'reports.read',
         '/admin/media' => 'media.read',               // browsing, for pickers; changes are checked in MediaController
         '/admin/components/preview' => 'admin',
+        '/admin/ping' => 'admin',                     // the editors keep the sign-in alive while they're open
         '/admin/pages' => 'pages.read',
         '/admin/pages/new' => 'pages.create',
         '/admin/pages/menu' => 'menu.update',

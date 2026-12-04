@@ -455,6 +455,8 @@ final class App
             ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
             ->Get('/admin/plugins', fn() => $pluginAdmin->Index($request))
             ->Post('/admin/plugins/upload', fn() => $pluginAdmin->Upload($request))
+            // The editors ask every few minutes while open: keeps the sign-in alive, and tells them if it's gone.
+            ->Get('/admin/ping', fn() => Response::Json(['ok' => $auth->User() !== null]))
             ->Post('/admin/components/preview', fn() => $pluginAdmin->Preview($request, $siteTheme->Components($siteTheme->Active(), $request)))
             ->Get('/admin/plugins/themes', fn() => $plugins->Index($request))
             ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))

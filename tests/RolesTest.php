@@ -73,6 +73,18 @@ final class RolesTest extends TestCase
         $this->assertNull($this->Database()->Value('SELECT id FROM users WHERE email = ?', ['nope@example.com']));
     }
 
+    /** The editors' ping (every few minutes while one is open) keeps a sign-in alive and says when it's gone. */
+    public function testTheEditorsPing(): void
+    {
+        $this->Person('Cora Contributor', Roles::CONTRIBUTOR);
+        $this->SignInAs('Cora Contributor');
+        $this->assertSame(['ok' => true], json_decode($this->Get('/admin/ping', ['format' => 'json'])->body, true), 'anyone who writes may ask');
+        $this->Post('/signout');
+        $gone = $this->Get('/admin/ping', ['format' => 'json']);
+        $this->assertSame(403, $gone->status);
+        $this->assertFalse(json_decode($gone->body, true)['ok']);
+    }
+
     public function testContributorsSendArticlesForReview(): void
     {
         $this->Person('Cora Contributor', Roles::CONTRIBUTOR);

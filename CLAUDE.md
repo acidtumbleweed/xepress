@@ -23,6 +23,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `Auth::CONFIRM_SECONDS` (sign-in and install count; a `password` field in the same POST confirms) + an `admin_log`
   entry (`AdminLog`). A new action that changes theme code must call `$gate->Check()` and log what it did.
   Customize/Layout/activate are data, not code: no gate.
+- **Sessions** live in the main site's storage/sessions (NativeSession, `IDLE_SECONDS` = a day; sign-ins in PHP's own
+  folder are carried over once), never PHP's folder: shared hosts empty that after ~24 minutes and people lost what they
+  were saving. The editors (admin.js) ping GET /admin/ping every 5 minutes, warn when signed out, and keep a copy of
+  each save in localStorage (`xp-editor-copy:<form action>`), offered back when the save didn't land.
 - The article/page editor (Jodit) is themed in public/assets/jodit-theme.css, loaded AFTER jodit.min.css (same-specificity
   rules there would otherwise lose). Check its dialogs and pop-ups in both schemes when touching it.
 - Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag
