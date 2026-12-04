@@ -87,6 +87,8 @@ final class ReportsTest extends TestCase
         $this->assertStringContainsString('Hate or discrimination', $list);
         $this->assertStringContainsString('Hide the comment', $list);
         $this->assertStringContainsString('Reports (1)', $list, 'the admin menu counts things waiting');
+        $this->assertMatchesRegularExpression('/Community \((\d+)\)/', $list, 'its group adds up what waits inside');
+        $this->assertStringContainsString('admin-group admin-here', $this->Get('/admin/reports')->body, 'the group holding this page is marked');
         $this->Post('/admin/reports/close', ['kind' => 'comment', 'id' => (string)$comment, 'action' => 'hide', 'outcome' => 'Rule 2']);
         $this->assertSame('hidden', $this->Database()->Value('SELECT status FROM comments WHERE id = ?', [$comment]));
         $this->assertSame(0, $this->Open());

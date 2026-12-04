@@ -171,7 +171,7 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 - **A git checkout rebuilds itself after a pull**: build writes build/source (`Commands::SourceStamp` = VERSION + the
   commit, read from .git without git); `App::BuildAfterPull` (web requests only, not CLI/tests) rebuilds once when it differs.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
-  `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components, every POST checks CSRF (`Guard($r, true)`),
+  `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components; the admin bar = `App` `$menu` items in groups (Content, Community, Analytics, Site; `MenuGroups`: dropdowns, a group of one = a link, waiting counts summed on the group): a new screen goes into a group there; every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.
 - In phpxe templates a literal `{name}` is written `\{name}` (or `&#123;name}`); `<?php` is refused. A `class` on a
   component joins its root element's class (`<bulma-box class="mt-4">` = `class="box mt-4"`).

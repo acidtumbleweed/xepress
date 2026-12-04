@@ -6,7 +6,13 @@ From left to right:
 
 - **The site's name**, which takes you to the articles list.
 - **✎**, a round button that starts a new article from anywhere. Most visits to the admin are to write, so writing is always one click away.
-- **Articles, Pages, Media, Appearance, Plugins, People, Tools, Settings**: the sections. You only see the ones your role covers ([People, roles and bans](article:people-roles-and-bans)).
+- **The sections**, in four groups. Point at a group (or tap it) to open its menu; clicking its name goes to its first section:
+  - **Content**: Articles, Pages, Media.
+  - **Community**: Comments, Reports, Messages, People.
+  - **Analytics**.
+  - **Site**: Appearance, Plugins, Settings, Tools (and Sites, on the main site).
+
+  You only see the sections your role covers ([People, roles and bans](article:people-roles-and-bans)); a group left with one section is a plain link. Numbers in brackets are things waiting for you: comments to approve, open reports, new messages. A group shows the total of its sections, as in **Community (3)**.
 - **View site**, which opens the public site in a new tab.
 - **Sign out**.
 

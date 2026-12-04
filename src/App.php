@@ -173,57 +173,54 @@ final class App
         $auth = new Auth($this->session, $users, $shared);
         $sites = $this->config->IsSub() ? null : new Sites($this->config);
 
-        // The admin menu: only what the signed-in person's role can open.
+        // The admin menu: only what the signed-in person's role can open, in groups (MenuGroups).
+        $menuItem = fn(string $group, string $text, string $route, string $key = '') => ['group' => $group, 'text' => $text,
+            'url' => $request->Url($route), 'can' => Roles::ForRoute($route), 'key' => $key, 'count' => 0, 'note' => ''];
         $menu = array_values(array_filter(array_filter([
-            ['text' => 'Articles', 'url' => $request->Url('/admin'), 'can' => Roles::ForRoute('/admin')],
-            ['text' => 'Pages', 'url' => $request->Url('/admin/pages'), 'can' => Roles::ForRoute('/admin/pages')],
-            ['text' => 'Comments', 'url' => $request->Url('/admin/comments'), 'can' => Roles::ForRoute('/admin/comments'), 'key' => 'comments'],
-            ['text' => 'Reports', 'url' => $request->Url('/admin/reports'), 'can' => Roles::ForRoute('/admin/reports'), 'key' => 'reports'],
-            ['text' => 'Media', 'url' => $request->Url('/admin/media'), 'can' => Roles::ForRoute('/admin/media')],
-            ['text' => 'Analytics', 'url' => $request->Url('/admin/analytics'), 'can' => Roles::ForRoute('/admin/analytics')],
-            ['text' => 'Appearance', 'url' => $request->Url('/admin/appearance'), 'can' => Roles::ForRoute('/admin/appearance')],
-            ['text' => 'Plugins', 'url' => $request->Url('/admin/plugins'), 'can' => Roles::ForRoute('/admin/plugins')],
-            ['text' => 'People', 'url' => $request->Url('/admin/users'), 'can' => Roles::ForRoute('/admin/users')],
-            ['text' => 'Messages', 'url' => $request->Url('/admin/messages'), 'can' => Roles::ForRoute('/admin/messages')],
-            ['text' => 'Tools', 'url' => $request->Url('/admin/tools'), 'can' => Roles::ForRoute('/admin/tools')],
-            ['text' => 'Settings', 'url' => $request->Url('/admin/settings'), 'can' => Roles::ForRoute('/admin/settings')],
-            $sites === null ? null : ['text' => 'Sites', 'url' => $request->Url('/admin/sites'), 'can' => Roles::ForRoute('/admin/sites')],
+            $menuItem('Content', 'Articles', '/admin'),
+            $menuItem('Content', 'Pages', '/admin/pages'),
+            $menuItem('Content', 'Media', '/admin/media'),
+            $menuItem('Community', 'Comments', '/admin/comments', 'comments'),
+            $menuItem('Community', 'Reports', '/admin/reports', 'reports'),
+            $menuItem('Community', 'Messages', '/admin/messages', 'messages'),
+            $menuItem('Community', 'People', '/admin/users'),
+            $menuItem('Analytics', 'Analytics', '/admin/analytics'),
+            $menuItem('Site', 'Appearance', '/admin/appearance'),
+            $menuItem('Site', 'Plugins', '/admin/plugins'),
+            $menuItem('Site', 'Settings', '/admin/settings'),
+            $menuItem('Site', 'Tools', '/admin/tools', 'tools'),
+            $sites === null ? null : $menuItem('Site', 'Sites', '/admin/sites'),
         ]), fn(array $item) => $auth->Can($item['can'])));
+        $counts = [];
         // Comments: shown while comments are on or some exist; with how many wait for this person's approval.
         if ($auth->Can(Roles::ForRoute('/admin/comments')))
         {
             $commentCounts = (new \Xepress\Repository\CommentRepository($db))->Counts(Roles::Scope($auth->User()['role'], 'comments.read') === Roles::EVERY ? null : (int)$auth->User()['id']);
-            $keep = $settings->Get('comments') === 'on' || array_sum($commentCounts) > 0;
-            $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'comments' || $keep));
-            foreach ($menu as &$item)
-                if (($item['key'] ?? '') === 'comments' && $commentCounts['pending'] > 0)
-                    $item['text'] .= " ({$commentCounts['pending']})";
-            unset($item);
+            if ($settings->Get('comments') !== 'on' && array_sum($commentCounts) === 0)
+                $menu = array_values(array_filter($menu, fn(array $item) => $item['key'] !== 'comments'));
+            $counts['comments'] = $commentCounts['pending'];
         }
         // Reports: shown with how many things wait (and hidden while nothing was ever reported).
         if ($auth->Can(Roles::ForRoute('/admin/reports')))
         {
-            $reportRepo = new \Xepress\Repository\ReportRepository($db);
-            $openReports = $reportRepo->OpenCount();
-            $anyReports = $openReports > 0 || $db->Value('SELECT 1 FROM reports LIMIT 1') !== null;
-            $menu = array_values(array_filter($menu, fn(array $item) => ($item['key'] ?? '') !== 'reports' || $anyReports));
-            foreach ($menu as &$item)
-                if (($item['key'] ?? '') === 'reports' && $openReports > 0)
-                    $item['text'] .= " ($openReports)";
-            unset($item);
+            $counts['reports'] = (new \Xepress\Repository\ReportRepository($db))->OpenCount();
+            if ($counts['reports'] === 0 && $db->Value('SELECT 1 FROM reports LIMIT 1') === null)
+                $menu = array_values(array_filter($menu, fn(array $item) => $item['key'] !== 'reports'));
         }
-        if ($auth->Can('messages') && ($new = (new ContactRepository($db))->Counts()['new']) > 0)
-            foreach ($menu as &$item)
-                if ($item['can'] === 'messages')
-                    $item['text'] .= " ($new)";
-        unset($item);
+        if ($auth->Can('messages'))
+            $counts['messages'] = (new ContactRepository($db))->Counts()['new'];
+        foreach ($menu as &$entry)
+            $entry['count'] = (int)($counts[$entry['key']] ?? 0);
+        unset($entry);
         // The owner sees when a newer release is out (from the last check: this never calls out).
         if ($sites !== null && $auth->Can('updates') && Updater::For($this->config)->Available())
-            foreach ($menu as &$item)
-                if ($item['can'] === 'tools')
-                    $item['text'] .= ' (update)';
-        unset($item);
-        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', $menu)
+            foreach ($menu as &$entry)
+                if ($entry['key'] === 'tools')
+                    $entry['note'] = 'update';
+        unset($entry);
+        $menu = array_map(fn(array $m) => ['text' => $m['text'] . ($m['count'] > 0 ? " ({$m['count']})" : '') . ($m['note'] !== '' ? " ({$m['note']})" : '')] + $m, $menu);
+        $menuSection = self::MenuSection($menu, $request->Url($request->route));
+        $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', self::MenuGroups($menu, $menuSection))
             ->Share('accountUrl', $request->Url('/account'))->Share('subSite', $shared !== null)
             ->Share('mainUrl', $shared?->MainUrl() ?? '')
             ->Share('account', \Xepress\Theme\AccountLinks::For($auth, $request,
@@ -233,7 +230,7 @@ final class App
         if ($auth->Can('admin') && ($settings->Get('site_base') !== $request->base || $settings->Get('site_asset_base') !== $request->assetBase))
             $settings->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
         if (str_starts_with($request->route, '/admin'))
-            $view->Share('path', self::MenuSection($menu, $request->Url($request->route)));
+            $view->Share('path', $menuSection);
 
         $media = new MediaRepository($db);
         $themes = new Themes($this->config);
@@ -620,6 +617,36 @@ final class App
                 fclose($lock);
             }
         }
+    }
+
+    /**
+     * The admin bar: the menu's items in their groups (Content, Community, Analytics, Site), each a dropdown named
+     * after the group with the sum of what waits inside ("Community (3)"), or a plain link when the person's role
+     * leaves the group with one item. The group holding the current page and that page's item are marked active.
+     */
+    private static function MenuGroups(array $menu, string $active): array
+    {
+        $groups = [];
+        foreach ($menu as $item)
+            $groups[$item['group']][] = $item;
+        $bar = [];
+        foreach ($groups as $name => $items)
+        {
+            $here = in_array($active, array_column($items, 'url'), true);
+            if (count($items) === 1)
+            {
+                $bar[] = ['single' => true, 'text' => $items[0]['text'], 'url' => $items[0]['url'], 'items' => [],
+                    'class' => 'navbar-item' . ($here ? ' is-active' : '')];
+                continue;
+            }
+            $waiting = array_sum(array_column($items, 'count'));
+            $note = array_filter(array_column($items, 'note'));
+            $bar[] = ['single' => false, 'text' => $name . ($waiting > 0 ? " ($waiting)" : '') . ($note !== [] ? ' (' . reset($note) . ')' : ''),
+                'url' => $items[0]['url'], 'class' => 'navbar-item has-dropdown is-hoverable admin-group' . ($here ? ' admin-here' : ''),
+                'items' => array_map(fn(array $i) => ['text' => $i['text'], 'url' => $i['url'],
+                    'class' => 'navbar-item' . ($i['url'] === $active ? ' is-active' : '')], $items)];
+        }
+        return $bar;
     }
 
     /** The admin menu item a page belongs to: the longest menu URL the page's URL starts with. */
