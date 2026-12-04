@@ -195,15 +195,19 @@ final class Analytics
     /** People, not robots, previews, or browsers that asked not to be tracked. */
     private static function Countable(Request $request): bool
     {
+        return !self::Robot($request) && $request->Header('dnt') !== '1' && $request->Header('sec-gpc') !== '1';
+    }
+
+    /** A robot, a link preview or a page loaded ahead of time: not a person looking. */
+    public static function Robot(Request $request): bool
+    {
         $agent = $request->Header('user-agent');
         if ($agent === '' || preg_match(self::ROBOTS, $agent))
-            return false;
-        if ($request->Header('dnt') === '1' || $request->Header('sec-gpc') === '1')
-            return false;
+            return true;
         foreach (['sec-purpose', 'purpose', 'x-purpose', 'x-moz'] as $h)
             if (stripos($request->Header($h), 'prefetch') !== false || stripos($request->Header($h), 'preview') !== false)
-                return false;
-        return true;
+                return true;
+        return false;
     }
 
     private static function OwnHost(Request $request): string

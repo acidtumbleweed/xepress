@@ -42,6 +42,8 @@ final class Api
         private readonly ?UserRepository $users = null,
         /** fn(string $kind, string $id, string $reason, string $note): ?int (Controller\ReportsController::File) */
         private readonly ?\Closure $reports = null,
+        private readonly ?\Xepress\Repository\MediaRepository $media = null,
+        private readonly ?\Xepress\Security\CodeGate $gate = null,
     ) {}
 
     // region About the plugin and the site
@@ -385,6 +387,59 @@ final class Api
     public function Rebuild(): array
     {
         return ($this->rebuild)();
+    }
+
+    /**
+     * An image from the media library by id (what an `image` field holds): url, alt, width, height and the smaller
+     * copies (thumb, medium, srcset for <img srcset>). Null = not an image, or deleted.
+     */
+    public function Media(int $id): ?array
+    {
+        $row = $id > 0 ? $this->media?->Find($id) : null;
+        if ($row === null || ($row['deleted_at'] ?? null) !== null || !str_starts_with((string)($row['mime'] ?? $row['type'] ?? ''), 'image/'))
+            return null;
+        $sizes = \Xepress\View\Present::Sizes((string)$row['path'], $row['variants'] ?? null, isset($row['width']) ? (int)$row['width'] : null, $this->request);
+        return ['id' => (int)$row['id'], 'url' => \Xepress\View\Present::UploadUrl((string)$row['path'], $this->request), 'alt' => (string)($row['alt'] ?? ''),
+            'width' => isset($row['width']) ? (int)$row['width'] : null, 'height' => isset($row['height']) ? (int)$row['height'] : null,
+            'thumb' => $sizes['thumb'], 'medium' => $sizes['medium'], 'srcset' => $sizes['srcset']];
+    }
+
+    /**
+     * Before saving HTML or JavaScript an owner typed that visitors' browsers will run (an ad network's code, an
+     * embed): the same door as theme code. Null = go ahead (then log it with AdminLog); else why not, to show. The
+     * server may forbid it ('theme_code' => false), and the person must have confirmed their password in the last
+     * 15 minutes, or send it as a `password` field in the same POST.
+     */
+    public function CheckCode(string $what): ?string
+    {
+        if ($this->gate === null)
+            return 'Code can\'t be changed here.';
+        $refused = $this->gate->Check($this->request, "{$this->info->slug}: $what");
+        return $refused === null ? null : $refused['message'];
+    }
+
+    /** Whether code changes would need the password now (to ask for it in your form up front). */
+    public function CodeNeedsPassword(): bool
+    {
+        return $this->gate === null || !$this->gate->Ready();
+    }
+
+    /** A line in the admin log (Admin → Tools), as this plugin and the signed-in person: what was changed. */
+    public function AdminLog(string $detail): void
+    {
+        $this->gate?->Log($this->request, 'plugin.change', $this->info->slug, mb_substr($detail, 0, 500));
+    }
+
+    /** True when this request comes from a robot, a link preview or a prefetch, not a person (don't count it). */
+    public function Robot(): bool
+    {
+        return \Xepress\Analytics\Analytics::Robot($this->request);
+    }
+
+    /** True while the admin draws a preview (the editor's components): don't count views then. */
+    public function Previewing(): bool
+    {
+        return str_starts_with($this->request->route, '/admin');
     }
 
     /** Writes to the server's error log, marked with the plugin's name. */

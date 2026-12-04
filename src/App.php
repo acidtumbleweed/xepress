@@ -245,8 +245,10 @@ final class App
         $fileReport = function (string $kind, string $id, string $reason, string $note) use (&$reportsController): ?int {
             return $reportsController?->File($kind, $id, $reason, $note);
         };
-        $pluginManager->Boot($registry, fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
-            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport)));
+        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
+        $makePluginApi = fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport), $media, $gate);
+        $pluginManager->Boot($registry, $makePluginApi);
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
             '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
@@ -276,7 +278,6 @@ final class App
             $auth, $csrf, $this->session, $view, is_array($optimise = json_decode((string)$settings->Get('media.optimise'), true)) ? \Xepress\Content\Images::Options($optimise) : null);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
-        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $updater = Updater::For($this->config);
         $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -309,6 +310,7 @@ final class App
         $people = new UsersController($users, $settings, $auth, $csrf, $this->session, $view, new AdminLog($db), $registry, $shared);
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
+        $pluginAdmin->makeApi = \Closure::fromCallable($makePluginApi);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))

@@ -7,6 +7,8 @@ provider, Scryfall...) and do real work.
 
 Two plugins ship with xepress as worked examples; switch them on in Admin → Plugins:
 - `plugins/world-clock`: a component, settings, an admin page, a script that keeps the clocks ticking.
+- `plugins/ads`: its own database, a component, content and head filters, a public address (counted clicks), admin
+  pages with forms and the media picker, and owner-entered code through `$api->CheckCode`.
 - `plugins/magic-cards`: Magic: The Gathering from Scryfall: an API with caching, two components (a card, a
   decklist), public routes, an editor toolbar button, a content filter (`[[Card name]]`), hover pictures on the site.
 
@@ -243,6 +245,21 @@ Reports are grouped by the thing in **Admin → Reports**, for people whose role
 they resolve (optionally with one of your actions) or dismiss them all at once. Reasons: `spam`, `abuse`, `hate`,
 `sexual`, `illegal`, `false`, `other`. Events `report.created` (`int $reportId, string $kind, string $target`, kind =
 "<plugin>/<type>" for yours) and `report.closed` (`string $kind, string $target, string $status, string $outcome`: resolved|dismissed, what they did).
+
+### Images, code from owners, robots
+
+- `$api->Media($id)`: an image from the media library by id (what an `image` field holds): `url`, `alt`, `width`,
+  `height`, `thumb`, `medium`, `srcset`. Null when it isn't an image or was deleted. Admin pages can offer the media
+  picker: a `<setting-field>` with an image field in a form carrying `data-library`, `data-upload` and `data-token`,
+  plus `<media-picker />` and the admin's `appearance.js` (see plugins/ads/admin/edit.html).
+- `$api->CheckCode($what)`: before saving HTML or JavaScript an owner typed that visitors' browsers will run (an ad
+  network's code, an embed): the door theme code goes through. Null = go ahead; otherwise a message to show (the server
+  forbids it with `'theme_code' => false`, or the password wasn't confirmed in the last 15 minutes: a `password` field
+  in the same POST confirms it). `$api->CodeNeedsPassword()` says whether to put that field in the form.
+- `$api->AdminLog($detail)`: a line in the admin log (Tools), as your plugin and the signed-in person. Log every
+  change an owner makes.
+- `$api->Robot()`: the request comes from a robot, a link preview or a prefetch, not a person; `$api->Previewing()`:
+  the admin is drawing a preview. Don't count views then.
 
 ### The rest
 

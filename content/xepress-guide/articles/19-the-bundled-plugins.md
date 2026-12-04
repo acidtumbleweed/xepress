@@ -30,6 +30,37 @@ The page is sent with the right time already printed, so it's correct even witho
 
 A component with fields and a data callback, plugin settings, an admin page, and a site script and stylesheet. It's the smallest complete plugin, and the one to copy when starting your own.
 
+## Ads 📣
+
+Ads for the site: your own, or an ad network's. Switch it on in **Plugins**, then open **Plugins → Ads**.
+
+### Spots
+
+Every ad belongs to a **spot**, a name you make up: *sidebar*, *footer*, *in-articles*. Put a spot on the site with the **Ad spot** component, in a theme region (**Appearance → Layout**) or in an article or page (the editor's **Component** button), and type its name. A spot with several ads shows a different one each time; give an ad a higher **weight** to show it more often (weight 3 = three times as often as weight 1). An ad can also have dates: it shows from the first day to the last, both included.
+
+To put an ad inside **every article**, name a spot in the plugin's **Settings** and the paragraph to put it after.
+
+### Your own ads
+
+- **A picture with a link**: an image from the media library (smaller copies are used on small screens) and where it leads.
+- **A few words with a link**: a headline, a line or two of text, and where it leads.
+
+Both are counted: **views** (each time a person is shown the ad; robots and previews don't count) and **clicks** (a click goes through the site on its way, at `/p/ads/go/<number>`, to the address you saved). The list shows the last 30 days, the rate of clicks per view, and the totals ever. Nothing about who looked or clicked is kept. Links are marked `rel="sponsored"`, as search engines ask.
+
+### An ad network's code
+
+Choose **An ad network's code** and paste what the network gave you. It's shown exactly as it is, so it runs in your visitors' browsers, which is why saving it is treated like changing theme code: your password (if you haven't confirmed it in the last 15 minutes), the server may forbid it (`'theme_code' => false`), and every change is in the log. The same goes for **Code for every page's head**, for networks that want a script on every page. The network counts its own clicks; views are counted here.
+
+### Settings
+
+- **Label over each ad**: *Advertisement* by default; empty for none.
+- **Don't show ads to people who are signed in**: a thank-you for members.
+- **Spot to put inside every article** and **After paragraph**.
+
+### What it demonstrates
+
+Its own database (the ads and their daily counts), a component that draws different things each time, a content filter and a head filter, a public address that counts and redirects, two admin pages with forms (one using the media picker), and the code door plugins share with theme code (`$api->CheckCode`).
+
 ## Magic cards 🃏
 
 Cards from *Magic: The Gathering*, with their pictures, text and prices, from Scryfall's public API. Built for anyone who writes about the game, it's also the fuller example: an API client with caching, two components, public addresses, an editor button, a content filter and hover pictures on the site.
