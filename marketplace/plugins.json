@@ -1,0 +1,49 @@
+{
+    "xepress-plugins": 1,
+    "name": "xepress plugins",
+    "homepage": "https://github.com/acidtumbleweed/xepress/tree/main/marketplace",
+    "plugins": [
+        {
+            "slug": "boards",
+            "name": "Boards",
+            "description": "A community forum in the style of phpBB: categories of forums, topics and replies, per-role permissions, moderation, reports, ranks with coloured names, profiles and who's here. Links and embeds for articles and pages.",
+            "author": "xepress",
+            "homepage": "https://github.com/acidtumbleweed/xepress-boards",
+            "versions": [
+                {
+                    "version": "1.0.0",
+                    "stable": true,
+                    "requires": {
+                        "xepress": ">=0.3.0",
+                        "php": ">=8.2"
+                    },
+                    "download": "boards-1.0.0.zip",
+                    "sha256": "a4ced79ecbb98aaedc97e0c285b5fff16c2f1f220a13663a606707b9d5cf0df7",
+                    "released": "2026-12-04",
+                    "notes": "The first release: forums, topics, moderation, reports, ranks, profiles, who's here."
+                }
+            ]
+        },
+        {
+            "slug": "magic-cards",
+            "name": "Magic: The Gathering",
+            "description": "Magic cards from Scryfall in your articles: card links that show the whole card when visitors hover them (the editor's card button, or [[Card name]] in the text), a card component with its picture, text and price, and decklists.",
+            "author": "xepress",
+            "homepage": "https://github.com/acidtumbleweed/xepress-mtg",
+            "versions": [
+                {
+                    "version": "1.0.0",
+                    "stable": true,
+                    "requires": {
+                        "xepress": ">=0.2.0",
+                        "php": ">=8.2"
+                    },
+                    "download": "magic-cards-1.0.0.zip",
+                    "sha256": "67ad01a142f08526cfdb6eaa444894748c32b39984f21aadcd3c72d1d45bed90",
+                    "released": "2026-12-04",
+                    "notes": "The first release on its own: card links with hover pictures, card and decklist components."
+                }
+            ]
+        }
+    ]
+}

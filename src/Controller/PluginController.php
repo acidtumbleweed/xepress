@@ -202,6 +202,7 @@ final class PluginController
         $sources = [];
         foreach ($catalog as $url => $source)
             $sources[] = ['url' => $url, 'name' => $source['name'], 'homepage' => $source['homepage'], 'error' => $source['error'] ?? null,
+                'official' => in_array($url, \Xepress\Plugin\Marketplace::DEFAULT_SOURCES, true),
                 'count' => count($source['plugins'] ?? []), 'skipped' => (int)($source['skipped'] ?? 0),
                 'checked' => ($source['checked_at'] ?? '') === '' ? '' : Clock::Human($source['checked_at'])];
 
@@ -220,6 +221,8 @@ final class PluginController
             'zip' => class_exists(\ZipArchive::class),
             'running' => Requires::Describe(Requires::Running()),
             'max' => \Xepress\Plugin\Marketplace::MAX_SOURCES,
+            'official' => \Xepress\Plugin\Marketplace::DEFAULT_SOURCES[0],
+            'hasOfficial' => array_intersect(array_keys($catalog), \Xepress\Plugin\Marketplace::DEFAULT_SOURCES) !== [],
             'docsUrl' => 'https://github.com/acidtumbleweed/xepress/blob/main/docs/PLUGINS.md#marketplaces',
         ]);
     }

@@ -144,7 +144,27 @@ final class MarketplaceTest extends TestCase
 
     public function testMarketplaces(): void
     {
-        $this->assertStringContainsString('Find plugins in marketplaces', $this->Get('/admin/plugins/browse')->body);
+        // Every site starts with the official marketplace (marketplace/ in the repository): its list reads, and its
+        // zips are the files it lists.
+        $official = Marketplace::DEFAULT_SOURCES[0];
+        $folder = dirname(__DIR__) . '/marketplace';
+        $this->web[$official] = (string)file_get_contents("$folder/plugins.json");
+        foreach (glob("$folder/*.zip") as $zip)
+            $this->web[dirname($official) . '/' . basename($zip)] = (string)file_get_contents($zip);
+        $page = $this->Get('/admin/plugins/browse')->body;
+        $this->assertStringContainsString('xepress plugins</a> <span class="tag is-info is-rounded">official</span>', $page);
+        $this->assertStringContainsString('Install 1.0.0', $page);
+        foreach (Marketplace::Parse(json_decode($this->web[$official], true), $official)['plugins'] as $plugin)
+            foreach ($plugin['versions'] as $version)
+                $this->assertSame($version['sha256'], hash('sha256', $this->web[$version['download']] ?? ''), "{$plugin['slug']} {$version['version']}");
+        $this->assertSame(0, Marketplace::Parse(json_decode($this->web[$official], true), $official)['skipped']);
+
+        // Removed, it stays removed (and can be added back in one click).
+        $this->Post('/admin/plugins/sources', ['remove' => $official]);
+        $this->Flash();
+        $page = $this->Get('/admin/plugins/browse')->body;
+        $this->assertStringContainsString('Find plugins in marketplaces', $page);
+        $this->assertStringContainsString('Add the official marketplace', $page);
 
         // Only https, and only addresses that give a plugin list.
         $this->Post('/admin/plugins/sources', ['url' => 'http://plugins.example.org/plugins.json']);
@@ -157,7 +177,7 @@ final class MarketplaceTest extends TestCase
         $this->Post('/admin/plugins/sources', ['url' => self::SOURCE]);
         $this->assertSame('Added Example plugins.', $this->Flash()['text'] ?? null);
         $this->assertSame([self::SOURCE], json_decode($this->Database()->Value("SELECT value FROM settings WHERE name = ?", [Marketplace::SETTING]), true));
-        $this->assertSame(1, (int)$this->Database()->Value("SELECT COUNT(*) FROM admin_log WHERE action = 'plugin.source'"));
+        $this->assertSame(2, (int)$this->Database()->Value("SELECT COUNT(*) FROM admin_log WHERE action = 'plugin.source'"));
 
         // The newest stable version that runs here is offered: not the test version, not the one needing xepress 99.
         $page = $this->Get('/admin/plugins/browse')->body;

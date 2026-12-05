@@ -21,6 +21,11 @@ use Xepress\Repository\SettingsRepository;
 final class Marketplace
 {
     public const SETTING = 'plugin_sources';
+    /**
+     * The official marketplace (marketplace/ in xepress's repository): what a site lists until its owner changes the
+     * list (removing it saves the list, so it stays removed).
+     */
+    public const DEFAULT_SOURCES = ['https://raw.githubusercontent.com/acidtumbleweed/xepress/main/marketplace/plugins.json'];
     public const FORMAT = 1;
     public const MAX_SOURCES = 20;
     public const MAX_PLUGINS = 500;
@@ -41,7 +46,10 @@ final class Marketplace
     /** @return list<string> The sources' addresses, in the order they were added. */
     public function Sources(): array
     {
-        $list = json_decode($this->settings->Get(self::SETTING), true);
+        $saved = $this->settings->Get(self::SETTING);
+        if (trim($saved) === '')
+            return self::DEFAULT_SOURCES;
+        $list = json_decode($saved, true);
         return is_array($list) ? array_values(array_filter($list, fn($u) => is_string($u) && self::SafeUrl($u))) : [];
     }
 

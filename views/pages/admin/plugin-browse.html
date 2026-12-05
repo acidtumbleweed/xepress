@@ -73,7 +73,7 @@
                     <div class="mb-3">
                         <div class="is-flex is-justify-content-space-between is-align-items-flex-start" style="gap: .5rem">
                             <div style="min-width: 0">
-                                <p class="has-text-weight-semibold"><if cond="{source[homepage]}"><a href="{source[homepage]}" target="_blank" rel="noopener nofollow">{source[name]}</a><else />{source[name]}</if></p>
+                                <p class="has-text-weight-semibold"><if cond="{source[homepage]}"><a href="{source[homepage]}" target="_blank" rel="noopener nofollow">{source[name]}</a><else />{source[name]}</if><if cond="{source[official]}"> <span class="tag is-info is-rounded">official</span></if></p>
                                 <p class="is-size-7 xp-muted" style="overflow-wrap: anywhere">{source[url]}</p>
                                 <p class="is-size-7 xp-muted">{source[count]} plugins<if cond="{source[skipped]}" gt="0"> ({source[skipped]} listings left out: they weren't complete)</if><if cond="{source[checked]}"> · checked {source[checked]}</if></p>
                                 <if cond="{source[error]}"><p class="is-size-7 xp-danger-text">Couldn't read it: {source[error]}</p></if>
@@ -87,6 +87,13 @@
                 <else />
                     <p class="is-size-7 xp-muted mb-3">None yet.</p>
                 </foreach>
+                <if cond="{hasOfficial}"><else />
+                    <form method="post" action="{sourcesAction}" class="mb-4">
+                        <csrf-field /><input type="hidden" name="url" value="{official}">
+                        <button class="button is-small is-primary" type="submit" data-busy="Checking…">Add the official marketplace</button>
+                        <p class="help">xepress's own plugins (the forums, Magic cards…).</p>
+                    </form>
+                </if>
                 <form method="post" action="{sourcesAction}">
                     <csrf-field />
                     <bulma-field label="Add a marketplace">

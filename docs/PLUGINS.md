@@ -78,7 +78,9 @@ installed ones in `storage/plugins/`.
 
 ## Marketplaces
 
-Anyone can host a marketplace: a list of plugins at an https:// address. Owners add the marketplaces they trust in
+Anyone can host a marketplace: a list of plugins at an https:// address. Every site starts with the **official
+marketplace** (`marketplace/` in xepress's repository: the forums, Magic cards; its README says how to publish a
+version there); owners can remove it and add it back. Owners add the marketplaces they trust in
 **Admin → Plugins → Find plugins** (up to 20), search them, and install a plugin or update it in one click. The
 Plugins page says when a newer version is out (from what the marketplaces said last time; they're asked again every
 few hours, or with *Check again*).
@@ -433,4 +435,4 @@ querying the users table) won't be listed in a plugin directory.
 ## Plans
 
 - Email from plugins (to a user id; xepress sends it, respecting each person's choices).
-- Marketplaces: signed lists (authors' keys), an official marketplace, themes in them too.
+- Marketplaces: signed lists (authors' keys), themes in them too.
