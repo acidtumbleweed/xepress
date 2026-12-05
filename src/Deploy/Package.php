@@ -11,7 +11,7 @@ final class Package
 {
     /** Left out of the upload (paths from the top; a folder takes everything in it). */
     public const EXCLUDE = ['.git', '.github', '.gitignore', '.gitattributes', '.editorconfig', 'tests', '.phpunit.cache',
-        'phpunit.xml.dist', 'phpunit.xml', 'CLAUDE.md', 'composer.local.json', 'composer.local.lock', 'deploy.json'];
+        'phpunit.xml.dist', 'phpunit.xml', 'CLAUDE.md', 'composer.local.json', 'composer.local.lock', 'deploy.json', 'marketplace'];
 
     /** @param callable(string):void $log */
     public function __construct(private string $root, private $log = null)

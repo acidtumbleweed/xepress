@@ -44,6 +44,7 @@ final class Api
         private readonly ?\Closure $reports = null,
         private readonly ?\Xepress\Repository\MediaRepository $media = null,
         private readonly ?\Xepress\Security\CodeGate $gate = null,
+        private readonly ?SiteServices $site = null,
     ) {}
 
     // region About the plugin and the site
@@ -62,6 +63,41 @@ final class Api
     public function Url(string $path = '/'): string
     {
         return $this->request->Url($path);
+    }
+
+    /**
+     * The address of one of the plugin's own routes: /p/<slug><path>, or /<address><path> once the plugin claimed an
+     * address with Address(). Link('/') is its front page; Link('/topic/12') a route registered as '/topic/{id}'.
+     */
+    public function Link(string $path = '/'): string
+    {
+        $base = isset($this->registry->addresses[$this->info->slug]) ? '/' . $this->registry->addresses[$this->info->slug] : "/p/{$this->info->slug}";
+        $path = '/' . ltrim($path, '/');
+        return $this->request->Url($path === '/' ? $base : $base . $path);
+    }
+
+    /**
+     * Also answer at a top-level address the owner chose (usually a setting): Address('forum') makes /forum and
+     * /forum/... reach the plugin's routes, like /p/<slug>/... always does, and Link() use it. Returns null when it
+     * took, else why not (a name xepress uses, a page with that address, another plugin's; not a-z/0-9/dashes): show
+     * that to the owner. Call it in Register(), every request; '' gives the address back.
+     */
+    public function Address(string $address): ?string
+    {
+        $address = strtolower(trim($address, " /"));
+        unset($this->registry->addresses[$this->info->slug]);
+        if ($address === '')
+            return null;
+        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $address))
+            return "“{$address}” isn't an address: use lower-case letters, digits and dashes.";
+        if (in_array($address, \Xepress\Repository\PageRepository::RESERVED, true) || in_array($address, ['analytics', 'comments', 'plugin', 'go'], true))
+            return "xepress uses /{$address} itself: choose another address.";
+        if (($other = $this->registry->AtAddress($address)) !== null)
+            return "The plugin “{$other}” already answers at /{$address}.";
+        if ($this->site !== null && ($this->site->pageExists)($address))
+            return "A page already has the address /{$address} (Admin → Pages): rename one of them.";
+        $this->registry->addresses[$this->info->slug] = $address;
+        return null;
     }
 
     /** The address of a file in the plugin's assets/ folder. */
@@ -138,6 +174,47 @@ final class Api
             'joined' => $row['created_at'] ?? null,
             'authorPage' => Roles::Can($row, 'author.page') && ($row['slug'] ?? '') !== '' ? $this->request->Url('/author/' . rawurlencode($row['slug'])) : null,
         ];
+    }
+
+    /**
+     * The site's roles, highest first: slug => ['name' => 'Moderator', 'rank' => 35]. The owner names and adds them
+     * (People → Roles); a person's profile says which one is theirs (`role`). 'member' is everyone without a role.
+     * Good for letting owners choose roles in your settings ("who may post here"); to ask what someone may do in
+     * the site itself, use Can().
+     */
+    public function Roles(): array
+    {
+        return array_map(fn(array $r) => ['name' => $r['name'], 'rank' => (int)$r['rank']], Roles::All());
+    }
+
+    /** The rank of a role (member 10 … owner 100), to compare: Rank($user['role']) >= Rank('moderator'). */
+    public function Rank(?string $role): int
+    {
+        return Roles::Rank($role);
+    }
+
+    /**
+     * The sign-in page, coming back to $next afterwards (default: the page being shown). Send visitors there before
+     * they can post.
+     */
+    public function SignInUrl(?string $next = null): string
+    {
+        $next ??= $this->request->route . ($this->request->query === [] ? '' : '?' . http_build_query($this->request->query));
+        return $this->request->Url('/signin') . '?next=' . rawurlencode($next);
+    }
+
+    /**
+     * The CSRF token for forms on your pages: put it in a hidden field named _token (or send it as _token with a
+     * fetch()) and check CsrfValid($request) before changing anything on a POST. (Admin pages do this for you.)
+     */
+    public function CsrfToken(): string
+    {
+        return $this->site?->csrf->Token() ?? '';
+    }
+
+    public function CsrfValid(Request $request): bool
+    {
+        return $this->site !== null && $this->site->csrf->Valid($request);
     }
 
     /**
@@ -315,14 +392,31 @@ final class Api
      * <admin-layout> and the Bulma components, like xepress's own screens), $handler(Request, Api) returns its
      * variables (or a Response). $page '' is the main page; others are /admin/plugins/<slug>/<page>. POSTs are
      * checked for the CSRF token before your handler runs; put <csrf-field /> in your forms.
+     *
+     * Only people whose role has Plugins reach it, unless $allow(Api $api): bool lets someone else in too (say, the
+     * roles an owner chose to run a forum): signed in, and it says yes. Settings and switching the plugin stay with
+     * Plugins.
      */
-    public function AdminPage(string $title, string $view, ?callable $handler = null, string $page = ''): self
+    public function AdminPage(string $title, string $view, ?callable $handler = null, string $page = '', ?callable $allow = null): self
     {
         if ($page !== '' && (!preg_match('/^[a-z0-9-]{1,40}$/', $page) || in_array($page, ['settings', 'enable', 'disable', 'delete'], true)))
             throw new PluginException("{$this->info->slug}: admin page names are lower-case letters, digits and dashes, and not settings/enable/disable/delete.");
         if (!is_file("{$this->info->directory}/admin/$view.html"))
             throw new PluginException("{$this->info->slug}: the admin page needs admin/$view.html.");
-        $this->registry->adminPages[$this->info->slug][$page] = ['title' => mb_substr($title, 0, 60), 'view' => $view, 'handler' => $handler];
+        $this->registry->adminPages[$this->info->slug][$page] = ['title' => mb_substr($title, 0, 60), 'view' => $view, 'handler' => $handler,
+            'allow' => $allow === null ? null : fn() => (bool)$allow($this)];
+        return $this;
+    }
+
+    /**
+     * A link to one of your admin pages in the admin bar, in one of its groups (Content, Community, Analytics, Site),
+     * for whoever may open that page (Plugins, or the page's $allow).
+     */
+    public function AdminMenu(string $label, string $group = 'Community', string $page = ''): self
+    {
+        if (!in_array($group, ['Content', 'Community', 'Analytics', 'Site'], true))
+            throw new PluginException("{$this->info->slug}: admin menu groups are Content, Community, Analytics and Site.");
+        $this->registry->adminMenu[] = ['slug' => $this->info->slug, 'label' => mb_substr($label, 0, 30), 'group' => $group, 'page' => $page];
         return $this;
     }
 
@@ -381,6 +475,90 @@ final class Api
     public function Html(string $html): \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable
     {
         return new \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable($html);
+    }
+
+    /**
+     * One of your pages drawn inside the site's theme, like the site's own pages (header, menu, footer): the body is
+     * components/<view>.html from your plugin (compiled into every theme with your components), given $variables
+     * plus {plugin} and {id}. Return it from a Route handler. Options: 'description' (the lead line and the page's
+     * meta description), 'parent' => [name, url] (the theme's small link above the title), 'status' (200, 403…),
+     * 'manage' (an address for staff's "Edit this page" link; default: your main admin page).
+     */
+    public function Page(string $title, string $view, array $variables = [], array $options = []): \Xepress\Http\Response
+    {
+        if ($this->site === null)
+            throw new PluginException('Pages need the site (this Api was made without it).');
+        if (!preg_match('/^[a-z0-9][a-z0-9-]{0,39}$/', $view) || !is_file("{$this->info->directory}/components/$view.html"))
+            throw new PluginException("{$this->info->slug}: the page \"$view\" needs components/$view.html.");
+        return ($this->site->page)($this->info, mb_substr($title, 0, 200), $this->info->Prefix() . $view, $variables, $options + ['manage' => $this->AdminUrl()]);
+    }
+
+    /** The site's "not found" page (themed), to return from a route when there's no such thing. */
+    public function NotFound(): \Xepress\Http\Response
+    {
+        return $this->site === null ? \Xepress\Http\Response::Text('Not found', 404) : ($this->site->notFound)();
+    }
+
+    /**
+     * What a member wrote (Markdown) as HTML that's safe to print with Html(): strict (no styles, scripts, frames or
+     * components; links marked nofollow/ugc), line breaks kept. $images: 'all' (any http(s) picture), 'local' (only
+     * the site's own uploads, e.g. from StoreImage()) or 'none' (pictures become links).
+     */
+    public function Markdown(string $markdown, string $images = 'all'): \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable
+    {
+        return $this->Html(\Xepress\Content\UserHtml::FromMarkdown($markdown, in_array($images, \Xepress\Content\UserHtml::IMAGES, true) ? $images : 'none',
+            $this->request->assetBase . '/uploads/'));
+    }
+
+    /**
+     * Saves a picture someone uploaded ($request->files[0]: uploads come as a list) for your plugin: only images (JPEG, PNG, GIF,
+     * WebP, AVIF; the type is read from the file), at most $maxBytes, made smaller when wider than $maxWidth (800,
+     * 1280, 1600 or 1920), counted in the site's storage limit, in public/uploads/plugins/<slug>/. Returns
+     * ['name' => 'YYYY/MM/x.webp' (keep it, to remove the file later), 'url', 'width', 'height', 'bytes'].
+     *
+     * @throws PluginException with a message for the person (too large, not a picture, no room left …)
+     */
+    public function StoreImage(array $file, int $maxBytes = 5 * 1024 * 1024, int $maxWidth = 1600): array
+    {
+        if ($this->site === null)
+            throw new PluginException('Uploads aren\'t available here.');
+        $store = new \Xepress\Content\MediaStore($this->ImageFolder(), max(1, $maxBytes), $this->site->realUploads, $this->site->quota);
+        $tmp = (string)($file['tmp_name'] ?? '');
+        $mime = $tmp !== '' && is_file($tmp) ? ((new \finfo(FILEINFO_MIME_TYPE))->file($tmp) ?: '') : '';
+        if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && !in_array($mime, ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'], true))
+            throw new PluginException('That isn\'t a picture: JPEG, PNG, GIF, WebP or AVIF, please.');
+        try
+        {
+            $optimise = in_array($maxWidth, [800, 1280, 1600, 1920], true) && \Xepress\Content\Images::CanRead($mime)
+                ? ['format' => \Xepress\Content\Images::CanWrite('webp') ? 'webp' : 'keep', 'quality' => 82, 'max' => $maxWidth] : null;
+            $stored = $store->Store($file, ['variants' => false, 'optimise' => $optimise]);
+        }
+        catch (\RuntimeException $e)
+        {
+            throw new PluginException($e->getMessage(), 0, $e);
+        }
+        return ['name' => $stored['path'], 'url' => $this->ImageUrl($stored['path']), 'width' => $stored['width'], 'height' => $stored['height'], 'bytes' => $stored['size']];
+    }
+
+    /** The address of a picture StoreImage() saved, by its name. */
+    public function ImageUrl(string $name): string
+    {
+        return \Xepress\View\Present::UploadUrl("plugins/{$this->info->slug}/" . ltrim($name, '/'), $this->request);
+    }
+
+    /** Removes a picture StoreImage() saved (by its name); false when there was none. */
+    public function RemoveImage(string $name): bool
+    {
+        if ($this->site === null || !preg_match('#^[A-Za-z0-9/_.-]+$#', $name) || str_contains($name, '..'))
+            return false;
+        $exists = is_file($this->ImageFolder() . '/' . $name);
+        (new \Xepress\Content\MediaStore($this->ImageFolder(), 1, false, $this->site->quota))->Remove($name);
+        return $exists;
+    }
+
+    private function ImageFolder(): string
+    {
+        return $this->site->uploads . "/plugins/{$this->info->slug}";
     }
 
     /** Rebuilds the themes and the plugin's admin pages with the admin compiler (after changing templates). */

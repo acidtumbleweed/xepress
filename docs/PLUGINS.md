@@ -35,9 +35,25 @@ my-plugin/                 the folder name is the plugin's id (lower-case letter
     "homepage": "https://example.com",
     "description": "What it does, in a sentence or two.",
     "main": "Vendor\\MyPlugin\\MyPlugin",
-    "autoload": { "Vendor\\MyPlugin\\": "src/" }
+    "autoload": { "Vendor\\MyPlugin\\": "src/" },
+    "requires": { "xepress": ">=0.3.0", "php": ">=8.2" }
 }
 ```
+
+**`version`** is the plugin's own version (`1.2.0`; a suffix like `1.3.0-beta` marks a test version). **`requires`**
+says what it needs to run: xepress and PHP versions, each a range. A site that doesn't fit refuses to install or
+switch it on, saying why, and if a site stops fitting (an older PHP, a major xepress update) the plugin is switched
+off with the reason instead of failing. Say what you test against: it saves owners from errors you already know of.
+
+| Range | Means |
+|---|---|
+| `>=0.3.0` (or just `0.3`) | this or newer |
+| `>0.2.0`, `<1.0`, `<=1.4`, `=0.3.1` | newer than, older than, up to, exactly |
+| `^0.3` / `^1.2` | 0.3.x only / 1.2 or newer below 2.0 |
+| `>=0.3 <1.0` | both (a comma works too) |
+| `^1.0 \|\| ^2.0` | either |
+
+Versions compare number by number (`0.3` = `0.3.0`); `0.3.0-beta` comes before `0.3.0`.
 
 ```php
 <?php
@@ -56,8 +72,66 @@ final class MyPlugin implements Plugin
 }
 ```
 
-Owners install a plugin as a `.zip` (the folder, or its contents) in **Admin → Plugins**, then switch it on. Plugins
-that ship with xepress live in `plugins/`; installed ones in `storage/plugins/`.
+Owners install a plugin as a `.zip` (the folder, or its contents) in **Admin → Plugins**, or from a marketplace in
+**Admin → Plugins → Find plugins** (below), then switch it on. Plugins that ship with xepress live in `plugins/`;
+installed ones in `storage/plugins/`.
+
+## Marketplaces
+
+Anyone can host a marketplace: a list of plugins at an https:// address. Every site starts with the **official
+marketplace** (`marketplace/` in xepress's repository: the forums, Magic cards; its README says how to publish a
+version there); owners can remove it and add it back. Owners add the marketplaces they trust in
+**Admin → Plugins → Find plugins** (up to 20), search them, and install a plugin or update it in one click. The
+Plugins page says when a newer version is out (from what the marketplaces said last time; they're asked again every
+few hours, or with *Check again*).
+
+- **What's offered**: each plugin's newest **stable** version that runs on that site (its `requires`). Test versions
+  (`"stable": false`, or a version with a suffix) aren't offered. When the newest needs a newer xepress or PHP, the
+  page says so and offers the newest one that fits.
+- **Safety**: the download must match the `sha256` the list gives, must be the plugin the listing names, and is then
+  installed exactly like an uploaded .zip: the same file checks, the owner's password, the admin log
+  (`plugin.install`; adding and removing marketplaces is `plugin.source`). A marketplace can't push anything: nothing
+  is installed or updated until the owner clicks. Only add marketplaces you trust; they offer code that runs on your
+  server.
+
+### Hosting one
+
+Put your plugin .zips in a folder and run
+
+```bash
+php bin/xepress plugin market path/to/folder --name="Acme plugins"
+```
+
+It writes `plugins.json` there: every zip's name, version, `requires` and sha256. Upload the folder anywhere that
+serves https (GitHub Pages, a release's files, any web host) and give people the address of its `plugins.json`. For a
+new version, add its .zip and run it again: what you wrote by hand in `plugins.json` (notes, `"stable": false`,
+`homepage`) stays. The format, if you'd rather write it yourself:
+
+```json
+{
+    "xepress-plugins": 1,
+    "name": "Acme plugins",
+    "homepage": "https://acme.example/plugins/",
+    "plugins": [
+        {
+            "slug": "boards",
+            "name": "Boards",
+            "description": "A forum.",
+            "author": "Acme",
+            "homepage": "https://github.com/acme/boards",
+            "versions": [
+                { "version": "1.1.0", "stable": true, "requires": { "xepress": ">=0.3.0" },
+                  "download": "boards-1.1.0.zip", "sha256": "…64 hex digits…",
+                  "released": "2026-12-01", "notes": "What's new, in a sentence." }
+            ]
+        }
+    ]
+}
+```
+
+`download` is an https:// address, or a path next to the list (`boards-1.1.0.zip`) or from its site's root
+(`/files/boards-1.1.0.zip`). Listings that are incomplete (no name, a slug that isn't lower-case letters, digits and
+dashes, no version with a download and a sha256) are left out, and the page counts them.
 
 ## What `$api` offers
 
@@ -139,6 +213,64 @@ $api->Route('POST', '/webhook', function ($request, $params, $api) { ... });
 They answer at `/p/<id>/card/black-lotus`. Return an array (sent as JSON), a string (HTML) or a `Response`. Visitors
 reach them without signing in, and anyone can make an account: check `$api->Can('site')` (or another permission from
 `src/Security/Roles.php`) for staff-only things, and verify signatures on webhooks.
+
+### Pages of your own (a forum, a shop, a gallery)
+
+A route can answer with a whole page drawn **inside the site's theme**, with its header, menu and footer, like the
+site's own pages:
+
+```php
+$api->Route('GET', '/', fn($request, $params, $api) => $api->Page('Community', 'index', ['forums' => $forums],
+    ['description' => 'Talk about anything', 'parent' => ['Home', $api->Url('/')]]));
+$api->Route('GET', '/topic/{id}', function ($request, $params, $api) {
+    $topic = ...;
+    return $topic === null ? $api->NotFound() : $api->Page($topic['title'], 'topic', ['topic' => $topic]);
+});
+```
+
+- The body is `components/<view>.html` from your plugin (`components/index.html` above), a phpxe template compiled into
+  every theme with your other components, given your variables plus `{plugin[assets]}`. Load its CSS with `SiteAsset`.
+- Options: `description` (the lead line under the title, and the page's description for search engines), `parent`
+  (`[name, url]`: the small link above the title), `status` (e.g. 403), `manage` (where staff's "Edit this page"
+  link goes; your main admin page by default).
+- `$api->NotFound()` is the site's own "not found" page.
+
+**An address of its own.** Routes always answer at `/p/<slug>/...`. A plugin can also claim a top-level address the
+owner chooses, usually from a setting:
+
+```php
+$api->Settings([['key' => 'address', 'label' => 'Address', 'type' => 'text', 'default' => 'forum']]);
+$problem = $api->Address((string)$api->Setting('address'));   // null = /forum and /forum/... now reach your routes
+$api->Link('/topic/12');                                      // "/forum/topic/12" (or "/p/<slug>/topic/12")
+```
+
+Use `Link()` for every address of yours, so links follow the owner's choice. `Address()` refuses names xepress uses
+(admin, article, category, author, p …), one another plugin took, and one a page already has (it returns why: show
+it in your admin page); once you have it, new pages can't take it.
+
+**Forms on your pages.** Put `$api->CsrfToken()` in a hidden field named `_token` (or send it with a `fetch()`), and
+check `$api->CsrfValid($request)` before changing anything on a POST. Send visitors to `$api->SignInUrl()` (they come
+back to the page they were on).
+
+**What members write.** `$api->Markdown($text, $images)` turns what someone typed (Markdown, line breaks kept) into
+HTML that's safe to print with `{...}` (it returns `Html`): no scripts, styles, frames or components, links marked
+`rel="nofollow ugc"`, headings no bigger than h3. `$images`: `'all'` (any http(s) picture), `'local'` (only the site's
+own uploads: nothing loaded from other servers) or `'none'` (pictures become links).
+
+**Members' pictures.** `$api->StoreImage($request->files[0])` saves an uploaded picture for your plugin (JPEG, PNG,
+GIF, WebP or AVIF, read from the file itself; at most `$maxBytes`; made smaller when wider than `$maxWidth`) in
+`uploads/plugins/<slug>/`, counted in the site's storage limit. It returns `name` (keep it), `url`, `width`, `height`,
+`bytes`, or throws a `PluginException` whose message is for the person. `$api->ImageUrl($name)` is its address again,
+`$api->RemoveImage($name)` removes it (when the post goes, say).
+
+**Roles to choose from.** `$api->Roles()` is the site's roles, highest first (`slug => [name, rank]`, `member` = no
+role), for settings like "who may post here"; `$api->Rank($role)` compares them. A profile's `role` says whose is
+whose.
+
+**Opening your admin page to more people.** By default only people whose role has *Plugins* reach your admin pages.
+`AdminPage(..., $allow)` lets others in too: `fn(Api $api) => in_array($api->User()['role'], $chosenRoles)`. Your
+settings and switching the plugin on and off stay with Plugins. `$api->AdminMenu('Forum', 'Community')` puts a link
+to it in the admin bar (groups: Content, Community, Analytics, Site) for whoever may open it.
 
 ### Other services
 
@@ -302,5 +434,5 @@ querying the users table) won't be listed in a plugin directory.
 
 ## Plans
 
-- Pages made by plugins (a shop, a gallery) and blocks inside pages.
-- A shared directory to find plugins and themes, with authors' signatures.
+- Email from plugins (to a user id; xepress sends it, respecting each person's choices).
+- Marketplaces: signed lists (authors' keys), themes in them too.

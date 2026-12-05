@@ -75,12 +75,15 @@ final class PageRepository
      *
      * @param array{title: string, slug?: string, kind: string, body: string, description?: string, status: string, options?: array} $input
      */
+    /** Top-level addresses plugins answer at (Api::Address), set by App: pages can't take them either. */
+    public static array $taken = [];
+
     public function Save(?int $id, array $input): int
     {
         $now = Clock::Now();
         $kind = isset(self::KINDS[$input['kind']]) ? $input['kind'] : self::CONTENT;
         $slug = Slug::From(($input['slug'] ?? '') !== '' ? $input['slug'] : $input['title']);
-        if (in_array($slug, self::RESERVED, true))
+        if (in_array($slug, self::RESERVED, true) || in_array($slug, self::$taken, true))
             $slug .= '-page';
         $slug = Slug::Unique($slug, fn(string $s) => (bool)$this->db->Value('SELECT 1 FROM pages WHERE slug = ? AND id <> ?', [$s, $id ?? 0]));
 

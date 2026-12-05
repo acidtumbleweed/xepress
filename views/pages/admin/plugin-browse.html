@@ -1,0 +1,114 @@
+<admin-layout title="Find plugins">
+    <div class="page-head">
+        <bulma-title size="3">Plugins</bulma-title>
+        <a class="button is-small" href="{docsUrl}" target="_blank" rel="noopener">Hosting a marketplace ↗</a>
+    </div>
+    <bulma-tabs items="{tabs}" current="{tabCurrent}" />
+
+    <div class="columns">
+        <div class="column">
+            <if cond="{sources}">
+                <form method="get" action="{browseUrl}" class="field has-addons mb-4">
+                    <div class="control is-expanded"><input class="input" type="search" name="q" value="{query}" placeholder="Search the marketplaces' plugins"></div>
+                    <div class="control"><button class="button" type="submit">Search</button></div>
+                </form>
+                <foreach collection="{plugins}" as="plugin">
+                    <div class="box plugin-row">
+                        <div class="plugin-main">
+                            <p class="title is-5 mb-1">{plugin[name]} <span class="xp-muted is-size-6 has-text-weight-normal">{plugin[version]}</span></p>
+                            <p class="is-size-7 xp-muted mb-2">
+                                <if cond="{plugin[author]}">by {plugin[author]} · </if>from {plugin[sourceName]}
+                                <if cond="{plugin[released]}"> · released {plugin[released]}</if>
+                                <if cond="{plugin[homepage]}"> · <a href="{plugin[homepage]}" target="_blank" rel="noopener nofollow">homepage ↗</a></if>
+                            </p>
+                            <p class="is-size-7">{plugin[description]}</p>
+                            <if cond="{plugin[requires]}"><p class="is-size-7 mt-1"><strong>Needs:</strong> {plugin[requires]}</p></if>
+                            <if cond="{plugin[notes]}"><p class="is-size-7 mt-1"><strong>What's new:</strong> {plugin[notes]}</p></if>
+                            <if cond="{plugin[noStable]}">
+                                <p class="is-size-7 mt-2 xp-danger-text">No stable version yet: only test versions, which aren't offered here.</p>
+                            <elseif cond="{plugin[blocked]}" />
+                                <p class="is-size-7 mt-2 xp-danger-text"><strong>Its newest version, {plugin[latest]}, can't run here:</strong> {plugin[blocked]}<if cond="{plugin[version]}"> {plugin[version]} is the newest that can.</if></p>
+                            </if>
+                        </div>
+                        <div class="plugin-actions">
+                            <if cond="{plugin[state]}" eq="bundled">
+                                <span class="tag">Ships with xepress</span>
+                            <elseif cond="{plugin[state]}" eq="current" />
+                                <span class="tag is-success">Installed {plugin[installed]}</span>
+                            <elseif cond="{plugin[state]}" eq="blocked" />
+                                <if cond="{plugin[installed]}"><span class="tag">Installed {plugin[installed]}</span><else /><span class="tag">Can't install</span></if>
+                            <else />
+                                <if cond="{plugin[installed]}"><span class="tag">Installed {plugin[installed]}</span></if>
+                                <if cond="{allowed}"><if cond="{zip}">
+                                    <form method="post" action="{installAction}" class="plugin-enable">
+                                        <csrf-field />
+                                        <input type="hidden" name="source" value="{plugin[source]}">
+                                        <input type="hidden" name="slug" value="{plugin[slug]}">
+                                        <input type="hidden" name="version" value="{plugin[version]}">
+                                        <if cond="{confirmed}"><else /><input class="input is-small" type="password" name="password" placeholder="Your password" autocomplete="current-password" required></if>
+                                        <button class="button is-small is-primary" type="submit" data-busy="Installing…"><if cond="{plugin[state]}" eq="update">Update to {plugin[version]}<else />Install {plugin[version]}</if></button>
+                                    </form>
+                                </if></if>
+                            </if>
+                        </div>
+                    </div>
+                <else />
+                    <div class="box"><p class="xp-muted"><if cond="{query}">Nothing matches "{query}".<else />The marketplaces you added don't list any plugins (yet).</if></p></div>
+                </foreach>
+            <else />
+                <div class="box content">
+                    <p><strong>Find plugins in marketplaces.</strong> A marketplace is a list of plugins that someone hosts at a web address: a developer for their own plugins, a community for many. Add the ones you trust on the right, then install and update plugins from here in one click.</p>
+                    <p class="xp-muted is-size-7">Every download is checked against the fingerprint (sha256) its marketplace lists, and a plugin that needs a newer xepress or PHP than this site has isn't offered. Installing still asks for your password and goes in the log, like uploading a .zip.</p>
+                </div>
+            </if>
+        </div>
+
+        <div class="column is-4">
+            <bulma-box>
+                <div class="is-flex is-justify-content-space-between is-align-items-baseline">
+                    <bulma-subtitle size="5">Marketplaces</bulma-subtitle>
+                    <if cond="{sources}"><a class="is-size-7" href="{refreshUrl}">Check again</a></if>
+                </div>
+                <foreach collection="{sources}" as="source">
+                    <div class="mb-3">
+                        <div class="is-flex is-justify-content-space-between is-align-items-flex-start" style="gap: .5rem">
+                            <div style="min-width: 0">
+                                <p class="has-text-weight-semibold"><if cond="{source[homepage]}"><a href="{source[homepage]}" target="_blank" rel="noopener nofollow">{source[name]}</a><else />{source[name]}</if><if cond="{source[official]}"> <span class="tag is-info is-rounded">official</span></if></p>
+                                <p class="is-size-7 xp-muted" style="overflow-wrap: anywhere">{source[url]}</p>
+                                <p class="is-size-7 xp-muted">{source[count]} plugins<if cond="{source[skipped]}" gt="0"> ({source[skipped]} listings left out: they weren't complete)</if><if cond="{source[checked]}"> · checked {source[checked]}</if></p>
+                                <if cond="{source[error]}"><p class="is-size-7 xp-danger-text">Couldn't read it: {source[error]}</p></if>
+                            </div>
+                            <form method="post" action="{sourcesAction}" data-confirm="Remove {source[name]}? Plugins installed from it stay.">
+                                <csrf-field /><input type="hidden" name="remove" value="{source[url]}">
+                                <button class="button is-small is-white" type="submit" aria-label="Remove {source[name]}">✕</button>
+                            </form>
+                        </div>
+                    </div>
+                <else />
+                    <p class="is-size-7 xp-muted mb-3">None yet.</p>
+                </foreach>
+                <if cond="{hasOfficial}"><else />
+                    <form method="post" action="{sourcesAction}" class="mb-4">
+                        <csrf-field /><input type="hidden" name="url" value="{official}">
+                        <button class="button is-small is-primary" type="submit" data-busy="Checking…">Add the official marketplace</button>
+                        <p class="help">xepress's own plugins (the forums, Magic cards…).</p>
+                    </form>
+                </if>
+                <form method="post" action="{sourcesAction}">
+                    <csrf-field />
+                    <bulma-field label="Add a marketplace">
+                        <input class="input" type="url" name="url" placeholder="https://example.com/plugins.json" pattern="https://.*" required>
+                    </bulma-field>
+                    <button class="button is-small" type="submit" data-busy="Checking…">Add</button>
+                    <p class="help">The address of its list (a .json file). Up to {max}. Only add marketplaces you trust: plugins run PHP on your server.</p>
+                </form>
+            </bulma-box>
+            <bulma-box>
+                <bulma-subtitle size="6">This site</bulma-subtitle>
+                <p class="is-size-7">{running}</p>
+                <p class="help">Plugins say which versions they need; only those that run here are offered.</p>
+            </bulma-box>
+        </div>
+    </div>
+    <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>
+</admin-layout>

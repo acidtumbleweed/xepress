@@ -160,7 +160,7 @@ final class Plugins
             $this->RebuildThemes();
     }
 
-    /** Deletes an installed plugin (not one that ships with xepress), its build and its switch. */
+    /** Deletes an installed plugin (not one that ships with xepress), its build, its switch, its database and pictures. */
     public function Delete(string $slug): void
     {
         $plugin = $this->Get($slug);
@@ -170,6 +170,14 @@ final class Plugins
         Themes::Remove($plugin->directory);
         Themes::Remove($this->AdminBuildDirectory($slug));
         Store::Remove($this->config->storage, $slug);
+        // Pictures its members uploaded (Api::StoreImage).
+        $pictures = $this->config->Uploads() . "/plugins/$slug";
+        if (is_dir($pictures))
+        {
+            $bytes = \Xepress\Storage\Quota::Count($pictures);
+            Themes::Remove($pictures);
+            (new \Xepress\Storage\Quota($this->config))->Removed($bytes);
+        }
         @unlink($this->InstalledDirectory() . "/.$slug.files.json");
         $this->Forget();
     }
@@ -202,7 +210,7 @@ final class Plugins
                         unset($registry->components[$key]);
                 unset($registry->adminPages[$plugin->slug], $registry->settings[$plugin->slug]);
                 $registry->routes = array_values(array_filter($registry->routes, fn($r) => $r['slug'] !== $plugin->slug));
-                $why = $e::class . ': ' . $e->getMessage() . ' (' . str_replace($plugin->directory . '/', '', $e->getFile()) . ':' . $e->getLine() . ')';
+                $why = $e instanceof PluginException ? $e->getMessage() : $e::class . ': ' . $e->getMessage() . ' (' . str_replace($plugin->directory . '/', '', $e->getFile()) . ':' . $e->getLine() . ')';
                 error_log("xepress: switched the plugin {$plugin->slug} off: $why");
                 try
                 {
@@ -219,6 +227,8 @@ final class Plugins
     /** Loads a plugin's main class (with its autoload) and makes one. @throws PluginException */
     public function Instantiate(PluginInfo $plugin): Plugin
     {
+        if (($problems = $plugin->Problems()) !== [])
+            throw new PluginException("$plugin->name $plugin->version can't run on this site. " . implode(' ', $problems));
         if ($plugin->main === '')
             return new class implements Plugin { public function Register(Api $api): void {} };   // templates only
         $this->Autoload($plugin);

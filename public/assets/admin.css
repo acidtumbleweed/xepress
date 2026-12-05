@@ -414,3 +414,5 @@ kbd { font-family: var(--bulma-family-code); font-size: .8em; padding: .05em .35
 .xp-key-members { background: color-mix(in srgb, var(--bulma-success) 80%, var(--bulma-scheme-main)); }
 .analytics-tiles .box { height: 100%; }
 .analytics-url { word-break: break-all; }
+.plugin-update { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: 0; }
+.plugin-update .input { width: 11rem; }

@@ -173,6 +173,33 @@ final class App
         $auth = new Auth($this->session, $users, $shared);
         $sites = $this->config->IsSub() ? null : new Sites($this->config);
 
+
+        $media = new MediaRepository($db);
+        $themes = new Themes($this->config);
+        // Plugins: every enabled one registers what it adds, on every request (docs/PLUGINS.md).
+        $pluginManager = new Plugins($this->config);
+        $registry = new Registry();
+        // Plugins file reports through the same controller as the site's form (made further down).
+        $reportsController = null;
+        $fileReport = function (string $kind, string $id, string $reason, string $note) use (&$reportsController): ?int {
+            return $reportsController?->File($kind, $id, $reason, $note);
+        };
+        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
+        // Plugins' pages are drawn by the site controller (made further down).
+        $siteController = null;
+        $pluginSite = new \Xepress\Plugin\SiteServices(
+            \Closure::fromCallable(function (PluginInfo $plugin, string $title, string $view, array $variables, array $options) use (&$siteController, $request): Response {
+                return $siteController->PluginPage($request, $plugin, $title, $view, $variables, $options);
+            }),
+            \Closure::fromCallable(function () use (&$siteController, $request): Response {
+                return $siteController->NotFound($request);
+            }),
+            $csrf, $this->config->Uploads(), $this->realUploads, new \Xepress\Storage\Quota($this->config),
+            \Closure::fromCallable(fn(string $slug) => (bool)$db->Value('SELECT 1 FROM pages WHERE slug = ?', [$slug])));
+        $makePluginApi = fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
+            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport), $media, $gate, $pluginSite);
+        $pluginManager->Boot($registry, $makePluginApi);
+        PageRepository::$taken = array_values($registry->addresses);
         // The admin menu: only what the signed-in person's role can open, in groups (MenuGroups).
         $menuItem = fn(string $group, string $text, string $route, string $key = '') => ['group' => $group, 'text' => $text,
             'url' => $request->Url($route), 'can' => Roles::ForRoute($route), 'key' => $key, 'count' => 0, 'note' => ''];
@@ -191,6 +218,15 @@ final class App
             $menuItem('Site', 'Tools', '/admin/tools', 'tools'),
             $sites === null ? null : $menuItem('Site', 'Sites', '/admin/sites'),
         ]), fn(array $item) => $auth->Can($item['can'])));
+        // Plugins' links (Api::AdminMenu): for people who may open that page.
+        foreach ($registry->adminMenu as $link)
+        {
+            $definition = $registry->adminPages[$link['slug']][$link['page']] ?? null;
+            if ($definition !== null && ($auth->Can('plugins') || ($auth->User() !== null && $definition['allow'] !== null && ($definition['allow'])())))
+                $menu[] = ['group' => $link['group'], 'text' => $link['label'], 'url' => $request->Url("/admin/plugins/{$link['slug']}" . ($link['page'] === '' ? '' : "/{$link['page']}")),
+                    'can' => '', 'key' => 'plugin:' . $link['slug'], 'count' => 0, 'note' => ''];
+        }
+        usort($menu, fn(array $a, array $b) => array_search($a['group'], ['Content', 'Community', 'Analytics', 'Site']) <=> array_search($b['group'], ['Content', 'Community', 'Analytics', 'Site']));
         $counts = [];
         // Comments: shown while comments are on or some exist; with how many wait for this person's approval.
         if ($auth->Can(Roles::ForRoute('/admin/comments')))
@@ -231,21 +267,6 @@ final class App
             $settings->Save(['site_base' => $request->base, 'site_asset_base' => $request->assetBase]);
         if (str_starts_with($request->route, '/admin'))
             $view->Share('path', $menuSection);
-
-        $media = new MediaRepository($db);
-        $themes = new Themes($this->config);
-        // Plugins: every enabled one registers what it adds, on every request (docs/PLUGINS.md).
-        $pluginManager = new Plugins($this->config);
-        $registry = new Registry();
-        // Plugins file reports through the same controller as the site's form (made further down).
-        $reportsController = null;
-        $fileReport = function (string $kind, string $id, string $reason, string $note) use (&$reportsController): ?int {
-            return $reportsController?->File($kind, $id, $reason, $note);
-        };
-        $gate = new CodeGate($this->config, $auth, new AdminLog($db));
-        $makePluginApi = fn(PluginInfo $plugin) => new PluginApi($plugin, $registry, $settings, $this->config, $request, $auth->User(),
-            \Closure::fromCallable(fn() => $pluginManager->Rebuild($plugin)), $users, \Closure::fromCallable($fileReport), $media, $gate);
-        $pluginManager->Boot($registry, $makePluginApi);
         Blocks::SetPluginComponents($registry->components);
         $view->Share('pluginEditor', View::Html(
             '<script type="application/json" id="xp-components" data-preview="' . htmlspecialchars($request->Url('/admin/components/preview'), ENT_QUOTES) . '">' . json_encode($registry->EditorComponents(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . "</script>\n"
@@ -267,6 +288,7 @@ final class App
         }
         $siteTheme = new SiteTheme($themes, $settings, $media, $articles, $menu, $registry, $categories);
         $site = new SiteController($articles, $settings, $view, $siteTheme, $auth->Can('appearance'), $pages, $registry, $categories, $viewer, $media);
+        $siteController = $site;
         $admin = new AdminController($articles, $settings, $users, $auth, $csrf, $this->session, $view,
             $media, $categories, $pages);
         $categoriesAdmin = new CategoriesController($categories, $auth, $csrf, $this->session, $view, $settings);
@@ -275,6 +297,8 @@ final class App
             $auth, $csrf, $this->session, $view, is_array($optimise = json_decode((string)$settings->Get('media.optimise'), true)) ? \Xepress\Content\Images::Options($optimise) : null);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
+        $pagesAdmin->site = $site;
+        $admin->site = $site;
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $updater = Updater::For($this->config);
         $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -308,6 +332,8 @@ final class App
         $sitesAdmin = $sites === null ? null : new SitesController($sites, $this->config, $users, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $pluginAdmin = new PluginController($pluginManager, $registry, $pluginDirectory, $settings, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
         $pluginAdmin->makeApi = \Closure::fromCallable($makePluginApi);
+        $pluginAdmin->market = new \Xepress\Plugin\Marketplace($settings,
+            new \Xepress\Plugin\Http($this->config->storage . '/cache/http', 'xepress/' . Config::VERSION . ' (plugins)'), $this->config->storage);
 
         $router = (new Router())
             ->Get('/', fn() => $site->Home($request))
@@ -391,6 +417,9 @@ final class App
             ->Post('/admin/articles/categories', fn() => $categoriesAdmin->Save($request, null))
             ->Post('/admin/articles/categories/{id}', fn(array $p) => $categoriesAdmin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/categories/{id}/delete', fn(array $p) => $categoriesAdmin->Delete($request, (int)$p['id']))
+            ->Post('/admin/articles/preview', fn() => $admin->Preview($request, null))
+            ->Get('/admin/articles/{id}/preview', fn(array $p) => $admin->Preview($request, (int)$p['id']))
+            ->Post('/admin/articles/{id}/preview', fn(array $p) => $admin->Preview($request, (int)$p['id']))
             ->Get('/admin/articles/{id}/edit', fn(array $p) => $admin->EditArticle($request, (int)$p['id']))
             ->Post('/admin/articles/{id}', fn(array $p) => $admin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/{id}/delete', fn(array $p) => $admin->Delete($request, (int)$p['id']))
@@ -400,6 +429,9 @@ final class App
             ->Get('/admin/pages/menu', fn() => $pagesAdmin->Menu($request))
             ->Post('/admin/pages/menu', fn() => $pagesAdmin->SaveMenu($request))
             ->Post('/admin/pages/menu/place', fn() => $pagesAdmin->PlaceMenu($request))
+            ->Post('/admin/pages/preview', fn() => $pagesAdmin->Preview($request, null))
+            ->Get('/admin/pages/{id}/preview', fn(array $p) => $pagesAdmin->Preview($request, (int)$p['id']))
+            ->Post('/admin/pages/{id}/preview', fn(array $p) => $pagesAdmin->Preview($request, (int)$p['id']))
             ->Get('/admin/pages/{id}/edit', fn(array $p) => $pagesAdmin->Edit($request, (int)$p['id']))
             ->Post('/admin/pages/{id}', fn(array $p) => $pagesAdmin->Save($request, (int)$p['id']))
             ->Post('/admin/pages/{id}/delete', fn(array $p) => $pagesAdmin->Delete($request, (int)$p['id']))
@@ -433,6 +465,11 @@ final class App
             ->Post('/admin/confirm', fn() => $appearance->Confirm($request))
             ->Get('/admin/plugins', fn() => $pluginAdmin->Index($request))
             ->Post('/admin/plugins/upload', fn() => $pluginAdmin->Upload($request))
+            ->Get('/admin/plugins/browse', fn() => $pluginAdmin->Browse($request))
+            ->Post('/admin/plugins/browse/install', fn() => $pluginAdmin->MarketInstall($request))
+            ->Post('/admin/plugins/sources', fn() => $pluginAdmin->Sources($request))
+            // The editors ask every few minutes while open: keeps the sign-in alive, and tells them if it's gone.
+            ->Get('/admin/ping', fn() => Response::Json(['ok' => $auth->User() !== null]))
             ->Post('/admin/components/preview', fn() => $pluginAdmin->Preview($request, $siteTheme->Components($siteTheme->Active(), $request)))
             ->Get('/admin/plugins/themes', fn() => $plugins->Index($request))
             ->Post('/admin/plugins/themes', fn() => $plugins->SubmitTheme($request))
@@ -478,11 +515,16 @@ final class App
             ->Add('GET', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
             ->Add('POST', '/p/{plugin}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], '/'))
             ->Add('GET', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']))
-            ->Add('POST', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']))
-            ->Get('/{slug}', fn(array $p) => $site->Page($request, $p['slug']));   // pages: keep this last
+            ->Add('POST', '/p/{plugin}/{path*}', fn(array $p) => $site->PluginRoute($request, $p['plugin'], $p['path']));
+        // Plugins at the addresses they claimed (Api::Address: never one a page or xepress has): /forum, /forum/...
+        foreach ($registry->addresses as $plugin => $address)
+            foreach (['GET', 'POST'] as $method)
+                $router->Add($method, "/$address", fn() => $site->PluginRoute($request, $plugin, '/'))
+                    ->Add($method, "/$address/{path*}", fn(array $p) => $site->PluginRoute($request, $plugin, $p['path']));
+        $router->Get('/{slug}', fn(array $p) => $site->Page($request, $p['slug']));   // pages: keep this last
 
         $match = $router->Match($request->method, $request->route);
-        if ($match !== null && ($refused = $this->AdminGate($request, $auth, $view)) !== null)
+        if ($match !== null && ($refused = $this->AdminGate($request, $auth, $view, $registry)) !== null)
             return $refused;
         if ($match !== null)
         {
@@ -501,7 +543,7 @@ final class App
      * Every admin route is checked here before its controller runs: signed in, with a role that can open the admin,
      * and allowed the route's part of it (Roles::ROUTES; anything not listed needs `site`). Null = go ahead.
      */
-    private function AdminGate(Request $request, Auth $auth, View $view): ?Response
+    private function AdminGate(Request $request, Auth $auth, View $view, Registry $registry): ?Response
     {
         if (!str_starts_with($request->route . '/', '/admin/') || in_array($request->route, ['/admin/login', '/admin/logout'], true))
             return null;
@@ -510,6 +552,10 @@ final class App
             return $request->WantsJson()
                 ? Response::Json(['ok' => false, 'error' => 'Please sign in again.'], 403)
                 : Response::Redirect($request->Url('/signin') . '?next=' . rawurlencode($request->method === 'GET' ? $request->route : '/admin'));
+        // A plugin's own admin page may let more people in than Plugins (Api::AdminPage's $allow).
+        if (!$auth->Can('plugins') && preg_match('#^/admin/plugins/([a-z0-9-]+)(?:/([a-z0-9-]+))?/?$#', $request->route, $m)
+            && ($allow = $registry->adminPages[$m[1]][$m[2] ?? '']['allow'] ?? null) !== null && $allow())
+            return null;
         if (!$auth->Can('admin'))
             return Response::Redirect($request->Url('/account'));
         $need = Roles::ForRoute($request->route);

@@ -221,6 +221,16 @@ try
             [$code] = Package::Run(['git', '-C', $root, 'rev-parse', '--verify', '--quiet', "refs/tags/v$version"]);
             if ($code === 0)
                 $fail("The tag v$version already exists.");
+            if ($version === \Xepress\Config::VERSION)
+            {
+                // Config::VERSION was set ahead of the release (plugins could already require it): only the tag is missing.
+                [$code, $out] = Package::Run(['git', '-C', $root, 'tag', '-a', "v$version", '-m', "xepress $version"], true);
+                if ($code !== 0)
+                    $fail("git tag failed:\n" . trim($out));
+                $say("Config::VERSION is already $version: tagged v$version. Push it, and GitHub builds, signs and publishes the release:");
+                $say("  git push origin HEAD v$version");
+                break;
+            }
             if (!version_compare($version, \Xepress\Config::VERSION, '>'))
                 $fail('The new version must be newer than ' . \Xepress\Config::VERSION . ', or sites won\'t offer it.');
             $configFile = "$root/src/Config.php";

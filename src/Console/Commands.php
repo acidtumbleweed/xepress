@@ -65,6 +65,8 @@ final class Commands
                 'summary' => 'How much room uploaded files take on this site (and every sub-site), the limits, and the disk\'s free space.'],
             'storage limit' => ['title' => 'Set the storage limit', 'web' => false, 'confirm' => null, 'note' => 'Use Storage on this page.',
                 'summary' => 'Set the limit for uploaded files: on the main site for all the sites together, with --site=<name> a sub-site\'s own. "off" removes it.'],
+            'plugin market' => ['title' => 'Make a plugin marketplace list', 'web' => false, 'confirm' => null, 'note' => 'For plugin developers, on their own computer.',
+                'summary' => 'Write plugins.json for a folder of plugin .zips (name, version, what each needs, sha256): upload the folder anywhere on https and people add its plugins.json in Find plugins. Run it again after adding a version.'],
             'content export' => ['title' => 'Export content', 'web' => false, 'confirm' => null, 'note' => 'Writes a file: use Export content on this page.',
                 'summary' => 'Write the site\'s content to a .zip (or .json) that Import content can read: for backups, moving or sharing it.'],
         ];
@@ -113,6 +115,7 @@ final class Commands
             'content import' => ' <file> [--dry-run] [--update] [--category=…]',
             'site new' => ' <name> ["Title"]',
             'content export' => ' [file.zip|file.json]',
+            'plugin market' => ' <folder> [--name="My plugins"]',
             'storage limit' => ' <10GB|500MB|off>',
             default => '',
         };
@@ -140,6 +143,7 @@ final class Commands
                 'schema cut' => $this->SchemaCut($out),
                 'content import' => $this->ContentImport($args, $out),
                 'content export' => $this->ContentExport($args, $out),
+                'plugin market' => $this->PluginMarket($args, $out),
                 'update check' => $this->UpdateCheck($out),
                 'update apply' => $this->UpdateApply($out),
                 'site list' => $this->SiteList($out),
@@ -494,6 +498,30 @@ final class Commands
         $c = $report['counts'];
         $out(($dry ? 'Would import' : 'Imported') . ": {$c['create']} new, {$c['update']} updated, {$c['skip']} left as they were, {$c['same']} already there."
             . ($dry ? ' Nothing was changed (--dry-run).' : ''));
+        return 0;
+    }
+
+    private function PluginMarket(array $args, callable $out): int
+    {
+        $name = '';
+        $folder = null;
+        foreach ($args as $arg)
+            if (str_starts_with($arg, '--name='))
+                $name = trim(substr($arg, 7));
+            else
+                $folder ??= $arg;
+        if ($folder === null || !is_dir($folder))
+            throw new \InvalidArgumentException('Name the folder with the plugin .zips: php bin/xepress plugin market <folder>');
+        $file = rtrim($folder, '/') . '/plugins.json';
+        $existing = is_file($file) ? json_decode((string)file_get_contents($file), true) : [];
+        if (!is_array($existing))
+            throw new \RuntimeException("$file isn't valid JSON: fix or remove it.");
+        $built = \Xepress\Plugin\Marketplace::Build($folder, $existing, $name);
+        file_put_contents($file, json_encode($built['list'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+        foreach ($built['list']['plugins'] as $plugin)
+            $out("{$plugin['slug']}: " . implode(', ', array_column($plugin['versions'], 'version')));
+        $out($built['added'] === [] ? "Wrote $file (no new versions)." : "Wrote $file. New: " . implode(', ', $built['added']) . '.');
+        $out('Upload the folder to an https:// address; people add the address of its plugins.json in Admin → Plugins → Find plugins.');
         return 0;
     }
 

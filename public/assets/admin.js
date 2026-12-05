@@ -255,6 +255,33 @@
             if (typeof editorForm.requestSubmit === 'function') editorForm.requestSubmit(button);
             else button.click();
         };
+        // Preview: the form as it is now (unsaved), drawn by the site's theme with its components, in another tab.
+        // A form of its own, so the editor's own submit handling (saving copies, "unsaved" state) isn't touched.
+        var previewButton = editorForm.querySelector('[data-editor-preview]');
+        var preview = function () {
+            if (!previewButton) return;
+            var data = new FormData(editorForm);
+            data.set('body', editor.value);
+            var form = document.createElement('form');
+            form.method = 'post';
+            form.action = previewButton.dataset.editorPreview;
+            form.target = 'xp-preview-' + location.pathname.replace(/[^a-z0-9]+/gi, '-');
+            form.hidden = true;
+            data.forEach(function (value, name) {
+                if (typeof value !== 'string' || name === 'action') return;
+                var input = document.createElement('textarea');
+                input.name = name;
+                input.value = value;
+                form.appendChild(input);
+            });
+            document.body.appendChild(form);
+            form.submit();
+            form.remove();
+        };
+        if (previewButton) previewButton.addEventListener('click', preview);
+        window.Jodit.modules.Icon.set('xp-preview', '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.3 1.5 12c1.2 2.7 5 7 10.5 7s9.3-4.3 10.5-7C21.3 9.3 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>');
+        var previewTool = previewButton ? [{ name: 'xp-preview', icon: 'xp-preview', tooltip: 'Preview: your changes as the site shows them, in another tab', exec: preview }] : [];
+
         // As icons at the end of the toolbar: publish/update green, unpublish red, save draft plain. Their names are in
         // the tooltips.
         var ICONS = {
@@ -389,8 +416,8 @@
                 { name: 'media', text: 'Media', tooltip: 'Insert images or files from the media library',
                   exec: function (editor) { openPicker(false, function (item) { insertItem(editor, item); }); } },
                 'video', 'table', 'hr', 'symbols', '|',
-                'find', 'source', 'fullsize', 'preview'
-            ].concat(componentButton(), pluginToolbar())
+                'find', 'source', 'fullsize'
+            ].concat(previewTool, componentButton(), pluginToolbar())
              .concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
             table: {
                 // Cells marked by dragging across them: clearly highlighted, in the admin's colours.
@@ -886,6 +913,83 @@
     });
 
     // endregion
+})();
+
+// The article and page editors: keep the sign-in alive while one is open, say so at once if it's gone, and keep a
+// copy of what was being saved in this browser, offered back if the save didn't land (a lost sign-in, a dropped
+// connection), so writing is never lost.
+(function () {
+    var form = document.getElementById('editor');
+    var body = form && form.querySelector('textarea[data-editor]');
+    if (!form || !body) return;
+    var PREFIX = 'xp-editor-copy:';
+    var key = PREFIX + new URL(form.action, location.href).pathname;
+    var title = form.querySelector('[name="title"]');
+    var store = function (fn) { try { return fn(window.localStorage); } catch (e) { return null; } };
+    var current = function () {
+        var editor = window.xepressEditor && window.xepressEditor.editor;
+        return editor ? editor.value : body.value;
+    };
+
+    // The words, not the markup: the server tidies HTML when it saves, so a saved copy reads the same but isn't equal.
+    var words = function (html) {
+        var doc = new DOMParser().parseFromString('<body>' + (html || ''), 'text/html');   // inert: loads nothing
+        return (doc.body.textContent || '').replace(/\s+/g, ' ').trim();
+    };
+    // What's on the page now was saved: drop copies that read like it, and any older than a week.
+    var shown = words(body.value);
+    store(function (ls) {
+        for (var i = ls.length - 1; i >= 0; i--) {
+            var k = ls.key(i);
+            if (!k || k.indexOf(PREFIX) !== 0) continue;
+            var copy = JSON.parse(ls.getItem(k) || '{}');
+            if (words(copy.body) === shown || !copy.at || Date.now() - copy.at > 7 * 86400000) ls.removeItem(k);
+        }
+    });
+
+    var saved = store(function (ls) { return JSON.parse(ls.getItem(key) || 'null'); });
+    if (saved && saved.body && words(saved.body) !== shown) {
+        var note = document.createElement('div');
+        note.className = 'notification is-warning';
+        note.setAttribute('role', 'alert');
+        note.innerHTML = '<p class="mb-2"><strong>This wasn\'t saved.</strong> You tried to save it <span data-when></span>, but it didn\'t arrive (signed out, or the connection dropped). Your text is still in this browser.</p>'
+            + '<div class="buttons"><button type="button" class="button is-small" data-restore>Put it back in the editor</button><button type="button" class="button is-small" data-forget>Forget it</button></div>';
+        note.querySelector('[data-when]').textContent = new Date(saved.at).toLocaleString();
+        form.insertBefore(note, form.firstElementChild);
+        note.querySelector('[data-restore]').addEventListener('click', function () {
+            var put = function (editor) { editor.value = saved.body; };
+            if (window.xepressEditor) window.xepressEditor.onReady(put); else body.value = saved.body;
+            if (title && saved.title) title.value = saved.title;
+            note.remove();
+        });
+        note.querySelector('[data-forget]').addEventListener('click', function () { store(function (ls) { ls.removeItem(key); }); note.remove(); });
+    }
+
+    form.addEventListener('submit', function () {
+        var copy = { title: title ? title.value : '', body: current(), at: Date.now() };
+        store(function (ls) { ls.setItem(key, JSON.stringify(copy)); });
+    }, true);
+
+    // Every five minutes (and when the tab comes back): still signed in?
+    var ping = new URL(form.action, location.href).pathname.replace(/\/admin\/.*$/, '/admin/ping') + '?format=json';
+    var warned = null;
+    var check = function () {
+        fetch(ping, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
+            .then(function (answer) {
+                if (answer.ok) { if (warned) { warned.remove(); warned = null; } return; }
+                if (warned) return;
+                warned = document.createElement('div');
+                warned.className = 'notification is-danger';
+                warned.setAttribute('role', 'alert');
+                warned.innerHTML = '<strong>You\'ve been signed out.</strong> Sign in again in another tab (<a target="_blank" rel="noopener">open the sign-in page</a>), then save here: your text stays on this page.';
+                warned.querySelector('a').href = ping.replace(/\/admin\/ping.*$/, '/signin');
+                form.insertBefore(warned, form.firstElementChild);
+            })
+            .catch(function () {});
+    };
+    setInterval(check, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
 })();
 
 // A select that submits its form when changed (the article list's category filter).

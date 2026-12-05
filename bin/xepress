@@ -50,7 +50,7 @@ foreach ($args as $i => $arg)
 $args = array_values($args);
 $name = $args[0] ?? 'help';
 $rest = array_slice($args, 1);
-if ($name === 'schema' || $name === 'content' || $name === 'update' || $name === 'site' || $name === 'media')
+if ($name === 'schema' || $name === 'content' || $name === 'update' || $name === 'site' || $name === 'media' || $name === 'plugin')
 {
     $name = $name . ' ' . ($args[1] ?? match ($name) { 'schema' => 'status', 'update' => 'check', 'site' => 'list', 'media' => 'thumbnails', default => 'help' });
     $rest = array_slice($args, 2);

@@ -23,6 +23,15 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   `Auth::CONFIRM_SECONDS` (sign-in and install count; a `password` field in the same POST confirms) + an `admin_log`
   entry (`AdminLog`). A new action that changes theme code must call `$gate->Check()` and log what it did.
   Customize/Layout/activate are data, not code: no gate.
+- **Sessions** live in the main site's storage/sessions (NativeSession, `IDLE_SECONDS` = a day; sign-ins in PHP's own
+  folder are carried over once), never PHP's folder: shared hosts empty that after ~24 minutes and people lost what they
+  were saving. The editors (admin.js) ping GET /admin/ping every 5 minutes, warn when signed out, and keep a copy of
+  each save in localStorage (`xp-editor-copy:<form action>`), offered back when the save didn't land.
+- **Previews** = POST /admin/articles|pages[/{id}]/preview (the editor's unsaved form, the Preview button + toolbar eye in
+  admin.js, sent by a form of its own to another tab) and GET /admin/articles|pages/{id}/preview (as saved: drafts,
+  pending, scheduled; lists link it): `AdminController::Preview`/`PagesController::Preview` build the row (body through
+  `Html::Clean`) and `SiteController::PreviewArticle/PreviewPage` draw it with the theme and components, no comments,
+  `PreviewBar` (bar in components.css, noindex, no-store); under /admin, so never counted. Never saved. Keep PreviewTest green.
 - The article/page editor (Jodit) is themed in public/assets/jodit-theme.css, loaded AFTER jodit.min.css (same-specificity
   rules there would otherwise lose). Check its dialogs and pop-ups in both schemes when touching it.
 - Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag
@@ -64,7 +73,14 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   compiled into build/plugins/<slug>. An embed is an EMPTY `<figure class="xp-embed xp-place-* xp-width-*">` in the
   stored HTML (`Html::Clean` → `Embeds::Strip`); the editor draws it live from POST /admin/components/preview and
   strips the drawing in Jodit's `afterGetValueFromEditor`; placement CSS is public/assets/components.css (site + editor).
-  Bundled (the only ones that ship): plugins/world-clock, plugins/ads (own ads + network code via `Api::CheckCode`; AdsTest). Magic: The Gathering lives in acidtumbleweed/xepress-mtg (installed as a .zip; its tests run inside an xepress checkout). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log.
+  Bundled (the only ones that ship): plugins/world-clock, plugins/ads (own ads + network code via `Api::CheckCode`; AdsTest). Magic: The Gathering lives in acidtumbleweed/xepress-mtg (installed as a .zip; its tests run inside an xepress checkout). Installing/enabling goes through `CodeGate::CheckPlugin` and the admin log. **Versions**: plugin.json `version` + `requires` ({"xepress": ">=0.3.0", "php": ">=8.2"}; `Plugin\Requires`: ranges
+  >=, >, <=, <, =, ^, bare = >=, `||`; `Compare()`), checked by `PluginPackage::Install` and `Plugins::Instantiate` (so
+  enable and every load: a site that stops fitting switches it off with the reason). **Marketplaces** = `Plugin\Marketplace`:
+  https:// JSON lists anyone hosts (format in docs/PLUGINS.md), setting `plugin_sources` (≤ `MAX_SOURCES`), what they said
+  in storage/cache/plugin-sources.json (asked again after `FRESH`; the Plugins page reads it offline for "update out");
+  Admin → Plugins → Find plugins (`PluginController::Browse/Sources/MarketInstall`, logged plugin.source/plugin.install):
+  the newest stable version that fits, download sha256-checked and its slug must match, then `PluginPackage::Install`
+  like an upload (CodeGate). `bin/xepress plugin market <folder>` writes a list for a folder of zips. The official marketplace = marketplace/ (boards, magic-cards zips + plugins.json; `DEFAULT_SOURCES` = its raw main-branch URL, listed while setting `plugin_sources` is unset; never change a listed zip, publish a new version: marketplace/README.md; left out of release packages). `bin/deploy version <v>` only tags when Config::VERSION already is <v>. Keep MarketplaceTest green. Plugin pages: `Api::Page` (components/<view>.html inside the theme's page via `SiteController::PluginPage`), `Address` (a top-level address, `Registry::addresses`, routes added before `/{slug}`, `PageRepository::$taken`), `Link`, `CsrfToken/CsrfValid`, `Markdown` (`Content\UserHtml`: strict, for members' text), `StoreImage/RemoveImage` (uploads/plugins/<slug>, `MediaStore` + Quota), `Roles/Rank`, `AdminPage(..., $allow)` (checked in `App::AdminGate`) + `AdminMenu`; App lends these through `Plugin\SiteServices`.
 - **Content as data** (docs/CONTENT.md): `Content\ContentPackage` (a .json, .zip or folder; files read by clean
   relative path only), `ContentImport` (`Plan()` changes nothing, `Apply()` does exactly that; errors block, warnings
   don't; bodies through `Html::Clean`, files through `MediaStore`; `media:`/`article:`/`page:`/`category:` references), `ContentExport`
