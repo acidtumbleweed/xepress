@@ -49,6 +49,10 @@
                             <bulma-button type="submit" name="action" value="draft" data-editor-action="draft">Save draft</bulma-button>
                         </if>
                     </div>
+                    <div class="buttons mb-4 xp-editor-views">
+                        <button type="button" class="button is-small" data-editor-preview="{previewAction}" title="Your changes as the site would show them, in another tab (nothing is saved)">Preview</button>
+                        <if cond="{viewUrl}"><a class="button is-small is-white" href="{viewUrl}" target="_blank" rel="noopener">{viewLabel} ↗</a></if>
+                    </div>
                     <if cond="{writer}"><p class="help mb-3">Written by <strong>{writer}</strong>.</p></if>
                     <if cond="{form[status]}" eq="pending"><if cond="{canPublish}" not><p class="help mb-3">Waiting for an editor to review it. You can still change it, or withdraw it.</p></if></if>
 

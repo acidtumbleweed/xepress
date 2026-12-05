@@ -187,6 +187,59 @@ final class AdminController
         return Response::Redirect($request->Url("/admin/articles/$id/edit"));
     }
 
+    /** Draws previews with the site's theme (set by App). */
+    public ?SiteController $site = null;
+
+    /**
+     * POST /admin/articles/preview and /admin/articles/{id}/preview: the editor's form as the site would show it,
+     * without saving anything (the editor's Preview opens it in another tab). GET /admin/articles/{id}/preview: the
+     * article as it's saved (a draft, one waiting for review, or a scheduled one).
+     */
+    public function Preview(Request $request, ?int $id): Response
+    {
+        $post = $request->method === 'POST';
+        if ($guard = $this->Guard($request, $post))
+            return $guard;
+        $row = $id === null ? null : $this->articles->Find($id);
+        if ($id !== null && ($row === null || !$this->May('read', $row)))
+            return $this->NotFound($request);
+        if ($row === null && !$this->auth->Can('articles.create'))
+            return Response::Text('Your role can\'t write articles.', 403);
+        if ($this->site === null)
+            return $this->NotFound($request);
+
+        $user = $this->auth->User();
+        $now = Clock::Now();
+        $row ??= ['id' => 0, 'slug' => 'preview', 'status' => ArticleRepository::DRAFT, 'published_at' => null, 'created_at' => $now,
+            'updated_at' => $now, 'author_id' => $user['id'] ?? null, 'author_name' => $user['name'] ?? '', 'author_slug' => $user['slug'] ?? '',
+            'author_status' => 'active', 'comments_closed' => 0, 'cover_id' => null, 'category_id' => null, 'excerpt' => '', 'title' => '', 'body_html' => '', 'words' => 0];
+        $editUrl = $row['id'] ? $request->Url("/admin/articles/{$row['id']}/edit") : $request->Url('/admin/articles/new');
+        if (!$post)
+        {
+            $note = match (true) {
+                $row['status'] === ArticleRepository::DRAFT => 'This is a draft: only people who can edit it see it.',
+                $row['status'] === ArticleRepository::PENDING => 'This is waiting for review: only people who can edit it see it.',
+                $row['published_at'] > $now => 'This is scheduled for ' . Clock::Human($row['published_at']) . '.',
+                default => 'This is how it\'s published.',
+            };
+            return $this->site->PreviewArticle($request, $row, $note, $this->CanEdit($row) ? $editUrl : '');
+        }
+
+        $body = (new \Xepress\Content\Html())->Clean(str_replace("\r\n", "\n", (string)($request->post['body'] ?? '')));
+        $row = ['title' => $request->Input('title') !== '' ? $request->Input('title') : 'Untitled', 'body_html' => $body,
+            'words' => \Xepress\Content\Html::Words($body), 'updated_at' => $now] + $row;
+        $row['excerpt'] = $request->Input('excerpt') !== '' ? $request->Input('excerpt') : \Xepress\Content\Html::Excerpt($body);
+        if (($at = Clock::FromInput($request->Input('published_at'))) !== null)
+            $row['published_at'] = $at;
+        $cover = ctype_digit($request->Input('cover_id')) ? $this->media->Find((int)$request->Input('cover_id')) : null;
+        $cover = $cover !== null && str_starts_with($cover['mime'], 'image/') ? $cover : null;
+        $row = ['cover_id' => $cover['id'] ?? null, 'cover_path' => $cover['path'] ?? null, 'cover_alt' => $cover['alt'] ?? null,
+            'cover_width' => $cover['width'] ?? null, 'cover_height' => $cover['height'] ?? null, 'cover_variants' => $cover['variants'] ?? null] + $row;
+        $category = ctype_digit($request->Input('category_id')) ? $this->categories?->Find((int)$request->Input('category_id')) : null;
+        $row = ['category_id' => $category['id'] ?? null, 'category_slug' => $category['slug'] ?? null, 'category_name' => $category['name'] ?? null] + $row;
+        return $this->site->PreviewArticle($request, $row, 'Your changes, not saved yet: close this tab to go back to editing.', '');
+    }
+
     public function Delete(Request $request, int $id): Response
     {
         if ($guard = $this->Guard($request, true))
@@ -268,6 +321,11 @@ final class AdminController
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
             'errors' => $errors,
             'action' => $request->Url($row === null ? '/admin/articles' : '/admin/articles/' . $row['id']),
+            'previewAction' => $request->Url($row === null ? '/admin/articles/preview' : '/admin/articles/' . $row['id'] . '/preview'),
+            // The saved article: on the site once it's out, else drawn like the site would (a draft, waiting, scheduled).
+            'viewUrl' => $row === null ? null : ($row['status'] === ArticleRepository::PUBLISHED && $row['published_at'] <= Clock::Now()
+                ? $request->Url('/article/' . rawurlencode($row['slug'])) : $request->Url('/admin/articles/' . $row['id'] . '/preview')),
+            'viewLabel' => $row === null ? '' : ($row['status'] === ArticleRepository::PUBLISHED && $row['published_at'] <= Clock::Now() ? 'View on the site' : 'View as saved'),
             'deleteAction' => $row === null || !$this->CanDelete($row) ? null : $request->Url('/admin/articles/' . $row['id'] . '/delete'),
             'canPublish' => $this->May('publish', $row ?? ['author_id' => $this->auth->User()['id']]),
             'reviewing' => $row !== null && $row['status'] === ArticleRepository::PENDING && $this->May('publish', $row) && !$this->Mine($row),

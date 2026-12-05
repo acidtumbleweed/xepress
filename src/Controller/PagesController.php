@@ -47,6 +47,7 @@ final class PagesController
             'updated' => Clock::Human($row['updated_at']),
             'editUrl' => $request->Url('/admin/pages/' . $row['id'] . '/edit'),
             'viewUrl' => (int)$row['id'] === $front ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug'])),
+            'previewUrl' => $request->Url('/admin/pages/' . $row['id'] . '/preview'),
         ], $this->pages->All());
 
         return $this->view->Render('admin/pages', [
@@ -234,6 +235,10 @@ final class PagesController
             'kinds' => $kinds,
             'errors' => $errors,
             'action' => $request->Url($id === null ? '/admin/pages' : "/admin/pages/$id"),
+            'previewAction' => $request->Url($id === null ? '/admin/pages/preview' : "/admin/pages/$id/preview"),
+            'viewUrl' => $row === null ? null : ($row['status'] === PageRepository::PUBLISHED
+                ? ((int)$this->settings->Get('front_page') === $id ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug']))) : $request->Url("/admin/pages/$id/preview")),
+            'viewLabel' => $row === null ? '' : ($row['status'] === PageRepository::PUBLISHED ? 'View on the site' : 'View as saved'),
             'deleteAction' => $id === null || !$this->auth->Can('pages.delete') ? null : $request->Url("/admin/pages/$id/delete"),
             'libraryUrl' => $request->Url('/admin/media') . '?format=json',
             'uploadUrl' => $request->Url('/admin/media') . '?format=json',
@@ -264,6 +269,38 @@ final class PagesController
             ['text' => 'Pages', 'url' => $request->Url('/admin/pages')],
             $this->auth->Can('menu.update') ? ['text' => 'Menu', 'url' => $request->Url('/admin/pages/menu')] : null,
         ]));
+    }
+
+    /** Draws previews with the site's theme (set by App). */
+    public ?SiteController $site = null;
+
+    /**
+     * POST /admin/pages/preview and /admin/pages/{id}/preview: the editor's form as the site would show it, saving
+     * nothing. GET /admin/pages/{id}/preview: the page as it's saved (a draft too).
+     */
+    public function Preview(Request $request, ?int $id): Response
+    {
+        $post = $request->method === 'POST';
+        if ($guard = $this->Guard($request, $post))
+            return $guard;
+        $row = $id === null ? null : $this->pages->Find($id);
+        if (($id !== null && $row === null) || $this->site === null)
+            return $this->Missing($request);
+        $now = \Xepress\Database\Clock::Now();
+        $row ??= ['id' => 0, 'slug' => 'preview', 'kind' => PageRepository::CONTENT, 'status' => PageRepository::DRAFT, 'title' => '',
+            'description' => '', 'body_html' => '', 'options' => [], 'visibility' => null, 'created_at' => $now, 'updated_at' => $now];
+        $editUrl = $row['id'] ? $request->Url("/admin/pages/{$row['id']}/edit") : '';
+        if (!$post)
+            return $this->site->PreviewPage($request, $row, $row['status'] === PageRepository::PUBLISHED ? 'This is how it\'s published.'
+                : 'This is a draft: only people who can edit pages see it.', $editUrl);
+
+        $kind = $request->Input('kind', $row['kind']) === PageRepository::FEED ? PageRepository::FEED : PageRepository::CONTENT;
+        $row = ['title' => $request->Input('title') !== '' ? $request->Input('title') : 'Untitled', 'kind' => $kind,
+            'description' => $request->Input('description'), 'updated_at' => $now,
+            'body_html' => (new \Xepress\Content\Html())->Clean(str_replace("\r\n", "\n", (string)($request->post['body'] ?? ''))),
+            'options' => PageRepository::CleanOptions($kind, ['per_page' => $request->Input('per_page', '0'),
+                'categories' => PageRepository::FeedCategories(['categories' => is_array($request->post['categories'] ?? null) ? $request->post['categories'] : []])])] + $row;
+        return $this->site->PreviewPage($request, $row, 'Your changes, not saved yet: close this tab to go back to editing.', '');
     }
 
     private function Missing(Request $request): Response

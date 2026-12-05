@@ -27,6 +27,11 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   folder are carried over once), never PHP's folder: shared hosts empty that after ~24 minutes and people lost what they
   were saving. The editors (admin.js) ping GET /admin/ping every 5 minutes, warn when signed out, and keep a copy of
   each save in localStorage (`xp-editor-copy:<form action>`), offered back when the save didn't land.
+- **Previews** = POST /admin/articles|pages[/{id}]/preview (the editor's unsaved form, the Preview button + toolbar eye in
+  admin.js, sent by a form of its own to another tab) and GET /admin/articles|pages/{id}/preview (as saved: drafts,
+  pending, scheduled; lists link it): `AdminController::Preview`/`PagesController::Preview` build the row (body through
+  `Html::Clean`) and `SiteController::PreviewArticle/PreviewPage` draw it with the theme and components, no comments,
+  `PreviewBar` (bar in components.css, noindex, no-store); under /admin, so never counted. Never saved. Keep PreviewTest green.
 - The article/page editor (Jodit) is themed in public/assets/jodit-theme.css, loaded AFTER jodit.min.css (same-specificity
   rules there would otherwise lose). Check its dialogs and pop-ups in both schemes when touching it.
 - Admin colours: use Bulma variables and the admin's `--xp-muted` / `--xp-danger-text`; never Bulma's `is-light` tag

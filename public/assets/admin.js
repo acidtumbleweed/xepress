@@ -255,6 +255,33 @@
             if (typeof editorForm.requestSubmit === 'function') editorForm.requestSubmit(button);
             else button.click();
         };
+        // Preview: the form as it is now (unsaved), drawn by the site's theme with its components, in another tab.
+        // A form of its own, so the editor's own submit handling (saving copies, "unsaved" state) isn't touched.
+        var previewButton = editorForm.querySelector('[data-editor-preview]');
+        var preview = function () {
+            if (!previewButton) return;
+            var data = new FormData(editorForm);
+            data.set('body', editor.value);
+            var form = document.createElement('form');
+            form.method = 'post';
+            form.action = previewButton.dataset.editorPreview;
+            form.target = 'xp-preview-' + location.pathname.replace(/[^a-z0-9]+/gi, '-');
+            form.hidden = true;
+            data.forEach(function (value, name) {
+                if (typeof value !== 'string' || name === 'action') return;
+                var input = document.createElement('textarea');
+                input.name = name;
+                input.value = value;
+                form.appendChild(input);
+            });
+            document.body.appendChild(form);
+            form.submit();
+            form.remove();
+        };
+        if (previewButton) previewButton.addEventListener('click', preview);
+        window.Jodit.modules.Icon.set('xp-preview', '<svg viewBox="0 0 24 24"><path d="M12 5C6.5 5 2.7 9.3 1.5 12c1.2 2.7 5 7 10.5 7s9.3-4.3 10.5-7C21.3 9.3 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>');
+        var previewTool = previewButton ? [{ name: 'xp-preview', icon: 'xp-preview', tooltip: 'Preview: your changes as the site shows them, in another tab', exec: preview }] : [];
+
         // As icons at the end of the toolbar: publish/update green, unpublish red, save draft plain. Their names are in
         // the tooltips.
         var ICONS = {
@@ -389,8 +416,8 @@
                 { name: 'media', text: 'Media', tooltip: 'Insert images or files from the media library',
                   exec: function (editor) { openPicker(false, function (item) { insertItem(editor, item); }); } },
                 'video', 'table', 'hr', 'symbols', '|',
-                'find', 'source', 'fullsize', 'preview'
-            ].concat(componentButton(), pluginToolbar())
+                'find', 'source', 'fullsize'
+            ].concat(previewTool, componentButton(), pluginToolbar())
              .concat(saveButtons.length ? ['|'].concat(saveButtons) : []),
             table: {
                 // Cells marked by dragging across them: clearly highlighted, in the admin's colours.

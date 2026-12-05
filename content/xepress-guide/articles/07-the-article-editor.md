@@ -34,7 +34,7 @@ Bulleted and numbered lists, **outdent** and **indent** (Tab and Shift+Tab insid
 - **Find** (and replace).
 - **Source**: the article's HTML. Handy for small fixes. Whatever you type is still cleaned on save (see below).
 - **Fullscreen**: the editor fills the window. The publish and save buttons are at the end of the toolbar, so you can finish without leaving it.
-- **Preview**: the article as text, without the editor around it.
+- **Preview** (the eye): your changes as the site shows them, in another tab: your theme, its fonts, and every component (clocks, cards, decklists…) drawn for real. Nothing is saved; a bar at the top says it's a preview. The same **Preview** button sits under Publish.
 
 ### Components and plugins
 

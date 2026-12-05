@@ -197,6 +197,43 @@ final class SiteController
     }
 
     /**
+     * An article as the site would show it, for the people writing it: their unsaved edits (Admin → the editor's
+     * Preview) or a draft. No comments, no neighbours, never counted or indexed, and a bar saying what it is.
+     */
+    public function PreviewArticle(Request $request, array $row, string $note, string $backUrl): Response
+    {
+        $row['body_html'] = $this->Body($request, $row['body_html'], 'article', (int)$row['id'], $request->Url('/article/' . rawurlencode($row['slug'])));
+        $article = Present::Article($row, $request);
+        if ((int)$row['id'] === 0)
+            $article['editUrl'] = '#';   // never saved: the editor is the tab this came from
+        return self::PreviewBar($this->Render($request, 'article', [
+            'article' => $article,
+            'newer' => null,
+            'older' => null,
+            'hasNeighbours' => false,
+            'comments' => View::Html(''),
+        ]), $note, $backUrl);
+    }
+
+    /** A page as the site would show it (unsaved edits or a draft), like PreviewArticle. */
+    public function PreviewPage(Request $request, array $page, string $note, string $backUrl): Response
+    {
+        return self::PreviewBar($this->ShowPage($request, $page, false), $note, $backUrl);
+    }
+
+    /** The bar at the top of a preview (public/assets/components.css), and no indexing. */
+    private static function PreviewBar(Response $response, string $note, string $backUrl): Response
+    {
+        $bar = '<div class="xp-preview-bar" role="status"><strong>Preview</strong> <span>' . htmlspecialchars($note, ENT_QUOTES) . '</span>'
+            . ($backUrl === '' ? '' : ' <a href="' . htmlspecialchars($backUrl, ENT_QUOTES) . '">Back to editing</a>') . '</div>';
+        $body = preg_replace('#<body\b[^>]*>#i', '$0' . str_replace(['\\', '$'], ['\\\\', '\\$'], $bar), $response->body, 1, $count);
+        $preview = new Response($count === 1 ? (string)$body : $bar . $response->body, $response->status, $response->headers);
+        $preview->headers['X-Robots-Tag'] = 'noindex, nofollow';
+        $preview->headers['Cache-Control'] = 'no-store';
+        return $preview;
+    }
+
+    /**
      * A person's page at /author/<slug>: their picture, bio and website, then their articles (what the viewer may
      * see), drawn with the theme's page template like a category. Everyone whose role has `author.page`, and anyone
      * else with a published article, has one; members without articles, and banned people, don't.
@@ -234,9 +271,11 @@ final class SiteController
     private function ShowPage(Request $request, array $page, bool $front): Response
     {
         $page['body_html'] = $this->Body($request, $page['body_html'], 'page', (int)$page['id'], $front ? $request->Url('/') : $request->Url('/' . rawurlencode($page['slug'])));
-        if ($this->contactForm !== null && (int)$page['id'] === (int)$this->settings->Get('contact_page'))
+        if ($this->contactForm !== null && (int)$page['id'] > 0 && (int)$page['id'] === (int)$this->settings->Get('contact_page'))
             $page['body_html'] .= ($this->contactForm)($request);
         $content = Present::Page($page, $request, $front);
+        if ((int)$page['id'] === 0)
+            $content['editUrl'] = '#';   // a preview of a page never saved
         $variables = ['content' => $content, 'hasNeighbours' => false];
         if ($content['feed'])
         {

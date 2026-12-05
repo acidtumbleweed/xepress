@@ -151,3 +151,15 @@
     .author-bio p { margin: 0 0 .6em; }
     .author-website { flex: 1 1 100%; margin: 0; }
 }
+
+/* A preview of unsaved edits or a draft (SiteController::PreviewBar): on top of the theme, whatever its colours. */
+.xp-preview-bar {
+    position: sticky; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: baseline; justify-content: center;
+    padding: .5rem 1rem; background: #fff4d6; color: #3d2e00; border-bottom: 1px solid #e0c060;
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center;
+}
+.xp-preview-bar a { color: #3d2e00; text-decoration: underline; font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+    .xp-preview-bar { background: #3d3214; color: #ffe9a8; border-bottom-color: #6b5720; }
+    .xp-preview-bar a { color: #ffe9a8; }
+}

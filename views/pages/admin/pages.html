@@ -22,7 +22,7 @@
             <td class="is-size-7">{page[updated]}</td>
             <td class="has-text-right">
                 <div class="actions">
-                    <if cond="{page[state]}" eq="published"><a class="button is-small is-white" href="{page[viewUrl]}" target="_blank" rel="noopener">View ↗</a></if>
+                    <if cond="{page[state]}" eq="published"><a class="button is-small is-white" href="{page[viewUrl]}" target="_blank" rel="noopener">View ↗</a><else /><a class="button is-small is-white" href="{page[previewUrl]}" target="_blank" rel="noopener">Preview ↗</a></if>
                     <a class="button is-small" href="{page[editUrl]}">Edit</a>
                 </div>
             </td>

@@ -13,7 +13,7 @@ An article has two parts:
 
 Every article is in one of three states. The articles list counts each one and shows it as a coloured tag on each row.
 
-**Draft.** Visible only to you, in the admin. **Save draft** keeps your work without showing it to anyone. A draft has no public address yet: visiting it gives the site's "not found" page, so nothing leaks before you're ready.
+**Draft.** Visible only to you, in the admin. **Save draft** keeps your work without showing it to anyone. A draft has no public address yet: visiting it gives the site's "not found" page, so nothing leaks before you're ready. To see a draft as it will look, press **Preview** in the editor (your unsaved changes too) or **View as saved**, or **Preview** next to it in the list of articles: it opens in your theme, for you and the people who can edit it.
 
 **Published.** Visible on the site, in the front page's list, in its category, in the *Recent articles* block and between its neighbours. Pressing **Publish** does this. Once an article is published, the buttons become **Update** (save the changes, still published) and **Unpublish** (take it back to draft).
 

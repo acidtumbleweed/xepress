@@ -297,6 +297,8 @@ final class App
             $auth, $csrf, $this->session, $view, is_array($optimise = json_decode((string)$settings->Get('media.optimise'), true)) ? \Xepress\Content\Images::Options($optimise) : null);
 
         $pagesAdmin = new PagesController($pages, $menu, $settings, $auth, $csrf, $this->session, $view, $siteTheme, $categories);
+        $pagesAdmin->site = $site;
+        $admin->site = $site;
         $tools = new ToolsController($this->config, $auth, $csrf, $this->session, $view, $gate);
         $updater = Updater::For($this->config);
         $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
@@ -415,6 +417,9 @@ final class App
             ->Post('/admin/articles/categories', fn() => $categoriesAdmin->Save($request, null))
             ->Post('/admin/articles/categories/{id}', fn(array $p) => $categoriesAdmin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/categories/{id}/delete', fn(array $p) => $categoriesAdmin->Delete($request, (int)$p['id']))
+            ->Post('/admin/articles/preview', fn() => $admin->Preview($request, null))
+            ->Get('/admin/articles/{id}/preview', fn(array $p) => $admin->Preview($request, (int)$p['id']))
+            ->Post('/admin/articles/{id}/preview', fn(array $p) => $admin->Preview($request, (int)$p['id']))
             ->Get('/admin/articles/{id}/edit', fn(array $p) => $admin->EditArticle($request, (int)$p['id']))
             ->Post('/admin/articles/{id}', fn(array $p) => $admin->Save($request, (int)$p['id']))
             ->Post('/admin/articles/{id}/delete', fn(array $p) => $admin->Delete($request, (int)$p['id']))
@@ -424,6 +429,9 @@ final class App
             ->Get('/admin/pages/menu', fn() => $pagesAdmin->Menu($request))
             ->Post('/admin/pages/menu', fn() => $pagesAdmin->SaveMenu($request))
             ->Post('/admin/pages/menu/place', fn() => $pagesAdmin->PlaceMenu($request))
+            ->Post('/admin/pages/preview', fn() => $pagesAdmin->Preview($request, null))
+            ->Get('/admin/pages/{id}/preview', fn(array $p) => $pagesAdmin->Preview($request, (int)$p['id']))
+            ->Post('/admin/pages/{id}/preview', fn(array $p) => $pagesAdmin->Preview($request, (int)$p['id']))
             ->Get('/admin/pages/{id}/edit', fn(array $p) => $pagesAdmin->Edit($request, (int)$p['id']))
             ->Post('/admin/pages/{id}', fn(array $p) => $pagesAdmin->Save($request, (int)$p['id']))
             ->Post('/admin/pages/{id}/delete', fn(array $p) => $pagesAdmin->Delete($request, (int)$p['id']))
