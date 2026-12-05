@@ -158,6 +158,15 @@ final class MarketplaceTest extends TestCase
             foreach ($plugin['versions'] as $version)
                 $this->assertSame($version['sha256'], hash('sha256', $this->web[$version['download']] ?? ''), "{$plugin['slug']} {$version['version']}");
         $this->assertSame(0, Marketplace::Parse(json_decode($this->web[$official], true), $official)['skipped']);
+        // Each one installs from it, as an owner would.
+        $officialInstalls = 0;
+        foreach (Marketplace::Parse(json_decode($this->web[$official], true), $official)['plugins'] as $plugin)
+        {
+            $this->Post('/admin/plugins/browse/install', ['source' => $official, 'slug' => $plugin['slug'], 'version' => $plugin['versions'][0]['version']]);
+            $this->assertSame('success', $this->Flash()['type'] ?? null, $plugin['slug']);
+            $this->assertFileExists($this->storage . "/plugins/{$plugin['slug']}/plugin.json");
+            $officialInstalls++;
+        }
 
         // Removed, it stays removed (and can be added back in one click).
         $this->Post('/admin/plugins/sources', ['remove' => $official]);
@@ -234,7 +243,7 @@ final class MarketplaceTest extends TestCase
         $this->assertStringContainsString('one-one', (string)file_get_contents("$this->storage/plugins/shiny/components/star.html"));
         $this->assertStringNotContainsString('is out</strong>', $this->Get('/admin/plugins')->body);
         $this->assertStringContainsString('Installed 1.1.0', $this->Get('/admin/plugins/browse')->body);
-        $this->assertSame(2, (int)$this->Database()->Value("SELECT COUNT(*) FROM admin_log WHERE action = 'plugin.install'"));
+        $this->assertSame(2 + $officialInstalls, (int)$this->Database()->Value("SELECT COUNT(*) FROM admin_log WHERE action = 'plugin.install'"));
 
         // A listing whose download is another plugin is refused.
         $this->web['https://plugins.example.org/xepress/other.zip'] = $other = $this->Zip(['x/plugin.json' => json_encode(['name' => 'Other', 'slug' => 'other', 'version' => '1.0.0'])]);

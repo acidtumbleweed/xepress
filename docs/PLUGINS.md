@@ -9,6 +9,9 @@ Two plugins ship with xepress as worked examples; switch them on in Admin → Pl
 - `plugins/world-clock`: a component, settings, an admin page, a script that keeps the clocks ticking.
 - `plugins/ads`: its own database, a component, content and head filters, a public address (counted clicks), admin
   pages with forms and the media picker, and owner-entered code through `$api->CheckCode`.
+- [acidtumbleweed/xepress-highlight](https://github.com/acidtumbleweed/xepress-highlight) (in the official
+  marketplace): an editor toolbar button with a dialog and a live preview from a route of its own, and a content filter
+  that redraws what's stored (code blocks) on the way out, leaving the stored HTML plain.
 - [acidtumbleweed/xepress-mtg](https://github.com/acidtumbleweed/xepress-mtg) (installed separately): Magic: The
   Gathering from Scryfall: an API with caching, two components (a card, a decklist), public routes, an editor toolbar
   button, a content filter (`[[Card name]]`), hover pictures on the site. A plugin in a repository of its own, with its
@@ -79,7 +82,7 @@ installed ones in `storage/plugins/`.
 ## Marketplaces
 
 Anyone can host a marketplace: a list of plugins at an https:// address. Every site starts with the **official
-marketplace** (`marketplace/` in xepress's repository: the forums, Magic cards; its README says how to publish a
+marketplace** (`marketplace/` in xepress's repository: the forums, code highlighting, Magic cards; its README says how to publish a
 version there); owners can remove it and add it back. Owners add the marketplaces they trust in
 **Admin → Plugins → Find plugins** (up to 20), search them, and install a plugin or update it in one click. The
 Plugins page says when a newer version is out (from what the marketplaces said last time; they're asked again every

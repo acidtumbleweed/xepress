@@ -7,6 +7,7 @@ It's left out of release packages.
 | Plugin | Repository |
 |---|---|
 | Boards (forums) | [acidtumbleweed/xepress-boards](https://github.com/acidtumbleweed/xepress-boards) |
+| Code Highlight | [acidtumbleweed/xepress-highlight](https://github.com/acidtumbleweed/xepress-highlight) |
 | Magic: The Gathering | [acidtumbleweed/xepress-mtg](https://github.com/acidtumbleweed/xepress-mtg) |
 
 ## Publishing a version

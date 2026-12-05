@@ -25,6 +25,27 @@
             ]
         },
         {
+            "slug": "highlight",
+            "name": "Code Highlight",
+            "description": "Share code in articles and pages: the editor's { } button adds a code block (language, file name, line numbers, marked lines), and the site shows it highlighted with Copy and Download buttons. 24 languages, phpxe templates included; highlighted on the server, no scripts to load.",
+            "author": "xepress",
+            "homepage": "https://github.com/acidtumbleweed/xepress-highlight",
+            "versions": [
+                {
+                    "version": "1.0.0",
+                    "stable": true,
+                    "requires": {
+                        "xepress": ">=0.3.0",
+                        "php": ">=8.2"
+                    },
+                    "download": "highlight-1.0.0.zip",
+                    "sha256": "790069a431091c813d072510c988d87eae6626e81c020a05700965b8b3c1a559",
+                    "released": "2026-12-05",
+                    "notes": "The first release: the editor's { } button, 24 languages (phpxe templates included), line numbers, marked lines, Copy and Download."
+                }
+            ]
+        },
+        {
             "slug": "magic-cards",
             "name": "Magic: The Gathering",
             "description": "Magic cards from Scryfall in your articles: card links that show the whole card when visitors hover them (the editor's card button, or [[Card name]] in the text), a card component with its picture, text and price, and decklists.",
