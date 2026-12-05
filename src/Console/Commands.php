@@ -80,10 +80,15 @@ final class Commands
 
     /**
      * Which code a build was made from, on a git checkout: xepress's version and the commit checked out (resolved
-     * from .git without running git). '' when xepress isn't a git checkout (releases rebuild after an update).
+     * from .git without running git), or what XEPRESS_SOURCE says (a packaged copy, e.g. a desktop app: it changes
+     * with the package). '' otherwise (releases rebuild after an update).
      */
     public static function SourceStamp(string $root): string
     {
+        // Packaged without .git (a desktop app): the package says which code this is.
+        $given = trim((string)getenv('XEPRESS_SOURCE'));
+        if ($given !== '')
+            return Config::VERSION . ' ' . $given;
         $head = trim((string)@file_get_contents("$root/.git/HEAD"));
         if ($head === '')
             return '';

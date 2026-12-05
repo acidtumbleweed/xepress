@@ -155,10 +155,15 @@ final class Config
         return (bool)($this->installation['safe_mode'] ?? false);
     }
 
-    /** Compiled admin screens and themes: build/ (a sub-site's own, since its themes and plugins are its own). */
+    /**
+     * Compiled admin screens and themes: build/ (a sub-site's own, since its themes and plugins are its own), or
+     * XEPRESS_BUILD for the main site (when the code's folder isn't writable, e.g. a desktop app).
+     */
     public function Build(): string
     {
-        return $this->siteRoot === null ? "$this->root/build" : "$this->siteRoot/build";
+        if ($this->siteRoot !== null)
+            return "$this->siteRoot/build";
+        return rtrim((string)getenv('XEPRESS_BUILD'), '/') ?: "$this->root/build";
     }
 
     /** Where uploaded media is stored: public/uploads, or a sub-site's uploads/ (served directly by the web server). */

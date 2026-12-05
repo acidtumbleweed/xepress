@@ -640,19 +640,27 @@ final class App
     /**
      * A git checkout rebuilds itself on the first visit after `git pull` (or switching branches): the build records
      * the commit it was made from, and a different one checked out means the themes and admin screens are stale.
+     * Likewise a packaged copy whose XEPRESS_SOURCE changed, and an empty XEPRESS_BUILD folder.
      * Two small file reads per request; the rebuild runs once, under the same lock as a sub-site's.
      */
     private function BuildAfterPull(): void
     {
         $source = \Xepress\Console\Commands::SourceStamp($this->config->root);
-        if ($source === '' || $source === \Xepress\Console\Commands::BuiltFrom($this->config) || !is_writable($this->config->Build()))
+        $build = $this->config->Build();
+        // A build folder of its own (XEPRESS_BUILD) starts empty: built on the first visit.
+        $missing = getenv('XEPRESS_BUILD') && !is_file("$build/admin/dashboard.php");
+        if (!$missing && ($source === '' || $source === \Xepress\Console\Commands::BuiltFrom($this->config)))
+            return;
+        if (!is_dir($build))
+            @mkdir($build, 0775, true);
+        if (!is_writable($build))
             return;
         $lock = @fopen($this->config->storage . '/build.lock', 'c');
         if ($lock !== false)
             flock($lock, LOCK_EX);
         try
         {
-            if (\Xepress\Console\Commands::BuiltFrom($this->config) !== $source)
+            if ($missing ? !is_file("$build/admin/dashboard.php") : \Xepress\Console\Commands::BuiltFrom($this->config) !== $source)
                 (new \Xepress\Console\Commands($this->config))->Run('build', [], fn(string $line) => null);
         }
         finally

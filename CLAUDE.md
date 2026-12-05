@@ -185,7 +185,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   feed, `content[isAuthor]`, `content[author]`): active people with `author.page` or a published article; articles
   filtered by the viewer. `article[authorUrl]` links bylines.
 - **A git checkout rebuilds itself after a pull**: build writes build/source (`Commands::SourceStamp` = VERSION + the
-  commit, read from .git without git); `App::BuildAfterPull` (web requests only, not CLI/tests) rebuilds once when it differs.
+  commit, read from .git without git, or env `XEPRESS_SOURCE` for a packaged copy); `App::BuildAfterPull` (web requests
+  only, not CLI/tests) rebuilds once when it differs, or when an `XEPRESS_BUILD` folder is empty. **Desktop app**
+  (phpxe-desktop's examples/xepress, README "As a desktop app"): env `XEPRESS_STORAGE`/`XEPRESS_UPLOADS`/`XEPRESS_BUILD`
+  (main site's build/, `Config::Build`) in the app's data folder, `XEPRESS_UPDATES=0`.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components; the admin bar = `App` `$menu` items in groups (Content, Community, Analytics, Site; `MenuGroups`: dropdowns, a group of one = a link, waiting counts summed on the group): a new screen goes into a group there; every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

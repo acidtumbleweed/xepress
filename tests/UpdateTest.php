@@ -119,6 +119,25 @@ final class UpdateTest extends \PHPUnit\Framework\TestCase
         $this->assertSame('', $stamp());
     }
 
+    public function testAPackagedCopyNamesItsOwnSourceAndBuildFolder(): void
+    {
+        // A desktop app: no .git, the code's folder replaced with each version, the build in the app's data folder.
+        putenv('XEPRESS_SOURCE=abc123');
+        putenv("XEPRESS_BUILD=$this->dir/elsewhere/build/");
+        try
+        {
+            $this->assertSame(\Xepress\Config::VERSION . ' abc123', \Xepress\Console\Commands::SourceStamp("$this->dir/none"));
+            $config = \Xepress\Config::Load("$this->dir/none");
+            $this->assertSame("$this->dir/elsewhere/build", $config->Build());
+            $this->assertSame("$this->dir/sub/one/build", $config->ForSite("$this->dir/sub/one")->Build(), 'a sub-site keeps its own');
+        }
+        finally
+        {
+            putenv('XEPRESS_SOURCE');
+            putenv('XEPRESS_BUILD');
+        }
+    }
+
     public function testReadsAPrivateRepositoryWithATokenAndNeverSendsItElsewhere(): void
     {
         $this->Publish('0.2.0', ['src/New.php' => 'new']);

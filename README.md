@@ -388,6 +388,19 @@ How it fits together:
   lists them.
 - Removing one (Admin → Sites) moves its folder to `storage/removed-sites/`, so nothing is lost.
 
+### As a desktop app
+
+xepress also runs as a desktop app with [phpxe-desktop](https://github.com/acidtumbleweed/phpxe-desktop) (its
+`examples/xepress`). There the code's folder is replaced with each version, so everything it writes goes elsewhere:
+
+| Variable | |
+|---|---|
+| `XEPRESS_STORAGE` | storage/ (config, database, sessions) |
+| `XEPRESS_UPLOADS` | public/uploads/ (the media library; served at /uploads) |
+| `XEPRESS_BUILD` | build/ of the main site (compiled themes and admin screens). Built on the first visit when it's empty. |
+| `XEPRESS_SOURCE` | Which code this is, where there's no .git: a new value rebuilds build/ once (as a `git pull` does). |
+| `XEPRESS_UPDATES=0` | No in-admin updater: a new version of the app is the update. |
+
 ## Email
 
 xepress sends email through your host's mail server (SMTP; [Symfony Mailer](https://symfony.com/doc/current/mailer.html)).
