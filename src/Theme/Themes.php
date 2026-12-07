@@ -62,7 +62,7 @@ final class Themes
         $this->all = [];
         foreach ([[$this->BundledDirectory(), true], [$this->InstalledDirectory(), false]] as [$root, $bundled])
         {
-            foreach (glob("$root/*", GLOB_ONLYDIR) ?: [] as $directory)
+            foreach (\Xepress\Support\Files::Glob("$root/*", GLOB_ONLYDIR) ?: [] as $directory)
             {
                 $slug = basename($directory);
                 if (isset($this->all[$slug]) || str_starts_with($slug, '.'))
@@ -180,7 +180,7 @@ final class Themes
             foreach ((new \Xepress\Plugin\Plugins($this->config))->ComponentDirectories() as $directory => $prefix)
             {
                 $configuration->DiscoverComponents($directory, false, $prefix);
-                foreach (glob("$directory/*.html") ?: [] as $file)
+                foreach (\Xepress\Support\Files::Glob("$directory/*.html") ?: [] as $file)
                     $pluginComponents[] = $prefix . basename($file, '.html');
             }
 
@@ -291,7 +291,7 @@ final class Themes
         $problems = [];
         foreach (['components', 'overrides'] as $folder)
         {
-            foreach (glob("$theme->directory/$folder/*.html") ?: [] as $file)
+            foreach (\Xepress\Support\Files::Glob("$theme->directory/$folder/*.html") ?: [] as $file)
             {
                 preg_match_all('/\{theme\[([A-Za-z0-9_]+)\](\?)?\}/', (string)file_get_contents($file), $matches, PREG_SET_ORDER);
                 foreach ($matches as $m)
@@ -448,8 +448,8 @@ final class Themes
         if ($theme === null || $type === null || !Theme::SafePath($path))
             return null;
         $file = "$theme->directory/assets/$path";
-        $real = realpath($file);
-        $folder = realpath("$theme->directory/assets");
+        $real = \Xepress\Support\Files::Real($file);
+        $folder = \Xepress\Support\Files::Real("$theme->directory/assets");
         if ($real === false || $folder === false || !str_starts_with($real, $folder . '/') || !is_file($real))
             return null;
         return ['file' => $real, 'type' => $type];

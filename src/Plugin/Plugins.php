@@ -49,7 +49,7 @@ final class Plugins
         $this->all = [];
         foreach ([[$this->BundledDirectory(), true], [$this->InstalledDirectory(), false]] as [$root, $bundled])
         {
-            foreach (glob("$root/*", GLOB_ONLYDIR) ?: [] as $directory)
+            foreach (\Xepress\Support\Files::Glob("$root/*", GLOB_ONLYDIR) ?: [] as $directory)
             {
                 $slug = basename($directory);
                 if (isset($this->all[$slug]) || str_starts_with($slug, '.'))
@@ -262,8 +262,8 @@ final class Plugins
                 if (!str_starts_with($class, $prefix))
                     return;
                 $file = $folder . '/' . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-                $real = realpath($file);
-                $base = realpath($folder);
+                $real = \Xepress\Support\Files::Real($file);
+                $base = \Xepress\Support\Files::Real($folder);
                 if ($real !== false && $base !== false && str_starts_with($real, $base . '/'))
                     require_once $real;
             });
@@ -374,8 +374,8 @@ final class Plugins
         $type = Themes::ASSET_TYPES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
         if ($plugin === null || $type === null || str_contains($path, '..'))
             return null;
-        $real = realpath("$plugin->directory/assets/$path");
-        $folder = realpath("$plugin->directory/assets");
+        $real = \Xepress\Support\Files::Real("$plugin->directory/assets/$path");
+        $folder = \Xepress\Support\Files::Real("$plugin->directory/assets");
         if ($real === false || $folder === false || !str_starts_with($real, $folder . '/') || !is_file($real))
             return null;
         return ['file' => $real, 'type' => $type];

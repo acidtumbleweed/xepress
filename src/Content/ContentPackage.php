@@ -41,7 +41,7 @@ final class ContentPackage
             $file = rtrim($path, '/') . '/content.json';
             if (!is_file($file))
                 throw new ContentException("“{$name}” has no content.json.");
-            return new self(self::Decode((string)file_get_contents($file, false, null, 0, self::MAX_JSON + 1), $name), $name, realpath($path) ?: $path);
+            return new self(self::Decode((string)file_get_contents($file, false, null, 0, self::MAX_JSON + 1), $name), $name, \Xepress\Support\Files::Real($path) ?: $path);
         }
         if (!is_file($path) || !is_readable($path))
             throw new ContentException("Can't read “{$name}”.");
@@ -142,7 +142,7 @@ final class ContentPackage
         }
         if ($this->directory !== null)
         {
-            $file = realpath($this->directory . '/' . $clean);
+            $file = \Xepress\Support\Files::Real($this->directory . '/' . $clean);
             if ($file === false || !is_file($file) || !str_starts_with($file, $this->directory . DIRECTORY_SEPARATOR))
                 throw new ContentException("“{$clean}” isn't in the package.");
             if (filesize($file) > self::MAX_FILE)
@@ -162,7 +162,7 @@ final class ContentPackage
             return $this->zip->statName($this->zipPrefix . $clean) !== false;
         if ($this->directory !== null)
         {
-            $file = realpath($this->directory . '/' . $clean);
+            $file = \Xepress\Support\Files::Real($this->directory . '/' . $clean);
             return $file !== false && is_file($file) && str_starts_with($file, $this->directory . DIRECTORY_SEPARATOR);
         }
         return false;
@@ -176,7 +176,7 @@ final class ContentPackage
     public static function Bundled(string $root): array
     {
         $packs = [];
-        foreach (glob("$root/content/*/content.json") ?: [] as $file)
+        foreach (\Xepress\Support\Files::Glob("$root/content/*/content.json") ?: [] as $file)
         {
             $slug = basename(dirname($file));
             if (!preg_match('/^[a-z0-9-]+$/', $slug))

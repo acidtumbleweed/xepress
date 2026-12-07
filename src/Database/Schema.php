@@ -63,7 +63,7 @@ final class Schema
         $baseline = self::BaselineNumber($baselineSql, "$dir/baseline.sql");
 
         $archive = [];
-        foreach (glob("$dir/archive/*", GLOB_ONLYDIR) ?: [] as $path)
+        foreach (\Xepress\Support\Files::Glob("$dir/archive/*", GLOB_ONLYDIR) ?: [] as $path)
         {
             $level = basename($path);
             if (!ctype_digit($level))
@@ -100,7 +100,7 @@ final class Schema
     public static function ReadMigrations(string $dir): array
     {
         $found = [];
-        foreach (glob("$dir/*.sql") ?: [] as $path)
+        foreach (\Xepress\Support\Files::Glob("$dir/*.sql") ?: [] as $path)
         {
             $file = basename($path);
             if (!preg_match('/^(\d{4})_([a-z0-9_]+?)(?:\.(mysql|sqlite))?\.sql$/', $file, $m))

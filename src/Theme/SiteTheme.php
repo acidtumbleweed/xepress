@@ -70,8 +70,8 @@ final class SiteTheme
         if (isset($this->drawsComments[$theme->slug]))
             return $this->drawsComments[$theme->slug];
         $found = false;
-        $files = array_merge(glob($theme->directory . '/components/*.html') ?: [], glob($theme->directory . '/overrides/*.html') ?: [],
-            glob($theme->directory . '/overrides/*/*.html') ?: []);
+        $files = array_merge(\Xepress\Support\Files::Glob($theme->directory . '/components/*.html') ?: [], \Xepress\Support\Files::Glob($theme->directory . '/overrides/*.html') ?: [],
+            \Xepress\Support\Files::Glob($theme->directory . '/overrides/*/*.html') ?: []);
         foreach ($files as $file)
             if (preg_match('/\{comments\??\}/', (string)file_get_contents($file)))
             {

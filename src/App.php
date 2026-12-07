@@ -611,8 +611,8 @@ final class App
     {
         if (!preg_match('#^/(assets|plugins)/([A-Za-z0-9._/@-]+)$#', $route, $m) || str_contains($m[2], '..'))
             return null;
-        $base = realpath($this->config->root . '/public/' . $m[1]);
-        $file = $base === false ? false : realpath("$base/$m[2]");
+        $base = \Xepress\Support\Files::Real($this->config->root . '/public/' . $m[1]);
+        $file = $base === false ? false : \Xepress\Support\Files::Real("$base/$m[2]");
         if ($file === false || !is_file($file) || !str_starts_with($file, $base . '/'))
             return null;
         $types = ['css' => 'text/css', 'js' => 'text/javascript', 'mjs' => 'text/javascript', 'json' => 'application/json', 'svg' => 'image/svg+xml',

@@ -188,7 +188,11 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   commit, read from .git without git, or env `XEPRESS_SOURCE` for a packaged copy); `App::BuildAfterPull` (web requests
   only, not CLI/tests) rebuilds once when it differs, or when an `XEPRESS_BUILD` folder is empty. **Desktop app**
   (phpxe-desktop's examples/xepress, README "As a desktop app"): env `XEPRESS_STORAGE`/`XEPRESS_UPLOADS`/`XEPRESS_BUILD`
-  (main site's build/, `Config::Build`) in the app's data folder, `XEPRESS_UPDATES=0`.
+  (main site's build/, `Config::Build`) in the app's data folder, `XEPRESS_UPDATES=0`. **Packed** (phpxe-desktop
+  `protect: pack`, required by xe-market's official list): the code runs from `phar://…/app.phar`, read-only, where
+  `glob()` finds nothing and `realpath()` is false: code that lists or resolves files of the code (themes, plugins,
+  content packs, schema patches, assets) uses `Support\Files::Glob/Real`, never the bare functions. Keep FilesTest green;
+  xe-journal's tests run a packed copy.
 - **Desktop mode** (`Desktop\Desktop`, `DesktopController`, README "As a desktop app"): `On()` = XEPRESS_DESKTOP=1 +
   PHPXE_DESKTOP=1 + a PHPXE_TOKEN + a loopback request (never on a web server). Installs itself on the first request
   (`Install`: owner `Desktop::EMAIL` with a random password, env title/theme/content, mail off, `desktop` + `updates`
