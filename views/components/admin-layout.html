@@ -34,11 +34,13 @@
                 <div class="navbar-end"><div class="navbar-item">
                     <bulma-buttons>
                         <a class="button is-small is-dark admin-me" href="{accountUrl}" title="Your account">{user[name]}</a>
-                        <bulma-button href="{home}" size="small" color="light" outlined target="_blank" rel="noopener">View site ↗</bulma-button>
-                        <form method="post" action="{base}/admin/logout" class="logout">
-                            <csrf-field />
-                            <bulma-button type="submit" size="small" color="light">Sign out</bulma-button>
-                        </form>
+                        <a class="button is-small is-light is-outlined" href="{home}" target="_blank" rel="noopener" data-window="site">View site ↗</a>
+                        <if cond="{desktop}" eq="open"><else />
+                            <form method="post" action="{base}/admin/logout" class="logout">
+                                <csrf-field />
+                                <bulma-button type="submit" size="small" color="light"><if cond="{desktop}" eq="locked">Lock<else />Sign out</if></bulma-button>
+                            </form>
+                        </if>
                     </bulma-buttons>
                 </div></div>
             </div>
@@ -53,6 +55,7 @@
     </bulma-section>
 
     <footer class="admin-footer">xepress {version} · every screen is compiled ahead of time by phpxe</footer>
+    <script src="{assets}/assets/windows.js"></script>
     <children slot="scripts" />
 </body>
 </html>

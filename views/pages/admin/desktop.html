@@ -1,0 +1,39 @@
+<admin-layout title="App lock">
+    <div class="page-head">
+        <bulma-title size="3">App lock</bulma-title>
+        <if cond="{locked}">
+            <form method="post" action="{lockAction}"><csrf-field /><button type="submit" class="button is-small">Lock now</button></form>
+        </if>
+    </div>
+    <p class="mb-5 xp-muted-text">This is a desktop app: it opens for whoever is signed in to this computer ({owner}), with no password of its own. A lock asks for a passphrase each time the app starts and after Lock now, for when other people use this computer with your account.</p>
+
+    <div class="columns">
+        <div class="column is-6">
+            <bulma-box>
+                <if cond="{locked}">
+                    <bulma-subtitle size="5">The lock is on</bulma-subtitle>
+                    <form method="post" action="{action}" autocomplete="off">
+                        <csrf-field />
+                        <input type="hidden" name="action" value="set">
+                        <bulma-field label="Current passphrase"><bulma-input type="password" name="current" autocomplete="current-password" /></bulma-field>
+                        <bulma-field label="New passphrase" help="At least 6 characters. Nobody can reset it: if it's forgotten, the app's data stays locked."><bulma-input type="password" name="passphrase" autocomplete="new-password" /></bulma-field>
+                        <bulma-field label="The new passphrase again"><bulma-input type="password" name="passphrase_confirm" autocomplete="new-password" /></bulma-field>
+                        <div class="buttons">
+                            <button type="submit" class="button is-primary">Change the passphrase</button>
+                            <button type="submit" class="button" name="action" value="remove" data-confirm="Remove the lock? The app will open without asking.">Remove the lock</button>
+                        </div>
+                    </form>
+                <else />
+                    <bulma-subtitle size="5">No lock</bulma-subtitle>
+                    <form method="post" action="{action}" autocomplete="off">
+                        <csrf-field />
+                        <input type="hidden" name="action" value="set">
+                        <bulma-field label="Passphrase" help="At least 6 characters. Nobody can reset it: if it's forgotten, the app's data stays locked."><bulma-input type="password" name="passphrase" autocomplete="new-password" /></bulma-field>
+                        <bulma-field label="The passphrase again"><bulma-input type="password" name="passphrase_confirm" autocomplete="new-password" /></bulma-field>
+                        <button type="submit" class="button is-primary">Set the lock</button>
+                    </form>
+                </if>
+            </bulma-box>
+        </div>
+    </div>
+</admin-layout>

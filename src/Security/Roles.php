@@ -99,6 +99,7 @@ final class Roles
         'updates' => 'update xepress',
         'storage' => 'storage limits',
         'sites' => 'sub-sites',
+        'desktop' => 'the desktop app\'s lock',
     ];
 
     /**
@@ -171,6 +172,7 @@ final class Roles
         '/admin/tools' => 'tools',
         '/admin/tools/updates' => 'updates',
         '/admin/tools/storage' => 'storage',
+        '/admin/desktop' => 'desktop',
         '/admin/settings' => 'site',
         '/admin/analytics' => 'analytics',
         '/admin/users' => 'people.read',

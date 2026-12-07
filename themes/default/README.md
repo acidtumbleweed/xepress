@@ -151,6 +151,14 @@ built-in themes have a setting (`account`: menu, links or off) for the one in th
 | `page`, sign in to see | Something a visitor may not see (Who can see it) is drawn with `page` too, status 403: `content[title]` "Sign in to see this", `content[body]` the sign-in (and join) links. Lists, blocks and the menu leave such things out by themselves. |
 | `not-found` | nothing extra |
 
+### Windows of their own
+
+A link with `data-window="<name>"` opens in a window of its own: another app window when the site runs as a desktop
+app (phpxe-desktop; a second click on the same name brings that window forward), a tab of that name in a browser.
+Every site page loads the small script that does it. Name windows by what they show, like
+`<a href="{article[editUrl]}" data-window="edit-article-{article[id]}">`; `data-window-size="900x700"` sizes an app
+window. After an article or page is saved, a window showing it reloads by itself (in the desktop app).
+
 ### Comments
 
 While comments are on (Settings → Comments), an article's page gets `{comments}`: the whole section, drawn by xepress

@@ -401,6 +401,32 @@ xepress also runs as a desktop app with [phpxe-desktop](https://github.com/acidt
 | `XEPRESS_SOURCE` | Which code this is, where there's no .git: a new value rebuilds build/ once (as a `git pull` does). |
 | `XEPRESS_UPDATES=0` | No in-admin updater: a new version of the app is the update. |
 
+**Desktop mode** (`XEPRESS_DESKTOP=1`) makes it an app for the person signed in to the computer, like xe-journal: the
+site installs itself on the first start (no form, email off, joining closed) and signs its owner in, so there's no
+password to remember; the account pages step aside. It's on only inside phpxe-desktop (it also needs phpxe-desktop's
+`PHPXE_DESKTOP=1` and per-run `PHPXE_TOKEN`, and a request from the computer itself), so a web server with the
+variable set by mistake never signs anyone in. For the first start the app may set:
+
+| Variable | |
+|---|---|
+| `XEPRESS_DESKTOP_TITLE`, `XEPRESS_DESKTOP_TAGLINE` | The site's title and tagline. |
+| `XEPRESS_DESKTOP_THEME` | The theme it starts with (a slug in themes/). |
+| `XEPRESS_DESKTOP_CONTENT` | A content pack in content/<name> to start with. |
+| `XEPRESS_DESKTOP_OWNER` | The owner's name (else the computer account's full name). |
+
+**Site → App lock** (the owner) sets an optional passphrase, kept as a hash in storage/config.php (`desktop_lock`,
+never exported): then the app asks for it each time it starts and after **Lock** (where Sign out was), and changes to
+theme code ask for it instead of a password. Without a lock, being in the app counts as confirmed. Nobody can reset a
+forgotten passphrase.
+
+**Windows of their own.** A link with `data-window="<name>"` (public/assets/windows.js, on every site and admin
+page) opens in another window: an app window in phpxe-desktop (the same name brings that window forward), a named tab
+in a browser. The lists have ⧉ (edit in a window of its own), View/Preview open a reading window, and the built-in
+themes' Edit links open the editor in one, so you can write in one window and read another article in the next. When
+two windows edit the same article or page, saving the older one says so (the form carries `opened_at`, the version it
+opened) and only replaces the other's text when saved again; after a save, windows showing it reload and other
+editors of it show a note.
+
 ## Email
 
 xepress sends email through your host's mail server (SMTP; [Symfony Mailer](https://symfony.com/doc/current/mailer.html)).

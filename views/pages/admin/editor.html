@@ -1,9 +1,11 @@
 <admin-layout title="Editor">
     <slot name="head"><link rel="stylesheet" href="{assets}/assets/vendor/jodit/jodit.min.css"><link rel="stylesheet" href="{assets}/assets/jodit-theme.css"><link rel="stylesheet" href="{assets}/assets/components.css">{pluginEditor}</slot>
 
-    <form method="post" action="{action}" id="editor" novalidate
+    <form method="post" action="{action}" id="editor" novalidate data-xp-item="{item}"
           data-library="{libraryUrl}" data-upload="{uploadUrl}" data-token="{csrf}">
         <csrf-field />
+        <input type="hidden" name="opened_at" value="{form[opened_at]}">
+        <if cond="{saved}"><span hidden data-xp-saved="{saved}"></span></if>
         <input type="hidden" name="status" value="{form[status]}">
 
         <div class="page-head">
@@ -51,7 +53,7 @@
                     </div>
                     <div class="buttons mb-4 xp-editor-views">
                         <button type="button" class="button is-small" data-editor-preview="{previewAction}" title="Your changes as the site would show them, in another tab (nothing is saved)">Preview</button>
-                        <if cond="{viewUrl}"><a class="button is-small is-white" href="{viewUrl}" target="_blank" rel="noopener">{viewLabel} ↗</a></if>
+                        <if cond="{viewUrl}"><a class="button is-small is-white" href="{viewUrl}" target="_blank" rel="noopener" data-window="read-{item}">{viewLabel} ↗</a></if>
                     </div>
                     <if cond="{writer}"><p class="help mb-3">Written by <strong>{writer}</strong>.</p></if>
                     <if cond="{form[status]}" eq="pending"><if cond="{canPublish}" not><p class="help mb-3">Waiting for an editor to review it. You can still change it, or withdraw it.</p></if></if>

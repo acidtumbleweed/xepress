@@ -40,7 +40,8 @@
             <td>
                 <div class="actions">
                     <bulma-button href="{article[editUrl]}" size="small">Edit</bulma-button>
-                    <if cond="{article[state]}" eq="published"><bulma-button href="{article[url]}" size="small" target="_blank" rel="noopener">View</bulma-button><else /><bulma-button href="{base}/admin/articles/{article[id]}/preview" size="small" target="_blank" rel="noopener">Preview</bulma-button></if>
+                    <a class="button is-small" href="{article[editUrl]}" data-window="edit-article-{article[id]}" title="Edit in a window of its own" aria-label="Edit in a new window">⧉</a>
+                    <if cond="{article[state]}" eq="published"><a class="button is-small" href="{article[url]}" target="_blank" rel="noopener" data-window="read-article-{article[id]}">View</a><else /><a class="button is-small" href="{base}/admin/articles/{article[id]}/preview" target="_blank" rel="noopener" data-window="read-article-{article[id]}">Preview</a></if>
                     <form method="post" action="{base}/admin/articles/{article[id]}/delete" data-confirm="Delete “{article[title]}”? This can't be undone.">
                         <csrf-field />
                         <bulma-button type="submit" size="small" color="danger" outlined>Delete</bulma-button>

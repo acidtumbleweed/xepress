@@ -45,6 +45,7 @@ final class PagesController
             'front' => (int)$row['id'] === $front,
             'inMenu' => $this->menu->Has((int)$row['id']),
             'updated' => Clock::Human($row['updated_at']),
+            'id' => (int)$row['id'],
             'editUrl' => $request->Url('/admin/pages/' . $row['id'] . '/edit'),
             'viewUrl' => (int)$row['id'] === $front ? $request->Url('/') : $request->Url('/' . rawurlencode($row['slug'])),
             'previewUrl' => $request->Url('/admin/pages/' . $row['id'] . '/preview'),
@@ -64,7 +65,7 @@ final class PagesController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'kind' => PageRepository::CONTENT, 'body' => '', 'description' => '', 'status' => PageRepository::DRAFT,
-            'per_page' => '0', 'categories' => [], 'in_menu' => '1', 'menu_label' => '', 'front' => '', 'visibility' => '',
+            'per_page' => '0', 'categories' => [], 'in_menu' => '1', 'menu_label' => '', 'front' => '', 'visibility' => '', 'opened_at' => '',
         ]);
     }
 
@@ -80,6 +81,7 @@ final class PagesController
             'description' => $row['description'], 'status' => $row['status'], 'per_page' => (string)($row['options']['per_page'] ?? 0), 'categories' => PageRepository::FeedCategories($row['options']),
             'in_menu' => $this->menu->Has($id) ? '1' : '', 'menu_label' => '', 'front' => (int)$this->settings->Get('front_page') === $id ? '1' : '',
             'visibility' => (string)($row['visibility'] ?? ''),
+            'opened_at' => (string)$row['updated_at'],
         ]);
     }
 
@@ -118,11 +120,24 @@ final class PagesController
             $errors[] = 'Keep the title under 255 characters.';
         if ($form['front'] === '1' && $form['status'] !== PageRepository::PUBLISHED)
             $errors[] = 'Only a published page can be the front page: publish it, or untick "Use as the front page".';
+        // Saved in another window (or tab) since this editor opened it: say so instead of quietly replacing that
+        // version. The form then carries the newer time, so saving again is a deliberate choice.
+        $form['opened_at'] = $request->Input('opened_at');
+        if ($row !== null && $form['opened_at'] !== '' && $form['opened_at'] !== (string)$row['updated_at'])
+        {
+            $errors[] = 'This page was saved somewhere else (another window or tab) after you opened it here, at ' . Clock::Human($row['updated_at'])
+                . '. Save again to replace that version with yours, or use “View as saved” to look at it first.';
+            $form['opened_at'] = (string)$row['updated_at'];
+        }
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
         $id = $this->pages->Save($id, $form + ['options' => ['per_page' => $form['per_page'], 'categories' => array_values(array_filter($form['categories'], fn(int $id) => $this->categories?->Find($id) !== null))]]);
         $saved = $this->pages->Find($id);
+        // Other windows showing it reload; editors of it say it changed (public/assets/windows.js, admin.js).
+        $this->session->Set('_xp_saved', ['kind' => 'page', 'id' => $id, 'urls' => array_values(array_unique(array_map(
+            fn(string $url) => (string)parse_url($url, PHP_URL_PATH), [$request->Url('/' . rawurlencode($saved['slug'])), $request->Url("/admin/pages/$id/preview"),
+                ...((int)$this->settings->Get('front_page') === $id ? [$request->Url('/')] : [])])))]);
 
         // The menu and the front page follow the boxes in the editor.
         $wasInMenu = $this->menu->Has($id);
@@ -247,6 +262,8 @@ final class PagesController
             'categories' => array_map(fn(array $o) => ['value' => $o['id'], 'label' => $o['name'], 'child' => $o['depth'] > 0, 'selected' => in_array($o['id'], $form['categories'] ?? [], true)], $this->categories?->Options() ?? []),
             'categoriesUrl' => $request->Url('/admin/articles/categories'),
             'visibilityChoices' => \Xepress\Security\Visibility::Choices($form['visibility'] ?? '', 'the site (' . \Xepress\Security\Visibility::Label($this->settings->Get('visibility')) . ')'),
+            'item' => $row === null ? '' : 'page:' . $row['id'],
+            'saved' => AdminController::TakeSaved($this->session, 'page', $row),
         ], $errors === [] ? 200 : 422);
     }
 

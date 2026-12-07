@@ -994,3 +994,22 @@
 
 // A select that submits its form when changed (the article list's category filter).
 document.querySelectorAll('select[data-autosubmit]').forEach(select => select.addEventListener('change', () => select.form.submit()));
+
+// In the desktop app: the same article or page saved in another window. Say so here (this editor's text stays; saving
+// it replaces that version, and the server asks first: opened_at).
+(function () {
+    const form = document.querySelector('form[data-xp-item]');
+    const item = form && form.getAttribute('data-xp-item');
+    if (!item || !window.phpxe)
+        return;
+    let note = null;
+    window.phpxe.on('xepress.saved', function (saved) {
+        if (!saved || saved.from === window.phpxe.label || saved.kind + ':' + saved.id !== item || note)
+            return;
+        note = document.createElement('div');
+        note.className = 'notification is-warning';
+        note.setAttribute('role', 'status');
+        note.textContent = 'This was just saved in another window. Your text here stays as it is; saving it will ask before replacing that version.';
+        form.insertBefore(note, form.firstElementChild);
+    });
+})();

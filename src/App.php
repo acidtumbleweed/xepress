@@ -131,6 +131,10 @@ final class App
             'bulma' => $request->assetBase . '/plugins/acidtumbleweed/phpxe-bulma/bulma.min.css',
         ]);
 
+        // Desktop mode (a phpxe-desktop app for the person at this computer): installs itself, no form.
+        $desktop = \Xepress\Desktop\Desktop::On($request);
+        if (!$this->config->Installed() && $desktop)
+            $this->config = \Xepress\Desktop\Desktop::Install($this->config, $request);
         if (!$this->config->Installed())
         {
             $install = new InstallController($this->config, $this->session, $view, fn(Config $c) => $this->config = $c, $this->realUploads);
@@ -171,6 +175,11 @@ final class App
         // A sub-site's accounts are the main site's (signing in and joining happen there); its roles are its own.
         $shared = $this->config->IsSub() ? new SharedAccounts($this->config, $users) : null;
         $auth = new Auth($this->session, $users, $shared);
+        // Desktop mode signs the owner in (or asks for the app lock's passphrase) before anything else.
+        $desktopController = $desktop && $shared === null ? new \Xepress\Controller\DesktopController($this->config, $db, $users, $auth, $csrf,
+            $this->session, $view, \Closure::fromCallable(function (Config $c) { $this->config = $c; })) : null;
+        if ($desktopController !== null && ($answer = $desktopController->Gate($request)) !== null)
+            return $answer;
         $sites = $this->config->IsSub() ? null : new Sites($this->config);
 
 
@@ -217,6 +226,7 @@ final class App
             $menuItem('Site', 'Settings', '/admin/settings'),
             $menuItem('Site', 'Tools', '/admin/tools', 'tools'),
             $sites === null ? null : $menuItem('Site', 'Sites', '/admin/sites'),
+            $desktopController === null ? null : $menuItem('Site', 'App lock', '/admin/desktop'),
         ]), fn(array $item) => $auth->Can($item['can'])));
         // Plugins' links (Api::AdminMenu): for people who may open that page.
         foreach ($registry->adminMenu as $link)
@@ -259,6 +269,8 @@ final class App
         $view->Share('site', $settings->All())->Share('user', $auth->User())->Share('adminMenu', self::MenuGroups($menu, $menuSection))
             ->Share('accountUrl', $request->Url('/account'))->Share('subSite', $shared !== null)
             ->Share('mainUrl', $shared?->MainUrl() ?? '')
+            // Desktop mode: '' = a web site, open = no lock (nothing to sign out of), locked = "Lock" instead of "Sign out".
+            ->Share('desktop', $desktopController === null ? '' : (\Xepress\Desktop\Desktop::Locked($this->config) ? 'locked' : 'open'))
             ->Share('account', \Xepress\Theme\AccountLinks::For($auth, $request,
                 $shared?->JoinOpen() ?? AccountController::RegistrationOpen($settings), $auth->User() === null ? '' : $csrf->Token()));
         // Where the site lives ("/blog", "/blog/index.php"), remembered from a staff member's request so the command
@@ -357,6 +369,10 @@ final class App
             ->Get('/admin/analytics', fn() => $analyticsAdmin->Index($request))
             ->Post('/admin/analytics', fn() => $analyticsAdmin->Save($request))
             ->Get('/install', fn() => Response::Redirect($request->Url('/')));
+        if ($desktopController !== null)
+            $router
+            ->Get('/admin/desktop', fn() => $desktopController->Settings($request))
+            ->Post('/admin/desktop', fn() => $desktopController->Save($request));
         if ($shared === null)
             $router
             ->Get('/signin', fn() => $account->SignInForm($request))

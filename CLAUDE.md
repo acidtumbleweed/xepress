@@ -189,6 +189,20 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   only, not CLI/tests) rebuilds once when it differs, or when an `XEPRESS_BUILD` folder is empty. **Desktop app**
   (phpxe-desktop's examples/xepress, README "As a desktop app"): env `XEPRESS_STORAGE`/`XEPRESS_UPLOADS`/`XEPRESS_BUILD`
   (main site's build/, `Config::Build`) in the app's data folder, `XEPRESS_UPDATES=0`.
+- **Desktop mode** (`Desktop\Desktop`, `DesktopController`, README "As a desktop app"): `On()` = XEPRESS_DESKTOP=1 +
+  PHPXE_DESKTOP=1 + a PHPXE_TOKEN + a loopback request (never on a web server). Installs itself on the first request
+  (`Install`: owner `Desktop::EMAIL` with a random password, env title/theme/content, mail off, `desktop` + `updates`
+  false in config) and `Gate()` (before the router, after `$auth`) signs the owner in, sends account pages to /admin
+  and makes Sign out a no-op or **Lock**. Optional lock = `desktop_lock` (a hash in storage/config.php, never a setting):
+  /unlock (RateLimit), POST /lock, /admin/desktop (OWNER_ONLY `desktop`, logged `desktop.lock`); an unlock holds for
+  one run (`_desktop_run` = hash of PHPXE_TOKEN). `Auth::$desktop`: true = always confirmed (no lock), a closure =
+  confirmations take the passphrase. View var `desktop` ('' | open | locked). Keep DesktopTest green.
+- **Windows** (public/assets/windows.js, on every admin page and site page via `SiteTheme::PluginHead`): `data-window=
+  "<name>"` links open `phpxe.window.open` (label = name; an existing one is focused) or a named tab. Editors carry
+  `opened_at` (the row's updated_at when opened): `Save` refuses (422) a save over a newer version once, then the form
+  carries the newer time. A save leaves `_xp_saved` (kind, id, urls) that the next editor draws as `[data-xp-saved]`
+  once (`AdminController::TakeSaved`); windows.js emits `xepress.saved`, pages at those urls reload, editors
+  (`data-xp-item`) show a note (admin.js). Keep WindowsTest green.
 - Site pages (views/site/*) are one line each; site templates get `{theme}`, `{layout}`, `{page}` from
   `SiteTheme::Globals`. Admin pages: views/pages/admin, Bulma components; the admin bar = `App` `$menu` items in groups (Content, Community, Analytics, Site; `MenuGroups`: dropdowns, a group of one = a link, waiting counts summed on the group): a new screen goes into a group there; every POST checks CSRF (`Guard($r, true)`),
   every value printed through phpxe (escaped) or `View::Html` for cleaned HTML only.

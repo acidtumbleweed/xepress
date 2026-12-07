@@ -100,7 +100,7 @@ final class AdminController
     {
         return $this->Guard($request) ?? $this->Editor($request, null, [
             'title' => '', 'slug' => '', 'excerpt' => '', 'body' => '', 'status' => ArticleRepository::DRAFT, 'published_at' => '', 'cover_id' => '',
-            'category_id' => $request->Query('category'), 'visibility' => '', 'comments_open' => true,
+            'category_id' => $request->Query('category'), 'visibility' => '', 'comments_open' => true, 'opened_at' => '',
         ]);
     }
 
@@ -125,6 +125,7 @@ final class AdminController
             'category_id' => $row['category_id'] === null ? '' : (string)$row['category_id'],
             'visibility' => (string)($row['visibility'] ?? ''),
             'comments_open' => !(int)($row['comments_closed'] ?? 0),
+            'opened_at' => (string)$row['updated_at'],
         ]);
     }
 
@@ -170,12 +171,24 @@ final class AdminController
         $category = ctype_digit($form['category_id']) ? $this->categories?->Find((int)$form['category_id']) : null;
         if ($form['category_id'] !== '' && $form['category_id'] !== '0' && $category === null)
             $errors[] = 'That category doesn\'t exist anymore. Choose another one.';
+        // Saved in another window (or tab) since this editor opened it: say so instead of quietly replacing that
+        // version. The form then carries the newer time, so saving again is a deliberate choice.
+        $form['opened_at'] = $request->Input('opened_at');
+        if ($row !== null && $form['opened_at'] !== '' && $form['opened_at'] !== (string)$row['updated_at'])
+        {
+            $errors[] = 'This article was saved somewhere else (another window or tab) after you opened it here, at ' . Clock::Human($row['updated_at'])
+                . '. Save again to replace that version with yours, or use “View as saved” to look at it first.';
+            $form['opened_at'] = (string)$row['updated_at'];
+        }
         if ($errors !== [])
             return $this->Editor($request, $row, $form, $errors);
 
         $id = $this->articles->Save($id, ['published_at' => $publishedAt, 'cover_id' => $cover === null ? null : (int)$cover['id'],
             'category_id' => $category === null ? null : $category['id'], 'comments_closed' => !$form['comments_open']] + $form, (int)$this->auth->User()['id']);
         $saved = $this->articles->Find($id);
+        // Other windows showing it reload; editors of it say it changed (public/assets/windows.js, admin.js).
+        $this->session->Set('_xp_saved', ['kind' => 'article', 'id' => $id, 'urls' => array_values(array_unique(array_map(
+            fn(string $url) => (string)parse_url($url, PHP_URL_PATH), [$request->Url('/article/' . rawurlencode($saved['slug'])), $request->Url("/admin/articles/$id/preview")])))]);
 
         $this->session->Flash('success', match (true)
         {
@@ -336,7 +349,19 @@ final class AdminController
             'visibilityChoices' => \Xepress\Security\Visibility::Choices($form['visibility'] ?? '', 'its category (or the site\'s setting)'),
             'commentsOn' => $this->settings->Get('comments') === 'on',
             'statuses' => [['value' => 'draft', 'text' => 'Draft'], ['value' => 'published', 'text' => 'Published']],
+            'item' => $row === null ? '' : 'article:' . $row['id'],
+            'saved' => self::TakeSaved($this->session, 'article', $row),
         ], $errors === [] ? 200 : 422);
+    }
+
+    /** The note a save left for the editor that opens next (its JSON for windows.js), once; '' when there's none. */
+    public static function TakeSaved(\Xepress\Security\Session $session, string $kind, ?array $row): string
+    {
+        $saved = $session->Get('_xp_saved');
+        if (!is_array($saved) || $row === null || $saved['kind'] !== $kind || (int)$saved['id'] !== (int)$row['id'])
+            return '';
+        $session->Remove('_xp_saved');
+        return (string)json_encode($saved, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
     // endregion

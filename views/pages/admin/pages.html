@@ -22,8 +22,9 @@
             <td class="is-size-7">{page[updated]}</td>
             <td class="has-text-right">
                 <div class="actions">
-                    <if cond="{page[state]}" eq="published"><a class="button is-small is-white" href="{page[viewUrl]}" target="_blank" rel="noopener">View ↗</a><else /><a class="button is-small is-white" href="{page[previewUrl]}" target="_blank" rel="noopener">Preview ↗</a></if>
+                    <if cond="{page[state]}" eq="published"><a class="button is-small is-white" href="{page[viewUrl]}" target="_blank" rel="noopener" data-window="read-page-{page[id]}">View ↗</a><else /><a class="button is-small is-white" href="{page[previewUrl]}" target="_blank" rel="noopener" data-window="read-page-{page[id]}">Preview ↗</a></if>
                     <a class="button is-small" href="{page[editUrl]}">Edit</a>
+                    <a class="button is-small" href="{page[editUrl]}" data-window="edit-page-{page[id]}" title="Edit in a window of its own" aria-label="Edit in a new window">⧉</a>
                 </div>
             </td>
         </tr>

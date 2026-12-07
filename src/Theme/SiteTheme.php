@@ -302,6 +302,8 @@ final class SiteTheme
         // Placed components and the account menu: on every site page, with or without plugins.
         $components = $request->assetBase . \Xepress\Content\Embeds::STYLESHEET . '?v=' . @filemtime(dirname(__DIR__, 2) . '/public' . \Xepress\Content\Embeds::STYLESHEET);
         $link = "\n" . '<link rel="stylesheet" href="' . htmlspecialchars($components, ENT_QUOTES) . '">';
+        // Links with data-window open in a window of their own (an app window in the desktop app).
+        $link .= "\n" . '<script src="' . htmlspecialchars($request->assetBase . '/assets/windows.js?v=' . @filemtime(dirname(__DIR__, 2) . '/public/assets/windows.js'), ENT_QUOTES) . '" defer></script>';
         // Clicks on links to other sites, for Admin → Analytics (unless it's off).
         if ($this->settings->Get(\Xepress\Analytics\Analytics::SETTING) !== 'off')
             $link .= "\n" . '<script src="' . htmlspecialchars($request->assetBase . '/assets/analytics.js?v=' . @filemtime(dirname(__DIR__, 2) . '/public/assets/analytics.js'), ENT_QUOTES)

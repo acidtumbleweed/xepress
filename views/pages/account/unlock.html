@@ -1,0 +1,11 @@
+<auth-layout title="Locked" subtitle="{site[title]} is locked. Type its passphrase to open it." width="4" brand="{site[title]}">
+    <if cond="{error}"><bulma-notification color="danger" light>{error}</bulma-notification></if>
+    <form method="post" action="{action}" novalidate>
+        <csrf-field />
+        <input type="hidden" name="next" value="{next}">
+        <bulma-field label="Passphrase">
+            <bulma-input type="password" name="passphrase" autocomplete="current-password" required autofocus />
+        </bulma-field>
+        <bulma-button type="submit" color="primary" fullwidth>Unlock</bulma-button>
+    </form>
+</auth-layout>

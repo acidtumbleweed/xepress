@@ -13,6 +13,12 @@ final class Auth
     private ?array $user = null;
     private bool $loaded = false;
 
+    /**
+     * Desktop mode (Desktop\Desktop): true = being signed in counts as confirmed (the computer's own sign-in is the
+     * gate); a function = confirmations check the app lock's passphrase instead of a password. Null on a web site.
+     */
+    public \Closure|bool|null $desktop = null;
+
     /** @param ?SharedAccounts $shared On a sub-site: the accounts are the main site's, roles this site's. */
     public function __construct(
         private readonly Session $session,
@@ -74,6 +80,8 @@ final class Auth
     /** True when the signed-in person typed their password in the last CONFIRM_SECONDS. */
     public function Confirmed(): bool
     {
+        if ($this->desktop === true)
+            return $this->User() !== null;
         return $this->User() !== null && (int)$this->session->Get('_confirmed_until', 0) > time();
     }
 
@@ -81,7 +89,9 @@ final class Auth
     public function Confirm(string $password): bool
     {
         $user = $this->User();
-        if ($user === null || $password === '' || $this->Check($user['email'], $password) === null)
+        if ($user === null || $password === '')
+            return false;
+        if ($this->desktop instanceof \Closure ? !($this->desktop)($password) : ($this->desktop === true || $this->Check($user['email'], $password) === null))
             return false;
         $this->session->Set('_confirmed_until', time() + self::CONFIRM_SECONDS);
         return true;
