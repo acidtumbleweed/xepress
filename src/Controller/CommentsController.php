@@ -409,7 +409,7 @@ final class CommentsController
         ], $this->comments->Moderation($status, $author, $search, $page, self::PER_PAGE));
 
         $tabs = [];
-        foreach ([null => 'All', CommentRepository::PENDING => 'Waiting', CommentRepository::VISIBLE => 'Shown', CommentRepository::HIDDEN => 'Hidden'] as $key => $label)
+        foreach (['' => 'All', CommentRepository::PENDING => 'Waiting', CommentRepository::VISIBLE => 'Shown', CommentRepository::HIDDEN => 'Hidden'] as $key => $label)
         {
             $key = $key === '' ? null : $key;
             $tabs[] = ['text' => $label . ' (' . ($key === null ? array_sum($counts) : $counts[$key]) . ')', 'url' => $link($key)];
