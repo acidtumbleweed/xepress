@@ -191,7 +191,8 @@ final class ContentController
             $label = "$title: {$counts['articles']} articles, {$counts['pages']} pages, {$counts['media']} files";
             // xe-agent's window waits for the person: let go of the session meanwhile, so the app's other windows work.
             $saved = $this->session->Released(fn() => $vault->Save(DriveVault::ITEM, $data, $label));
-            $where = (string)($saved['drive_name'] ?? '') !== '' ? ' on ' . $saved['drive_name'] : '';
+            $drive = (string)($saved['drive_name'] ?? '') !== '' ? (string)$saved['drive_name'] : basename((string)($saved['drive'] ?? ''));
+            $where = $drive !== '' ? ' on ' . $drive : '';
             $this->log->Add('content.vault', 'save', $label . ' (' . DriveVault::Size(strlen($data)) . ')', (int)$this->auth->User()['id'], $request->ip);
             $this->session->Flash('success', 'Saved to your drive vault' . $where . ': ' . $label . ' (' . DriveVault::Size(strlen($data)) . ').');
         }
@@ -274,7 +275,7 @@ final class ContentController
                 foreach ($vault->Items() as $item)
                     if (($item['name'] ?? '') === DriveVault::ITEM)
                         $view['items'][] = ['label' => (string)($item['label'] ?? ''), 'drive' => (string)($item['drive_name'] ?? ''),
-                            'saved' => (string)($item['saved'] ?? ''), 'size' => DriveVault::Size((int)($item['bytes'] ?? 0)), 'locked' => !empty($item['locked'])];
+                            'saved' => DriveVault::When((string)($item['saved'] ?? '')), 'size' => DriveVault::Size((int)($item['bytes'] ?? 0)), 'locked' => !empty($item['locked'])];
         }
         catch (DriveVaultException $e)
         {

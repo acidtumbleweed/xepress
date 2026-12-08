@@ -109,8 +109,8 @@ final class DesktopTest extends TestCase
             if ($vault['refuse'] !== null)
                 return [408, ['error' => ['type' => $vault['refuse'], 'message' => 'No.']]];
             return match ($path) {
-                '/v1/vault/list' => [200, ['items' => array_values(array_map(fn($i) => array_diff_key($i, ['data' => 1]), $vault['items']))]],
-                '/v1/vault/save' => [200, ['saved' => $vault['items'][$body['name']] = ['drive' => '/media/me/KEY', 'drive_name' => 'KEY', 'name' => $body['name'],
+                '/v1/vault/list' => [200, ['items' => array_values(array_map(fn($i) => array_diff_key($i, ['data' => 1]) + ['drive_name' => 'KEY'], $vault['items']))]],
+                '/v1/vault/save' => [200, ['saved' => $vault['items'][$body['name']] = ['drive' => '/media/me/KEY', 'name' => $body['name'],
                     'label' => $body['label'], 'saved' => '2026-12-08 10:00:00', 'bytes' => strlen(base64_decode($body['data'])), 'locked' => false, 'data' => $body['data']]]],
                 '/v1/vault/load' => isset($vault['items'][$body['name']]) ? [200, $vault['items'][$body['name']]] : [404, ['error' => ['type' => 'not_found', 'message' => 'Not there.']]],
             };

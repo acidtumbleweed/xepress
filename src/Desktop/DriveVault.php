@@ -97,6 +97,13 @@ final class DriveVault
         return ['data' => $data] + $r;
     }
 
+    /** xe-agent's time (ISO, UTC) as this computer's local time, "2026-12-08 10:21". */
+    public static function When(string $iso): string
+    {
+        $t = strtotime($iso);
+        return $t === false ? $iso : date('Y-m-d H:i', $t);
+    }
+
     public static function Size(int $bytes): string
     {
         return $bytes >= 1048576 ? round($bytes / 1048576, 1) . ' MB' : max(1, (int)round($bytes / 1024)) . ' KB';
