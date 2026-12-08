@@ -8,6 +8,8 @@ use Xepress\Content\ContentExport;
 use Xepress\Content\ContentImport;
 use Xepress\Content\ContentPackage;
 use Xepress\Database\Database;
+use Xepress\Desktop\DriveVault;
+use Xepress\Desktop\DriveVaultException;
 use Xepress\Http\Request;
 use Xepress\Http\Response;
 use Xepress\Repository\AdminLog;
@@ -19,6 +21,9 @@ use Xepress\View\View;
 /**
  * Admin → Tools → Content: import a content file (docs/CONTENT.md) in two steps (upload → see what it would do →
  * import), and export the site's content. The uploaded file waits in storage/imports/ between the two steps.
+ *
+ * In desktop mode ($vault) the same .zip can be kept in xe-agent's drive vault (DriveVault) and read back from it: the
+ * copy read back goes through the same check and import as an uploaded file.
  */
 final class ContentController
 {
@@ -33,6 +38,8 @@ final class ContentController
         private readonly View $view,
         private readonly AdminLog $log,
         private readonly bool $realUploads = true,
+        /** Desktop mode: fn(): ?DriveVault (null = xe-agent isn't running); null elsewhere. */
+        private readonly ?\Closure $vault = null,
     ) {}
 
     public function Index(Request $request): Response
@@ -166,9 +173,124 @@ final class ContentController
         }
     }
 
+    /** POST /admin/tools/content/vault/save: everything (the .zip) into xe-agent's drive vault. */
+    public function VaultSave(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $back = Response::Redirect($request->Url('/admin/tools/content'));
+        $file = null;
+        try
+        {
+            $vault = $this->Vault();
+            $file = tempnam(sys_get_temp_dir(), 'xpvault');
+            (new ContentExport($this->db, $this->config))->Zip($file);
+            $data = (string)file_get_contents($file);
+            $counts = $this->Counts();
+            $title = (string)((new \Xepress\Repository\SettingsRepository($this->db))->All()['title'] ?? 'xepress');
+            $label = "$title: {$counts['articles']} articles, {$counts['pages']} pages, {$counts['media']} files";
+            // xe-agent's window waits for the person: let go of the session meanwhile, so the app's other windows work.
+            $saved = $this->session->Released(fn() => $vault->Save(DriveVault::ITEM, $data, $label));
+            $where = (string)($saved['drive_name'] ?? '') !== '' ? ' on ' . $saved['drive_name'] : '';
+            $this->log->Add('content.vault', 'save', $label . ' (' . DriveVault::Size(strlen($data)) . ')', (int)$this->auth->User()['id'], $request->ip);
+            $this->session->Flash('success', 'Saved to your drive vault' . $where . ': ' . $label . ' (' . DriveVault::Size(strlen($data)) . ').');
+        }
+        catch (DriveVaultException $e)
+        {
+            $this->session->Flash('danger', DriveVault::Explain($e));
+        }
+        catch (ContentException $e)
+        {
+            $this->session->Flash('danger', $e->getMessage());
+        }
+        finally
+        {
+            if ($file !== null)
+                @unlink($file);
+        }
+        return $back;
+    }
+
+    /** POST /admin/tools/content/vault/load: the copy in the drive vault → the same check as an uploaded file. */
+    public function VaultLoad(Request $request): Response
+    {
+        if ($guard = $this->Guard($request, true))
+            return $guard;
+        $this->Forget();
+        try
+        {
+            $vault = $this->Vault();
+            $loaded = $this->session->Released(fn() => $vault->Load(DriveVault::ITEM));
+            $directory = $this->config->storage . '/imports';
+            if (!is_dir($directory) && !@mkdir($directory, 0775, true))
+                throw new ContentException("Can't create $directory.");
+            $this->Tidy($directory);
+            $target = $directory . '/' . bin2hex(random_bytes(12)) . '.upload';
+            if (file_put_contents($target, $loaded['data']) === false)
+                throw new ContentException('The copy couldn\'t be kept for the import.');
+            $saved = substr((string)($loaded['saved'] ?? ''), 0, 10);
+            $pending = ['file' => basename($target), 'name' => 'the drive vault\'s copy' . ($saved !== '' ? " of $saved" : '')];
+            $this->session->Set(self::PENDING, $pending);
+            $plan = $this->Importer($request)->Plan($this->Package($pending), ContentImport::DEFAULTS);
+            return $this->Render($request, ['plan' => $plan, 'name' => $pending['name']], null);
+        }
+        catch (DriveVaultException $e)
+        {
+            $this->session->Flash('danger', DriveVault::Explain($e));
+        }
+        catch (ContentException $e)
+        {
+            $this->Forget();
+            $this->session->Flash('danger', $e->getMessage());
+        }
+        return Response::Redirect($request->Url('/admin/tools/content'));
+    }
+
+    private function Vault(): DriveVault
+    {
+        $vault = $this->vault === null ? null : ($this->vault)();
+        if ($vault === null)
+            throw new DriveVaultException('unavailable', 'xe-agent isn\'t running: start it (it keeps the drive vault), then try again.');
+        return $vault;
+    }
+
+    /** The drive vault box: null outside desktop mode. */
+    private function VaultView(Request $request): ?array
+    {
+        if ($this->vault === null)
+            return null;
+        $view = ['running' => false, 'status' => '', 'allowed' => false, 'items' => [], 'problem' => '',
+            'saveAction' => $request->Url('/admin/tools/content/vault/save'), 'loadAction' => $request->Url('/admin/tools/content/vault/load'),
+            'max' => DriveVault::Size(DriveVault::MAX_BYTES)];
+        try
+        {
+            $vault = ($this->vault)();
+            if ($vault === null)
+                return $view;
+            $view['running'] = true;
+            $view['status'] = $vault->Status();
+            $view['allowed'] = $view['status'] === 'allowed';
+            if ($view['allowed'])
+                foreach ($vault->Items() as $item)
+                    if (($item['name'] ?? '') === DriveVault::ITEM)
+                        $view['items'][] = ['label' => (string)($item['label'] ?? ''), 'drive' => (string)($item['drive_name'] ?? ''),
+                            'saved' => (string)($item['saved'] ?? ''), 'size' => DriveVault::Size((int)($item['bytes'] ?? 0)), 'locked' => !empty($item['locked'])];
+        }
+        catch (DriveVaultException $e)
+        {
+            $view['problem'] = DriveVault::Explain($e);
+        }
+        return $view;
+    }
+
+    private function Counts(): array
+    {
+        return ['pages' => (int)$this->db->Value('SELECT COUNT(*) FROM pages'), 'articles' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'), 'media' => (int)$this->db->Value('SELECT COUNT(*) FROM media WHERE deleted_at IS NULL')];
+    }
+
     private function Render(Request $request, ?array $check, ?array $result): Response
     {
-        $counts = ['pages' => (int)$this->db->Value('SELECT COUNT(*) FROM pages'), 'articles' => (int)$this->db->Value('SELECT COUNT(*) FROM articles'), 'media' => (int)$this->db->Value('SELECT COUNT(*) FROM media WHERE deleted_at IS NULL')];
+        $counts = $this->Counts();
         $plan = $check['plan'] ?? null;
         return $this->view->Render('admin/content', [
             'packs' => array_values(array_map(fn(array $p) => ['name' => $p['name'], 'title' => $p['title'], 'summary' => $p['summary']], ContentPackage::Bundled($this->config->root))),
@@ -182,6 +304,7 @@ final class ContentController
             'maxUpload' => ini_get('upload_max_filesize'),
             'zip' => class_exists(\ZipArchive::class),
             'counts' => $counts,
+            'vault' => $check === null ? $this->VaultView($request) : null,
             'check' => $plan === null ? null : [
                 'name' => $check['name'],
                 'errors' => $plan['errors'],

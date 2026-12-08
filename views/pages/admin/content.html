@@ -148,6 +148,38 @@
                 </div>
             </div>
         </div>
+
+        <if cond="{vault}">
+            <div class="box content-vault">
+                <bulma-subtitle size="5">Your drive vault</bulma-subtitle>
+                <p class="mb-3">Keep a copy of everything here (the same .zip as Export) in the encrypted vault on your removable drive, and bring it back on this computer or another. <strong>xe-agent</strong> keeps the vault: it opens a window of its own where you pick the drive and type the vault's password. This app never sees the password.</p>
+                <if not cond="{vault[running]}">
+                    <article class="message is-info"><div class="message-body">Start <strong>xe-agent</strong> (from your applications menu, or install it with xe-market) to use the drive vault, then reload this page.</div></article>
+                <elseif cond="{vault[problem]}" />
+                    <article class="message is-warning"><div class="message-body">{vault[problem]}</div></article>
+                <elseif cond="{vault[allowed]}" />
+                    <if cond="{vault[items]}">
+                        <table class="table is-fullwidth is-narrow is-size-7 mb-3">
+                            <thead><tr><th>On the drive</th><th>Saved</th><th>Size</th></tr></thead>
+                            <tbody>
+                                <foreach collection="{vault[items]}" as="item">
+                                    <tr><td><strong>{item[drive]}</strong> <span class="xp-muted">{item[label]}</span><if cond="{item[locked]}"> 🔒</if></td><td class="is-narrow">{item[saved]}</td><td class="is-narrow">{item[size]}</td></tr>
+                                </foreach>
+                            </tbody>
+                        </table>
+                    <else />
+                        <p class="xp-muted is-size-7 mb-3">No copy on the drives plugged in yet.</p>
+                    </if>
+                    <div class="buttons">
+                        <form method="post" action="{vault[saveAction]}" data-confirm=""><csrf-field /><button type="submit" class="button is-primary" data-busy="Waiting for xe-agent…">Save a copy to the drive</button></form>
+                        <if cond="{vault[items]}"><form method="post" action="{vault[loadAction]}" data-confirm=""><csrf-field /><button type="submit" class="button" data-busy="Waiting for xe-agent…">Bring a copy back…</button></form></if>
+                    </div>
+                    <p class="help">Saving replaces the copy on that drive. Bringing one back shows what it would add first, like any import: entries already here stay as they are unless you choose to replace them. Up to {vault[max]}.</p>
+                <else />
+                    <article class="message is-info"><div class="message-body">xe-agent is asking whether this app may use the drive vault: open xe-agent and allow it under <strong>Apps</strong>, then reload this page.</div></article>
+                </if>
+            </div>
+        </if>
     </if>
 
     <slot name="scripts"><script src="{assets}/assets/admin.js"></script></slot>

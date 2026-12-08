@@ -199,7 +199,10 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
   false in config) and `Gate()` (before the router, after `$auth`) signs the owner in, sends account pages to /admin
   and makes Sign out a no-op or **Lock**. Optional lock = `desktop_lock` (a hash in storage/config.php, never a setting):
   /unlock (RateLimit), POST /lock, /admin/desktop (OWNER_ONLY `desktop`, logged `desktop.lock`); an unlock holds for
-  one run (`_desktop_run` = hash of PHPXE_TOKEN). `Auth::$desktop`: true = always confirmed (no lock), a closure =
+  one run (`_desktop_run` = hash of PHPXE_TOKEN). **Drive vault** = `Desktop\DriveVault` (xe-agent's local API read from
+  phpxe-desktop's service advert, no package; hello as PHPXE_APP_ID, key in storage/xe-agent.key; tests set `$transport`):
+  `ContentController::VaultSave/VaultLoad` (POST /admin/tools/content/vault/save|load, logged `content.vault`; the copy
+  read back goes through the normal Plan/Import), waits inside `Session::Released()` so other windows keep working. `Auth::$desktop`: true = always confirmed (no lock), a closure =
   confirmations take the passphrase. View var `desktop` ('' | open | locked). Keep DesktopTest green.
 - **Windows** (public/assets/windows.js, on every admin page and site page via `SiteTheme::PluginHead`): `data-window=
   "<name>"` links open `phpxe.window.open` (label = name; an existing one is focused) or a named tab. Editors carry

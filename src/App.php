@@ -315,7 +315,10 @@ final class App
         $updater = Updater::For($this->config);
         $storageAdmin = new \Xepress\Controller\StorageController($this->config, $media, $auth, $csrf, $this->session, $view, new AdminLog($db));
         $updates = new UpdatesController($this->config, $updater, $auth, $csrf, $this->session, $view, new AdminLog($db));
-        $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads);
+        // Desktop mode: a copy of everything kept in xe-agent's drive vault (Admin → Tools → Import & export).
+        $vault = $desktopController === null ? null
+            : fn() => \Xepress\Desktop\DriveVault::Connect((string)getenv('PHPXE_APP_ID'), (string)((new SettingsRepository($db))->All()['title'] ?? 'xepress'), $this->config->storage . '/xe-agent.key');
+        $content = new ContentController($db, $this->config, $auth, $csrf, $this->session, $view, new AdminLog($db), $this->realUploads, $vault);
         $appearance = new AppearanceController($siteTheme, $media, $auth, $csrf, $this->session, $view, $gate);
         $pluginDirectory = new PluginRepository($db);
         $plugins = new PluginsController($pluginDirectory, $siteTheme, $auth, $csrf, $this->session, $view, $gate, $this->realUploads);
@@ -509,6 +512,8 @@ final class App
             ->Post('/admin/tools/content/import', fn() => $content->Import($request))
             ->Post('/admin/tools/content/cancel', fn() => $content->Cancel($request))
             ->Get('/admin/tools/content/export', fn() => $content->Export($request))
+            ->Post('/admin/tools/content/vault/save', fn() => $content->VaultSave($request))
+            ->Post('/admin/tools/content/vault/load', fn() => $content->VaultLoad($request))
             ->Get('/admin/settings', fn() => $admin->Settings($request))
             ->Post('/admin/settings', fn() => $admin->SaveSettings($request));
         if ($sites !== null)

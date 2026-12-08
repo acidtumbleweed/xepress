@@ -419,6 +419,12 @@ never exported): then the app asks for it each time it starts and after **Lock**
 theme code ask for it instead of a password. Without a lock, being in the app counts as confirmed. Nobody can reset a
 forgotten passphrase.
 
+**The drive vault.** With [xe-agent](https://github.com/acidtumbleweed/xe-agent) running, Tools → Import & export
+has **Your drive vault**: **Save a copy to the drive** puts everything (the same .zip as Export, up to 20 MB) into the
+encrypted vault on a removable drive, and **Bring a copy back…** reads it and shows what importing it would do, like an
+uploaded file. xe-agent opens a window of its own for the vault's password (this app never sees it); the first time,
+allow the app in xe-agent under Apps. The app's key from xe-agent is kept in storage/xe-agent.key.
+
 **Windows of their own.** A link with `data-window="<name>"` (public/assets/windows.js, on every site and admin
 page) opens in another window: an app window in phpxe-desktop (the same name brings that window forward), a named tab
 in a browser. The lists have ⧉ (edit in a window of its own), View/Preview open a reading window, and the built-in

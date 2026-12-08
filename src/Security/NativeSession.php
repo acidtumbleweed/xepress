@@ -78,6 +78,21 @@ final class NativeSession extends Session
 
     public function Regenerate(): void { session_regenerate_id(true); }
 
+    public function Released(callable $wait): mixed
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE)
+            return $wait();
+        session_write_close();
+        try
+        {
+            return $wait();
+        }
+        finally
+        {
+            @session_start();
+        }
+    }
+
     public function Destroy(): void
     {
         $_SESSION = [];

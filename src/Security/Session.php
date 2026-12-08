@@ -18,6 +18,15 @@ abstract class Session
 
     abstract public function Destroy(): void;
 
+    /**
+     * Runs $wait without holding the session (a long wait for another program: the person's other windows go on
+     * working meanwhile), then carries on with it, reading what they changed. Nothing may be Set inside $wait.
+     */
+    public function Released(callable $wait): mixed
+    {
+        return $wait();
+    }
+
     /** A message shown once on the next page: Flash('success', 'Saved.'). */
     public function Flash(string $type, string $text): void
     {
