@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f559aba91ee9094d3c766cefe2f17e25",
+    "content-hash": "a953e4018551d268a9087c7f811d4731",
     "packages": [
         {
             "name": "acidtumbleweed/phpxe",
@@ -135,6 +135,79 @@
                 "issues": "https://github.com/acidtumbleweed/phpxe-bulma/issues"
             },
             "time": "2026-12-04T09:21:29+00:00"
+        },
+        {
+            "name": "acidtumbleweed/phpxe-schema",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "git@github.com:acidtumbleweed/phpxe-schema.git",
+                "reference": "2fa57c075bab6394b20b21ef4ac0c49311424b1a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe-schema/zipball/2fa57c075bab6394b20b21ef4ac0c49311424b1a",
+                "reference": "2fa57c075bab6394b20b21ef4ac0c49311424b1a",
+                "shasum": ""
+            },
+            "require": {
+                "ext-pdo": "*",
+                "php": ">=8.2"
+            },
+            "require-dev": {
+                "acidtumbleweed/phpxe": "dev-main",
+                "phpunit/phpunit": "^11.0"
+            },
+            "suggest": {
+                "ext-pdo_sqlite": "check and cut build their databases in memory with SQLite"
+            },
+            "default-branch": true,
+            "bin": [
+                "bin/phpxe-schema"
+            ],
+            "type": "phpxe-plugin",
+            "extra": {
+                "phpxe": "phpxe.json"
+            },
+            "autoload": {
+                "psr-4": {
+                    "Acidtumbleweed\\PhpxeSchema\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Acidtumbleweed\\PhpxeSchema\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "@php -d phar.readonly=0 vendor/bin/phpunit"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "acidtumbleweed",
+                    "email": "54566296+acidtumbleweed@users.noreply.github.com"
+                }
+            ],
+            "description": "Database schema as a baseline plus patches, for SQLite and MySQL: upgrade any older database, check the files in memory, and cut a new baseline. A library with a CLI, and a phpxe plugin with a <schema-report> component.",
+            "homepage": "https://github.com/acidtumbleweed/phpxe-schema",
+            "keywords": [
+                "database",
+                "migrations",
+                "mysql",
+                "phpxe",
+                "schema",
+                "sqlite"
+            ],
+            "support": {
+                "source": "https://github.com/acidtumbleweed/phpxe-schema/tree/main",
+                "issues": "https://github.com/acidtumbleweed/phpxe-schema/issues"
+            },
+            "time": "2026-12-14T18:31:45+00:00"
         },
         {
             "name": "doctrine/lexer",
@@ -3484,7 +3557,8 @@
     "minimum-stability": "dev",
     "stability-flags": {
         "acidtumbleweed/phpxe": 20,
-        "acidtumbleweed/phpxe-bulma": 20
+        "acidtumbleweed/phpxe-bulma": 20,
+        "acidtumbleweed/phpxe-schema": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

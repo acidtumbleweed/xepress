@@ -1,7 +1,8 @@
 # The database schema
 
 Everything that defines the database's structure lives in this folder as plain SQL, written once for **SQLite and
-MySQL** (`{PK}` and `{ENGINE}` are filled in per database). It is the same system Mirage Board and Yellow Brick use.
+MySQL** (`{PK}` and `{ENGINE}` are filled in per database). The system is the
+[phpxe-schema](https://github.com/acidtumbleweed/phpxe-schema) package, shared with other apps.
 
 ```
 database/
