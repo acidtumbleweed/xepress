@@ -12,12 +12,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/acidtumbleweed/phpxe.git",
-                "reference": "01562a0b01be49fe14dae668b4f9e3df3a3ff445"
+                "reference": "ecacbbc004ed056e1d3cebdee45376759e44288a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/01562a0b01be49fe14dae668b4f9e3df3a3ff445",
-                "reference": "01562a0b01be49fe14dae668b4f9e3df3a3ff445",
+                "url": "https://api.github.com/repos/acidtumbleweed/phpxe/zipball/ecacbbc004ed056e1d3cebdee45376759e44288a",
+                "reference": "ecacbbc004ed056e1d3cebdee45376759e44288a",
                 "shasum": ""
             },
             "require": {
@@ -68,7 +68,7 @@
                 "source": "https://github.com/acidtumbleweed/phpxe/tree/main",
                 "issues": "https://github.com/acidtumbleweed/phpxe/issues"
             },
-            "time": "2026-12-07T07:24:41+00:00"
+            "time": "2026-12-18T21:55:39+00:00"
         },
         {
             "name": "acidtumbleweed/phpxe-bulma",
@@ -3495,5 +3495,5 @@
         "ext-fileinfo": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.6.0"
+    "plugin-api-version": "2.9.0"
 }
