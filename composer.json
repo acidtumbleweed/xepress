@@ -15,6 +15,7 @@
         "ext-pdo_sqlite": "*",
         "acidtumbleweed/phpxe": "dev-main",
         "acidtumbleweed/phpxe-bulma": "dev-main",
+        "acidtumbleweed/phpxe-schema": "dev-main",
         "symfony/html-sanitizer": "^7.1",
         "ext-fileinfo": "*",
         "symfony/mailer": "^7.1",
@@ -31,6 +32,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/acidtumbleweed/phpxe-bulma"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/acidtumbleweed/phpxe-schema"
         }
     ],
     "autoload": {

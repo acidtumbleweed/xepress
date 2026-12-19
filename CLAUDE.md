@@ -5,7 +5,9 @@ Bulma for the admin. README.md has the map of the code; themes/default/README.md
 
 - **Schema changes = a new patch**: `php bin/xepress schema new "what"`, fill it in, `php bin/xepress schema check`.
   Never edit `database/baseline.sql`, `database/archive/`, or a patch that's been shared. Don't `cut` unless asked:
-  cutting happens right before merging to main. Read database/README.md first. SQL must work on SQLite and MySQL
+  cutting happens right before merging to main. Read database/README.md first. The system itself is the package
+  acidtumbleweed/phpxe-schema (`Database\Schema`/`SchemaTool` = xepress's folder, name and 0.1 adoption over it): fix
+  bugs there, not here. SQL must work on SQLite and MySQL
   ({PK}, {ENGINE}, BIGINT for columns pointing at an id, VARCHAR(19) UTC times from `Clock`).
 - Settings, the active theme, a theme's settings/layout/CSS are rows in `settings` (`SiteTheme`), not schema.
 - **Commands** live in `src/Console/Commands.php`, shared by `bin/xepress` and Admin → Tools: fixed PHP, never a
