@@ -65,7 +65,7 @@
             ],
             "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries. Plugins live in their own packages, like acidtumbleweed/phpxe-bulma.",
             "support": {
-                "source": "https://github.com/acidtumbleweed/phpxe/tree/main",
+                "source": "https://github.com/acidtumbleweed/phpxe/tree/v0.1.7",
                 "issues": "https://github.com/acidtumbleweed/phpxe/issues"
             },
             "time": "2026-12-18T21:55:39+00:00"
@@ -3495,5 +3495,5 @@
         "ext-fileinfo": "*"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
